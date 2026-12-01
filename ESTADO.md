@@ -22,9 +22,10 @@ Esqueleto creado. Decidir el stack y empezar por la capa de datos.
 - Pendiente: todo lo demás (ver tabla en README).
 
 ## Próximo paso concreto
-Enlazar repo GitHub (lo crea Álvaro). Elegir proveedor LLM. Explorar las APIs en notebooks/.
+Elegir proveedor LLM. Explorar las APIs de datos en notebooks/.
 
 ## Mapa de archivos
+- Repo: https://github.com/VaroLG/Centro-de-control-ferroviario-agentico
 - README.md → visión general y estructura
 - docs/fuentes_datos.md → endpoints, límites y atribución de cada API
 - docs/decisiones/ → ADRs (una decisión por archivo)
@@ -34,5 +35,5 @@ Enlazar repo GitHub (lo crea Álvaro). Elegir proveedor LLM. Explorar las APIs e
 - RadarDeTrenes API v1 (sin clave) · Trenalia API v1 / GTFS-RT (CC BY 4.0) · Renfe Data (GTFS-RT/JSON)
 
 ## No repetir
-- Carpeta renombrada a 'Centro de control ferroviario' (antes 'conttrol').
+
 - El documento explicativo lo redacta Álvaro, no la IA (requisito de la entrega).

@@ -1,5 +1,7 @@
 # Centro de Control Ferroviario asistido por IA agéntica
 
+Repositorio: https://github.com/VaroLG/Centro-de-control-ferroviario-agentico
+
 Monitoriza el estado de la red ferroviaria española, detecta anomalías en retrasos e
 incidencias y permite consultar en lenguaje natural tanto el estado actual como la
 documentación de procedimientos (RAG con citas).
@@ -50,6 +52,8 @@ este proyecto añade la capa que **detecta, explica, consulta procedimientos y p
 ## Puesta en marcha
 
 ```bash
+git clone https://github.com/VaroLG/Centro-de-control-ferroviario-agentico.git
+cd Centro-de-control-ferroviario-agentico
 uv sync --extra dev        # crea .venv e instala dependencias (uv.lock)
 cp .env.example .env       # y rellena los valores
 uv run pytest
