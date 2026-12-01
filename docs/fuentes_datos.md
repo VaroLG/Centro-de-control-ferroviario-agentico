@@ -24,7 +24,11 @@ Extra: tiene un servidor MCP de solo lectura (`POST /mcp`).
 
 ## Trenalia — https://trenalia.org/api/v1
 Docs: https://trenalia.org/api · OpenAPI: https://trenalia.org/openapi.json (fuente de verdad de endpoints).
-- API REST pública de solo lectura.
+- API REST pública de solo lectura. Endpoints clave para el proyecto (base `https://trenalia.org/api/v1`):
+  - Estado: `/status`, `/trains` (filtros `min_delay`, `bbox`, `company`…), `/trains/{id}` (+ `/route`)
+  - Interpretado: `/delays` (≥5 min), `/incidents` (Adif, texto original), `/alerts` (trenes parados/lentos, saltos de retraso), `/hypotheses`, `/service-alerts` (Cercanías)
+  - Histórico y análisis: `/history`, `/opendata` + `/opendata/{journeys|segments|incidents}-AAAA-MM.csv`, `/analysis/punctuality|segments|incidents|restrictions`
+  - Contexto: `/risks` (avisos AEMET, incendios…), `/stations/{code}/board`
 - GTFS-Realtime 2.0 (protobuf, o `?format=json`): posiciones, retrasos por parada, alertas. Filtro `?agency=renfe|ouigo|iryo`. Caché 15 s, ETag, gzip.
 - CSV mensuales: histórico de viajes, minutos perdidos por tramo, incidencias con impacto estimado → **útil para el histórico de la detección de anomalías**.
 - Limitaciones: posiciones GPS solo de Renfe; Iryo/Ouigo estimadas.

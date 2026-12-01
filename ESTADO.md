@@ -18,22 +18,26 @@ Esqueleto creado. Decidir el stack y empezar por la capa de datos.
 - 2026-12-01 · UI Streamlit como cliente de API FastAPI · todo Python, UI sustituible (ADR 0004)
 
 ## Estado
-- Funciona: estructura de carpetas, pyproject, test de humo.
+- Funciona: estructura, repo GitHub enlazado, pyproject + uv.lock (httpx, pandas), notebook 01 ejecutado (salvo sección 3 de frescura). Hallazgos en docs/exploracion_datos.md.
 - Pendiente: todo lo demás (ver tabla en README).
 
 ## Próximo paso concreto
-Elegir proveedor LLM. Explorar las APIs de datos en notebooks/.
+Ejecutar sección 3 del notebook (frescura) y diseñar el esquema común en src/ccf/processing. Proveedor LLM: se decide al llegar a agentes.
 
 ## Mapa de archivos
 - Repo: https://github.com/VaroLG/Centro-de-control-ferroviario-agentico
 - README.md → visión general y estructura
 - docs/fuentes_datos.md → endpoints, límites y atribución de cada API
+- notebooks/01_exploracion_apis.ipynb → exploración de RadarDeTrenes y Trenalia
+- docs/exploracion_datos.md → hallazgos: clave común, formatos de tiempo, mejores fuentes
 - docs/decisiones/ → ADRs (una decisión por archivo)
 - src/ccf/<módulo>/__init__.py → responsabilidad de cada módulo
 
 ## Datos y recursos
+- Clave de unión entre fuentes: trainCode (Radar) = id (Trenalia)
 - RadarDeTrenes API v1 (sin clave) · Trenalia API v1 / GTFS-RT (CC BY 4.0) · Renfe Data (GTFS-RT/JSON)
 
 ## No repetir
+- El entorno de Claude no llega a radardetrenes.com ni trenalia.org (proxy): las llamadas reales las ejecuta Álvaro.
 
 - El documento explicativo lo redacta Álvaro, no la IA (requisito de la entrega).

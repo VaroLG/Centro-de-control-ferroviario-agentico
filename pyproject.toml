@@ -4,11 +4,19 @@ version = "0.1.0"
 description = "Centro de control ferroviario asistido por IA agéntica (red española)"
 readme = "README.md"
 requires-python = ">=3.11"
-# Las dependencias se añadirán según se decida el stack de cada parte.
-dependencies = []
+# Se irán añadiendo con `uv add <paquete>` según avance cada parte.
+dependencies = [
+    "httpx>=0.27",   # cliente HTTP (ingesta de las APIs)
+    "pandas>=2.2",   # tablas para limpieza y análisis
+]
 
-[project.optional-dependencies]
-dev = ["pytest>=8"]
+[dependency-groups]
+# Solo para desarrollo: `uv sync` las instala por defecto, no entran en la imagen de producción.
+dev = [
+    "pytest>=8",
+    "ipykernel>=6",     # para ejecutar los notebooks con el entorno del proyecto
+    "matplotlib>=3.8",  # gráficos rápidos en exploración
+]
 
 [build-system]
 requires = ["setuptools>=68"]

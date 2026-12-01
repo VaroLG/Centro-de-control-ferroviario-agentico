@@ -54,7 +54,7 @@ este proyecto añade la capa que **detecta, explica, consulta procedimientos y p
 ```bash
 git clone https://github.com/VaroLG/Centro-de-control-ferroviario-agentico.git
 cd Centro-de-control-ferroviario-agentico
-uv sync --extra dev        # crea .venv e instala dependencias (uv.lock)
+uv sync                    # crea .venv e instala dependencias (uv.lock)
 cp .env.example .env       # y rellena los valores
 uv run pytest
 ```
