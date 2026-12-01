@@ -1,0 +1,31 @@
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.venv/
+venv/
+.pytest_cache/
+.coverage
+htmlcov/
+
+# Secretos y configuración local
+.env
+
+# Datos generados (se regeneran con los scripts)
+data/raw/*
+data/processed/*
+data/vectorstore/*
+!data/**/.gitkeep
+
+# Notebooks
+.ipynb_checkpoints/
+
+# Infra
+infra/terraform/.terraform/
+*.tfstate*
+
+# Editor / SO
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db

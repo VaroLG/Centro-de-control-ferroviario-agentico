@@ -1,0 +1,65 @@
+# Centro de Control Ferroviario asistido por IA agéntica
+
+Monitoriza el estado de la red ferroviaria española, detecta anomalías en retrasos e
+incidencias y permite consultar en lenguaje natural tanto el estado actual como la
+documentación de procedimientos (RAG con citas).
+
+Punto de partida: [Trenes.pro](https://trenes.pro/) muestra qué ocurre en la red;
+este proyecto añade la capa que **detecta, explica, consulta procedimientos y propone acciones**.
+
+## Componentes
+
+| Componente | Dónde | Estado |
+|---|---|---|
+| Datos (ingesta + limpieza) | `src/ccf/ingestion`, `src/ccf/processing`, `src/ccf/storage` | ⏳ pendiente |
+| Detección de anomalías | `src/ccf/detection` | ⏳ pendiente |
+| Agentes + guardrails | `src/ccf/agents` | ⏳ pendiente |
+| RAG | `src/ccf/rag`, `data/knowledge_base` | ⏳ pendiente |
+| API (FastAPI) | `src/ccf/api` | ⏳ pendiente |
+| UI Streamlit (panel + consulta) | `src/ccf/ui` | ⏳ pendiente |
+| Monitorización | `src/ccf/observability`, `monitoring/` | ⏳ pendiente |
+| Contenedores (opcional) | `docker/` | ⏳ pendiente |
+| CI/CD e IaC (opcional) | `.github/workflows`, `infra/terraform` | ⏳ pendiente |
+
+## Estructura
+
+```
+.
+├── src/ccf/              # Código de la aplicación (src layout)
+│   ├── config/           # Ajustes desde variables de entorno
+│   ├── ingestion/        # Clientes de RadarDeTrenes, Trenalia, Renfe Data
+│   ├── processing/       # Limpieza y esquema común
+│   ├── storage/          # Persistencia e histórico
+│   ├── detection/        # Reglas/estadística de anomalías (sin LLM)
+│   ├── agents/           # Agentes: tools/, guardrails/, prompts/
+│   ├── rag/              # Indexado y recuperación de procedimientos con citas
+│   ├── api/              # Backend que consume la UI
+│   ├── observability/    # Métricas, logs, trazas
+│   └── ui/               # Panel de estado + chat
+├── data/                 # raw/, processed/, knowledge_base/ (docs RAG), vectorstore/
+├── tests/                # unit/ e integration/
+├── notebooks/            # Exploración de las APIs y del dato
+├── scripts/              # Tareas puntuales (ingesta, indexado RAG...)
+├── monitoring/           # Configuración de Prometheus / Grafana (o alternativa)
+├── docker/               # Dockerfiles (opcional)
+├── infra/terraform/      # Infraestructura como código (opcional)
+├── .github/workflows/    # CI/CD (opcional)
+└── docs/                 # Fuentes de datos, arquitectura, decisiones (ADR)
+```
+
+## Puesta en marcha
+
+```bash
+uv sync --extra dev        # crea .venv e instala dependencias (uv.lock)
+cp .env.example .env       # y rellena los valores
+uv run pytest
+```
+
+## Atribución de datos
+
+- Datos originales: **Renfe** y **Adif**.
+- [RadarDeTrenes](https://radardetrenes.com) como intermediario.
+- [Trenalia](https://trenalia.org), CC BY 4.0, basado en datos públicos de Renfe y Adif.
+- Mapas: © colaboradores de OpenStreetMap.
+
+Detalle en [docs/fuentes_datos.md](docs/fuentes_datos.md).
