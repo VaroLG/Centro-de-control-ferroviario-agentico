@@ -10,6 +10,7 @@ Leyenda de origen: **R** = RadarDeTrenes · **T** = Trenalia · **N** = nuestro 
 
 ## 1 · Tren — estado actual de un tren en circulación
 Una fila por tren; se sobrescribe en cada sondeo. Tabla `trenes`.
+Solo trenes en circulación: al registrar su `desaparece` la fila se borra (el histórico queda en `eventos_retraso`).
 
 | Campo | Tipo | Oblig. | Origen | Notas |
 |---|---|---|---|---|
@@ -188,6 +189,8 @@ Una fila por endpoint, actualizada en cada sondeo. Tabla `estado_fuentes`.
 - Tablas: `src/ccf/storage/tablas.py` (SQLAlchemy Core; una tabla por modelo, mismas columnas, comprobado por test).
   Listas en JSON; CHECK con los valores de los `Literal`; FK solo `observaciones_fuente.tren_id` → `trenes.id`
   (ON DELETE CASCADE); horas con `HoraUTCSQL` (UTC con zona también en SQLite). Migraciones: Alembic (`migraciones/`).
+- Eventos de un sondeo: `processing/eventos.py` (`calcular_cambios`, sin base) devuelve el plan; `storage/repositorio.py`
+  lo aplica en una sola transacción por sondeo. `cambio_retraso` solo si se conocen el retraso anterior y el nuevo.
 
 ## Pendiente
 - (resuelto 2026-12-02) Formato del `tripId` de Cercanías: sin fecha y sin código → unión por `trip_id`.

@@ -10,7 +10,7 @@ Práctica del Máster IA (Programación avanzada y entornos de IA). Centro de co
 con IA agéntica: datos en tiempo real + detección de anomalías + agentes con RAG + UI + monitorización.
 
 ## Objetivo actual
-Fase 2 (capa de datos): procesado terminado y medido; tablas + Alembic hechos. Faltan upserts/eventos, clientes, bucle, logging y CI.
+Fase 2 (capa de datos): procesado terminado y medido; tablas + Alembic + plan de eventos y upserts de trenes hechos. Faltan upserts del resto de tablas, clientes, bucle, logging y CI.
 
 ## Decisiones tomadas
 - 2026-12-01 · Python, src layout, paquete `ccf`; detección determinista separada de los agentes; agentes solo lectura
@@ -24,18 +24,18 @@ Fase 2 (capa de datos): procesado terminado y medido; tablas + Alembic hechos. F
 - 2026-12-02 · Todo análisis de datos que justifique una decisión va en un notebook reproducible (notebooks/02), nunca solo en el chat
 - 2026-12-02 · Incidencia.activa = vigente ahora · Cancelaciones: fecha = día del feed, id = trip_id + fecha (la fecha del tripId LD es interna de Renfe) · fixtures en tests/fixtures/
 - 2026-12-02 · storage: SQLAlchemy Core (Table, sin ORM) · listas en JSON · CHECK de valores cerrados (sacados de los Literal) · FK solo observaciones→trenes con CASCADE (histórico y cancelaciones sin FK) · horas con tipo HoraUTCSQL · Alembic en raíz (migraciones/) · DATABASE_URL vacía → sqlite:///data/ccf.db
+- 2026-12-02 · Eventos: processing/eventos.calcular_cambios (puro) devuelve un PlanCambios; storage/ solo lo aplica · una transacción por sondeo · el tren desaparecido se BORRA de trenes (si vuelve, nuevo aparece) · cambio_retraso solo con ambos retrasos conocidos
 - 2026-12-02 · obsoleto = stale de Radar o detector de congelados (misma estación + llegada pasada > 60 min) · posiciones de Renfe Data no se usan (mismos datos que Radar) · saltos imposibles → fase 3
 
 ## Estado
 - Funciona: modelos, validación, normalización, emparejado y consolidación, detector de congelados, regla de desaparición con contexto.
-- Funciona: storage/ tablas (7) + migración inicial; tests de sincronía tabla↔modelo, ida y vuelta, CHECK, FK y migraciones. 164 tests, ruff limpio.
+- Funciona: storage/ tablas (7) + migración inicial; plan de cambios (aparece / cambio_retraso / desaparece / dato_incompleto) y repositorio (upsert genérico SQLite/PostgreSQL, leer_trenes, aplicar_plan). 185 tests, ruff limpio. Upsert probado solo en SQLite.
 - Medido: 3 capturas de 20 min en data/raw/*_comparacion (la 3.ª con posiciones de Renfe); todo el análisis en notebooks/02 (se ejecuta entero).
-- Pendiente: upserts y eventos en storage/, clientes HTTP (ingestion/), bucle de sondeo, logging estructurado, CI, cargar .env.
+- Pendiente: upserts de observaciones/estaciones/incidencias/cancelaciones/estado_fuentes, clientes HTTP (ingestion/), bucle de sondeo, logging estructurado, CI, cargar .env.
 
 ## Próximo paso concreto
-storage/: mover a_fila/de_fila (hoy en tests/unit/test_tablas.py) a storage/ y hacer upserts (Tren, ObservacionFuente, Estacion, Incidencia,
-Cancelacion con primera_vez_vista más antigua); EventoRetraso (aparece / cambio_retraso / desaparece con regla D y contexto;
-un tren descartado no desaparece); dato_incompleto, en_marcha y visto_por_ultima_vez. Tests con SQLite en memoria.
+Resto de storage/: upserts de ObservacionFuente, Estacion, Incidencia, EstadoFuente; Cancelacion (conservar primera_vez_vista con
+no_actualizar; vigente=False si deja de salir en el feed de su segmento). Después: clientes HTTP y bucle de sondeo.
 
 ## Mapa de archivos
 - Repo: https://github.com/VaroLG/Centro-de-control-ferroviario-agentico · README.md → visión general
@@ -43,8 +43,8 @@ un tren descartado no desaparece); dato_incompleto, en_marcha y visto_por_ultima
 - docs/esquema_datos.md → esquema campo a campo + reglas de consolidación y desaparición
 - docs/fuentes_datos.md → endpoints, límites, licencias · docs/exploracion_datos.md → hallazgos fase 1
 - src/ccf/ingestion/modelos_fuente.py → modelos de cada API
-- src/ccf/processing/ → modelos.py (esquema), validacion.py, normalizacion.py, consolidacion.py (emparejar + consolidar), desaparicion.py
-- src/ccf/storage/ → tablas.py (Core, TABLA_DE_MODELO), tipos.py (HoraUTCSQL), conexion.py (crear_motor: FK + WAL) · alembic.ini + migraciones/
+- src/ccf/processing/ → modelos.py (esquema), validacion.py, normalizacion.py, consolidacion.py (emparejar + consolidar), desaparicion.py, eventos.py (plan de cambios de un sondeo)
+- src/ccf/storage/ → tablas.py (Core, TABLA_DE_MODELO), tipos.py (HoraUTCSQL), conexion.py (crear_motor: FK + WAL), repositorio.py (a_fila/de_fila, upsert, aplicar_plan) · alembic.ini + migraciones/
 - scripts/ → recortar_fixtures.py, capturar_comparacion.py (lo ejecuta Álvaro), analizar_comparacion.py
 - tests/fixtures/ → respuestas reales recortadas · notebooks/01 (exploración) y 02 (análisis de las decisiones de la fase 2)
 

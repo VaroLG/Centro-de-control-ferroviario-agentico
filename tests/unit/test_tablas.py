@@ -26,6 +26,7 @@ from ccf.processing.modelos import (
     Tren,
 )
 from ccf.storage import tablas
+from ccf.storage.repositorio import a_fila, de_fila
 from ccf.storage.tablas import TABLA_DE_MODELO, metadata
 
 AHORA = datetime(2026, 12, 2, 9, 40, tzinfo=UTC)
@@ -110,26 +111,6 @@ MUESTRAS = {
         ultimo_ok=AHORA,
     ),
 }
-
-
-def a_fila(modelo) -> dict:
-    """Modelo -> dict para insertar. El id autoincremental vacío (None) NO se manda: lo pone la base.
-
-    (En SQLite mandar NULL también funcionaría, pero en PostgreSQL un NULL explícito en la clave falla.)
-    """
-    fila = modelo.model_dump()
-    if isinstance(modelo, EventoRetraso) and fila["id"] is None:
-        del fila["id"]
-    return fila
-
-
-def de_fila(clase, fila) -> object:
-    """Fila leída -> modelo. Los campos calculados (`id` de Tren y Cancelacion) no se pasan:
-    el modelo los recalcula y, con extra="forbid", pasarlos sería un error."""
-    datos = {
-        k: v for k, v in fila._mapping.items() if k not in clase.model_computed_fields
-    }
-    return clase(**datos)
 
 
 @pytest.fixture
