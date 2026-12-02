@@ -21,3 +21,20 @@ def cargar_fixture() -> Callable[[str], dict]:
         return json.loads((CARPETA_FIXTURES / nombre).read_text(encoding="utf-8"))
 
     return _cargar
+
+
+@pytest.fixture
+def motor_memoria():
+    """Motor SQLAlchemy sobre una base SQLite EN MEMORIA, vacía y nueva para cada test.
+
+    "sqlite://" (sin ruta) = base en memoria: rapidísima y desaparece al cerrar, así cada test empieza
+    limpio. Se crea con `crear_motor` para tener los mismos ajustes que en producción (claves foráneas).
+    `yield` entrega el motor al test y, cuando el test termina, sigue con la limpieza (dispose).
+    """
+    from ccf.storage.conexion import (
+        crear_motor,  # import aquí: solo lo pagan los tests que lo usan
+    )
+
+    motor = crear_motor("sqlite://")
+    yield motor
+    motor.dispose()

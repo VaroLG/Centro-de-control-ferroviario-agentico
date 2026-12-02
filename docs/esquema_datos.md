@@ -185,6 +185,9 @@ Una fila por endpoint, actualizada en cada sondeo. Tabla `estado_fuentes`.
 - Normalización fuente → dominio: `processing/normalizacion.py` (Radar, Trenalia, Renfe). Categorías Trenalia→Radar:
   ave→AV, avlo→AVLO, avant→AV-MD, alvia/euromed→LD, md→MD, ouigo/iryo→AV. Estaciones de avisos: código del catálogo
   si hay una a ≤100 m (medido: o 0 m o >440 m).
+- Tablas: `src/ccf/storage/tablas.py` (SQLAlchemy Core; una tabla por modelo, mismas columnas, comprobado por test).
+  Listas en JSON; CHECK con los valores de los `Literal`; FK solo `observaciones_fuente.tren_id` → `trenes.id`
+  (ON DELETE CASCADE); horas con `HoraUTCSQL` (UTC con zona también en SQLite). Migraciones: Alembic (`migraciones/`).
 
 ## Pendiente
 - (resuelto 2026-12-02) Formato del `tripId` de Cercanías: sin fecha y sin código → unión por `trip_id`.

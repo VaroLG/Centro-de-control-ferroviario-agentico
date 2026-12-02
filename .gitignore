@@ -15,6 +15,10 @@ htmlcov/
 data/raw/*
 data/processed/*
 data/vectorstore/*
+# Base de datos local por defecto (sqlite:///data/ccf.db) y sus ficheros de WAL
+data/*.db
+data/*.db-wal
+data/*.db-shm
 !data/**/.gitkeep
 
 # Notebooks

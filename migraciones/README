@@ -1,0 +1,3 @@
+Migraciones de Alembic del proyecto (ADR 0006). Cada fichero de versions/ es un paso del esquema,
+con upgrade() y downgrade(). El esquema "objetivo" es src/ccf/storage/tablas.py; las migraciones
+son el camino para llevar una base existente hasta él sin perder datos. Ver alembic.ini para los comandos.
