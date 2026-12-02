@@ -8,7 +8,7 @@ Estado: ✅ hecha · 🔄 en curso · ⏳ pendiente
 |---|---|---|
 | 0 | Base del repo | ✅ |
 | 1 | Exploración de datos | ✅ |
-| 2 | Capa de datos | 🔄 |
+| 2 | Capa de datos | ✅ |
 | 3 | Detección de anomalías | ⏳ |
 | 4 | API (FastAPI) | ⏳ |
 | 5 | UI v1: panel de estado | ⏳ |
@@ -30,7 +30,7 @@ Estructura modular, GitHub, uv + uv.lock, decisiones de stack (ADR 0001–0004).
 - Repetido en hora punta (2026-12-02): volúmenes y calidad del dato en `docs/exploracion_datos.md`.
 - Hecho cuando: sabemos qué endpoints usar, cada cuánto consultarlos y la clave de unión entre fuentes.
 
-## 2 · Capa de datos 🔄
+## 2 · Capa de datos ✅
 - ✅ Esquema común diseñado: `docs/esquema_datos.md` (Tren, ObservacionFuente, Estación, Incidencia, EventoRetraso, Cancelación, EstadoFuente).
 - ✅ Modelos Pydantic del esquema (fuente y dominio).
 - ✅ Clientes en `ingestion/` (`cliente.py`, `fuentes.py`): User-Agent, ETag/304 con el último dato bueno, un reintento, 429/Retry-After por host, "disponible" = válido y < 120 s (notebook 02 §12).
@@ -42,7 +42,7 @@ Estructura modular, GitHub, uv + uv.lock, decisiones de stack (ADR 0001–0004).
 - Decidido: SQLAlchemy + SQLite (ADR 0006), sondeo (ADR 0005), fuentes por dato (ADR 0007); el bucle corre en local
   (`ccf-sondeo`), en Docker en la fase 9.
 - Hecho cuando: un comando mantiene el estado y el histórico actualizados, y los tests pasan.
-  Falta comprobarlo con red real (`ccf-sondeo` unos minutos) y ver el CI en verde en GitHub.
+  Comprobado 2026-12-02: `ccf-sondeo` con red real (~565 trenes/vuelta, ~1 s) y CI en verde en GitHub.
 
 ## 3 · Detección de anomalías (sin LLM)
 - "Lo normal": estadísticas por estación (`/stats/station`) + CSV de histórico de Trenalia.

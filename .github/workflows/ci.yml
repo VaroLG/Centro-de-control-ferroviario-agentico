@@ -10,10 +10,11 @@ jobs:
   tests:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      # v5 y v7: versiones con Node.js 24 (Node 20 está retirado en los runners de GitHub).
+      - uses: actions/checkout@v5
 
       # uv instala la versión de Python de .python-version y las dependencias exactas de uv.lock.
-      - uses: astral-sh/setup-uv@v6
+      - uses: astral-sh/setup-uv@v7
         with:
           enable-cache: true
 
