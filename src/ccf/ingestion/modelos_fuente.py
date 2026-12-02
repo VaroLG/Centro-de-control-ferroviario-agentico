@@ -56,7 +56,7 @@ class TrenRadar(ModeloFuente):
     longitude: float
     timestamp: AwareDatetime  # momento de la posición (puede traer nanosegundos)
     origin_code: str
-    destination_code: str
+    destination_code: str  # ¡puede llegar vacío ("") en Cercanías! (~1 de cada 300 trenes)
     origin_name: str | None = None  # falta en ~3 % de Cercanías -> se rellena con el catálogo
     destination_name: str | None = None
     previous_station_code: str | None = None  # solo LD

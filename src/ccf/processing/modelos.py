@@ -121,7 +121,8 @@ class Tren(ModeloDominio):
     nucleo: str | None = None
     origen_codigo: CodigoEstacion
     origen_nombre: str | None = None  # a veces falta: se rellena con el catálogo de estaciones
-    destino_codigo: CodigoEstacion
+    # Opcional: en Cercanías llega a veces vacío ("") y sin nombre (~1 de cada 300 trenes).
+    destino_codigo: CodigoEstacion | None = None
     destino_nombre: str | None = None
     ultima_estacion_codigo: CodigoEstacion | None = None
     proxima_estacion_codigo: CodigoEstacion | None = None
@@ -139,6 +140,9 @@ class Tren(ModeloDominio):
     accesible: bool | None = None
     material: list[str] = Field(default_factory=list)
     obsoleto: bool
+    # True si en la última instantánea este tren llegó mal formado y se descartó: la fila conserva
+    # el último dato bueno y la UI lo marca. Vuelve a False en cuanto llega bien otra vez.
+    dato_incompleto: bool = False
     ts_posicion: HoraUTC
     ts_fuente: HoraUTC
     ts_ingesta: HoraUTC
@@ -329,6 +333,7 @@ class EstadoFuente(ModeloDominio):
     latencia_ms: int | None = Field(default=None, ge=0)
     desfase_s: float | None = None  # ahora - ts_fuente
     n_registros: int | None = Field(default=None, ge=0)
+    n_descartados: int | None = Field(default=None, ge=0)  # elementos mal formados en el último sondeo
     etag: str | None = None
     version_api: str | None = None
     aviso_deprecacion: bool = False

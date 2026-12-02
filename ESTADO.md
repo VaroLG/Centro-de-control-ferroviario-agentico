@@ -26,15 +26,16 @@ Fase 2 (capa de datos): modelos Pydantic hechos; siguen normalización, clientes
 - 2026-12-02 · Modelos en dos capas: fuente (ingestion/, tal cual la API) y dominio (processing/, aplica convenciones) · aislar cambios de APIs
 - 2026-12-02 · Cancelaciones Cercanías unidas por trip_id (sin fecha ni código en el tripId); Tren.id y Cancelacion.id calculados
 - 2026-12-02 · Fixtures de test recortados en tests/fixtures/ (en git) · CI sin data/raw ni APIs reales
+- 2026-12-02 · Validación tren a tren: el inválido se descarta con aviso (log + EstadoFuente.n_descartados + Tren.dato_incompleto), no tumba la instantánea ni cuenta como 'desaparece' · consolidación con umbral 60 s
 - 2026-12-01 · UI Streamlit como cliente de API FastAPI · todo Python, UI sustituible; 2 pestañas LD/MD y Cercanías, esquema único con campo segmento (ADR 0004)
 
 ## Estado
-- Funciona: esquema (7 entidades) implementado en Pydantic; 57 tests en verde (pytest) y ruff limpio. Fixtures reales de Radar, Trenalia y Renfe (incl. 15+4 cancelaciones).
-- Pendiente: normalización fuente→dominio, clientes HTTP, storage, bucle de sondeo, logging, CI (ver plan).
+- Funciona: modelos Pydantic (fuente y dominio), validación tren a tren, normalización Radar→Tren/Observacion/Estacion y Renfe→Cancelacion. 75 tests en verde, ruff limpio.
+- Pendiente: normalización Trenalia + Incidencia, consolidación entre fuentes, clientes HTTP, storage, bucle, logging, CI.
 
 ## Próximo paso concreto
-Funciones de normalización en processing/ (fuente → dominio): TrenRadar/TrenTrenalia → ObservacionFuente + Tren (consolidación), EstacionRadar → Estacion,
-Trenalia incidents+service-alerts → Incidencia, trip updates CANCELED → Cancelacion. Tests con tests/fixtures/. Pendiente decidir: validar la flota tren a tren (descartar el inválido con aviso) o todo-o-nada.
+Normalización de Trenalia (TrenTrenalia → ObservacionFuente/Tren para Ouigo/Iryo; incidents+service-alerts → Incidencia, estaciones por coordenadas)
+y consolidación (Radar si ts_fuente < 60 s; si no Trenalia; si ninguna, obsoleto). Decidir qué campos toma Tren de cada fuente al usar el respaldo.
 
 ## Mapa de archivos
 - Repo: https://github.com/VaroLG/Centro-de-control-ferroviario-agentico
@@ -47,6 +48,7 @@ Trenalia incidents+service-alerts → Incidencia, trip updates CANCELED → Canc
 - docs/decisiones/ → ADRs (una decisión por archivo)
 - src/ccf/<módulo>/__init__.py → responsabilidad de cada módulo
 - src/ccf/ingestion/modelos_fuente.py → modelos de cada API · src/ccf/processing/modelos.py → esquema común
+- src/ccf/processing/validacion.py → validación tren a tren · normalizacion.py → fuente→dominio
 - tests/fixtures/ → respuestas reales recortadas (regenerar: scripts/recortar_fixtures.py)
 
 ## Datos y recursos
@@ -56,6 +58,7 @@ Trenalia incidents+service-alerts → Incidencia, trip updates CANCELED → Canc
 
 ## No repetir
 - data/raw/ está en .gitignore: los tests leen tests/fixtures/, nunca data/raw/.
+- Radar manda códigos de estación vacíos ("") en vez de omitirlos: pasar por vacio_a_none.
 - tripId de Cercanías no contiene el código de tren (3035X35713C5 → tren 23713): no deducirlo.
 - Trenalia /schedule-changes NO da cancelaciones en tiempo real; usar Renfe trip updates.
 - launchingDate de Radar no es la fecha del tren (es la hora de consulta).

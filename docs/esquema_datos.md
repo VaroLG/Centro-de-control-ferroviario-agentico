@@ -24,7 +24,7 @@ Una fila por tren; se sobrescribe en cada sondeo. Tabla `trenes`.
 | `linea` | str | no | R `line` | Solo Cercanías (`C8a`, `R2N`) |
 | `nucleo` | str | no | R `clusterCode` | Solo Cercanías; código → nombre (Madrid, Barcelona…) |
 | `origen_codigo` / `origen_nombre` | str | sí / no | R `originCode` / `originName` | El nombre falta en ~3 % de Cercanías: se rellena desde `Estacion` por código |
-| `destino_codigo` / `destino_nombre` | str | sí / no | R `destinationCode` / `destinationName` | Ídem |
+| `destino_codigo` / `destino_nombre` | str | no | R `destinationCode` / `destinationName` | En Cercanías a veces llega `""` y sin nombre (~1/300) → `None` (destino desconocido) |
 | `ultima_estacion_codigo` | str | no | R `previousStationCode` (LD) · `currentStationCode` (Cercanías) | Unifica dos campos distintos |
 | `proxima_estacion_codigo` / `_nombre` | str | no | R `nextStationCode` / `nextStationName` | |
 | `proxima_llegada` | datetime | no | R `nextStationArrival` | Llega con +01:00 → convertir a UTC |
@@ -39,6 +39,7 @@ Una fila por tren; se sobrescribe en cada sondeo. Tabla `trenes`.
 | `accesible` | bool | no | R `accessible` | |
 | `material` | list[str] | no | R `rollingStock` | |
 | `obsoleto` | bool | sí | R `stale` | Posición sin actualizar; la UI lo marca |
+| `dato_incompleto` | bool | sí | N | El tren llegó mal formado en la última instantánea: se conserva el último dato bueno; vuelve a `False` al llegar bien |
 | `ts_posicion` | datetime | sí | R `timestamp` | Momento de la posición |
 | `ts_fuente` | datetime | sí | R `updatedAt` | Versión de la instantánea (cambia cada 20 s) |
 | `ts_ingesta` | datetime | sí | N | Cuándo lo guardamos nosotros |
@@ -147,6 +148,7 @@ Una fila por endpoint, actualizada en cada sondeo. Tabla `estado_fuentes`.
 | `latencia_ms` | int | |
 | `desfase_s` | float | `ahora − ts_fuente` |
 | `n_registros` | int | Trenes / incidencias recibidos |
+| `n_descartados` | int | Elementos mal formados descartados en el último sondeo (alerta de calidad) |
 | `etag` | str | Para la siguiente petición condicional |
 | `version_api` | str | R `X-Radar-Version` |
 | `aviso_deprecacion` | bool | Cabeceras `Deprecation` / `Sunset` presentes |
@@ -157,6 +159,9 @@ Una fila por endpoint, actualizada en cada sondeo. Tabla `estado_fuentes`.
 - Modelos de fuente (cada API tal cual): `src/ccf/ingestion/modelos_fuente.py`.
 - Modelos de dominio (este esquema): `src/ccf/processing/modelos.py`. Validadores: horas → UTC (sin zona = error),
   códigos de estación → 5 dígitos, operador canónico. `Tren.id` y `Cancelacion.id` son calculados.
+- Validación tren a tren (`processing/validacion.py`): un elemento mal formado se descarta con aviso y no tumba
+  la respuesta; un tren descartado **no** cuenta como `desaparece`. Sobre (`updatedAt`…) inválido = respuesta rechazada.
+- Normalización fuente → dominio: `processing/normalizacion.py` (Radar y Renfe; Trenalia pendiente).
 
 ## Pendiente
 - (resuelto 2026-12-02) Formato del `tripId` de Cercanías: sin fecha y sin código → unión por `trip_id`.
@@ -170,3 +175,5 @@ Una fila por endpoint, actualizada en cada sondeo. Tabla `estado_fuentes`.
 4. ✅ 2026-12-02 · Dos capas de modelos: fuente (`ingestion/`) y dominio (`processing/`); las convenciones las aplica el modelo de dominio.
 5. ✅ 2026-12-02 · Cancelaciones de Cercanías: unión con `Tren` por `trip_id`; `codigo_tren` opcional.
 6. ✅ 2026-12-02 · `Incidencia.estaciones`: objetos con nombre, coordenadas y código opcional.
+7. ✅ 2026-12-02 · Validación tren a tren; alerta en log + `EstadoFuente.n_descartados` + `Tren.dato_incompleto`. Umbral de consolidación: 60 s.
+8. ✅ 2026-12-02 · `destino_codigo` opcional (llega vacío en algunos Cercanías).
