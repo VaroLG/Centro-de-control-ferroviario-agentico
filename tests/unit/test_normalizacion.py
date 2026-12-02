@@ -2,24 +2,35 @@
 
 import copy
 import logging
-from datetime import UTC, date, datetime
+from datetime import UTC, date, datetime, timedelta
 
 import pytest
 from pydantic import ValidationError
 
 from ccf.ingestion.modelos_fuente import (
+    AvisosServicioTrenalia,
     CatalogoEstacionesRadar,
     FeedTripUpdates,
     FlotaRadar,
+    IncidenciasTrenalia,
     ParadasTrenRadar,
+    TrenesTrenalia,
 )
+from ccf.processing.modelos import Estacion
 from ccf.processing.normalizacion import (
+    UMBRAL_CONGELADO,
     cancelaciones_desde_feed,
+    codigo_por_coordenadas,
     dia_en_madrid,
+    distancia_m,
     estacion_desde_radar,
     fecha_salida_desde_paradas,
+    incidencias_desde_trenalia,
     observacion_desde_radar,
+    observacion_desde_trenalia,
+    parece_congelado,
     tren_desde_radar,
+    tren_desde_trenalia,
 )
 from ccf.processing.validacion import normalizar_cada, validar_respuesta
 
@@ -187,9 +198,10 @@ def test_cancelaciones_ld_reales(cargar_fixture):
     assert resultado.descartados == []
     assert len(resultado.validos) == 15
     c = resultado.validos[0]
-    assert len(c.codigo_tren) == 5 and c.id == c.trip_id
-    # El feed conserva cancelaciones del día anterior: hay fechas del 1 y del 2.
-    assert {c.fecha_salida for c in resultado.validos} == {date(2026, 12, 1), HOY}
+    assert len(c.codigo_tren) == 5 and c.id == f"{c.trip_id}-2026-12-02"
+    # La fecha del tripId (casi todas "2026-12-01") NO es la del tren: todas van al día del feed.
+    assert {c.fecha_salida for c in resultado.validos} == {HOY}
+    assert any(c.trip_id.endswith("2026-12-01") for c in resultado.validos)
 
 
 def test_cancelaciones_cercanias_reales(cargar_fixture):
@@ -209,3 +221,130 @@ def test_trip_id_ld_con_formato_raro_se_descarta(cargar_fixture):
     feed = FeedTripUpdates.model_validate(datos)
     resultado = cancelaciones_desde_feed(feed, segmento="ld", ts_ingesta=AHORA)
     assert len(resultado.validos) == 14 and len(resultado.descartados) == 1
+
+
+# =====================================================================================
+# Trenalia -> Tren / ObservacionFuente
+# =====================================================================================
+
+
+def _trenes_trenalia(cargar_fixture):
+    respuesta = TrenesTrenalia.model_validate(cargar_fixture("trenalia_trenes.json"))
+    resultado = normalizar_cada(
+        respuesta.trains,
+        lambda t: tren_desde_trenalia(t, fecha_salida=HOY, ts_fuente=respuesta.generated_at, ts_ingesta=AHORA),
+        codigo=lambda t: t.id,
+        origen="test",
+    )
+    return respuesta, resultado
+
+
+def test_todos_los_trenes_reales_de_trenalia_se_normalizan(cargar_fixture):
+    respuesta, resultado = _trenes_trenalia(cargar_fixture)
+    assert resultado.descartados == []
+    assert len(resultado.validos) == len(respuesta.trains)
+
+
+def test_trenalia_operador_categoria_y_codigos(cargar_fixture):
+    _, resultado = _trenes_trenalia(cargar_fixture)
+    assert "RENFE" not in {t.operador for t in resultado.validos}  # normalizado a "Renfe"
+    ouigo = next(t for t in resultado.validos if t.operador == "Ouigo")
+    assert ouigo.categoria == "AV" and ouigo.segmento == "ld"
+    assert all(len(t.origen_codigo) == 5 for t in resultado.validos)  # llegaban como número
+    assert all(t.fuente == "trenalia" for t in resultado.validos)
+
+
+def test_trenalia_marca_posicion_de_horario(cargar_fixture):
+    respuesta, resultado = _trenes_trenalia(cargar_fixture)
+    for original, tren in zip(respuesta.trains, resultado.validos, strict=True):
+        assert tren.posicion_horario is (not original.live)
+    assert any(t.posicion_horario for t in resultado.validos)  # el fixture tiene alguno
+
+
+def test_observacion_de_trenalia_con_retraso_nulo(cargar_fixture):
+    respuesta = TrenesTrenalia.model_validate(cargar_fixture("trenalia_trenes.json"))
+    t = next(t for t in respuesta.trains if t.delay is None)
+    obs = observacion_desde_trenalia(t, tren_id="ld-x-2026-12-02", ts_fuente=respuesta.generated_at, ts_ingesta=AHORA)
+    assert obs.fuente == "trenalia" and obs.retraso_min is None
+
+
+# =====================================================================================
+# Trenalia -> Incidencia
+# =====================================================================================
+
+
+def _catalogo(cargar_fixture):
+    catalogo = CatalogoEstacionesRadar.model_validate(cargar_fixture("radar_estaciones.json"))
+    return [estacion_desde_radar(e) for e in catalogo.stations]
+
+
+def _incidencias(cargar_fixture, estaciones):
+    incidencias = IncidenciasTrenalia.model_validate(cargar_fixture("trenalia_incidencias.json"))
+    avisos = AvisosServicioTrenalia.model_validate(cargar_fixture("trenalia_avisos_servicio.json"))
+    return incidencias_desde_trenalia(incidencias, avisos, estaciones=estaciones, ts_ingesta=AHORA)
+
+
+def test_incidencias_reales_se_normalizan(cargar_fixture):
+    resultado = _incidencias(cargar_fixture, _catalogo(cargar_fixture))
+    assert resultado.descartados == []
+    assert len(resultado.validos) == 12
+    assert all(i.segmento == "cercanias" for i in resultado.validos)  # Renfe Cercanías / Rodalies
+
+
+def test_incidencia_programada_no_esta_activa(cargar_fixture):
+    # AVISO_529806: obras en la C4a del 5 al 8 de diciembre (capturado el día 2) -> programada.
+    por_id = {i.id: i for i in _incidencias(cargar_fixture, []).validos}
+    obra = por_id["AVISO_529806"]
+    assert obra.activa is False and obra.es_obra is True
+    assert obra.lineas == ["C4", "C4A", "C4B"]  # del aviso, más completo que el campo line
+    assert por_id["AVISO_483553"].activa is True
+
+
+def test_incidencia_sin_aviso_usa_solo_incidents(cargar_fixture):
+    # Hay 2 incidencias en el fixture sin aviso emparejado: entran sin severidad ni núcleo.
+    resultado = _incidencias(cargar_fixture, [])
+    sin_aviso = [i for i in resultado.validos if i.severidad is None]
+    assert len(sin_aviso) == 2
+
+
+def test_estaciones_afectadas_y_codigo_por_coordenadas(cargar_fixture):
+    incidencia = next(i for i in _incidencias(cargar_fixture, []).validos if i.estaciones)
+    assert incidencia.estaciones[0].nombre and incidencia.estaciones[0].codigo is None  # sin catálogo
+
+    estacion = Estacion(codigo="17000", nombre="Prueba", lat=40.0, lon=-3.0, es_cercanias=True)
+    assert codigo_por_coordenadas(40.0, -3.0, [estacion]) == "17000"  # mismo punto
+    assert codigo_por_coordenadas(40.005, -3.0, [estacion]) is None  # ~550 m: ya es otra estación
+
+
+def test_distancia_conocida():
+    # 1 grado de latitud son unos 111 km.
+    assert 110_000 < distancia_m(40.0, -3.0, 41.0, -3.0) < 112_000
+
+
+# =====================================================================================
+# Detector de congelados (segunda señal de 'obsoleto')
+# =====================================================================================
+
+
+def test_parece_congelado_reglas():
+    llegada = datetime(2026, 12, 2, 10, 0, tzinfo=UTC)
+    tarde = llegada + UMBRAL_CONGELADO + timedelta(minutes=1)
+    pronto = llegada + UMBRAL_CONGELADO - timedelta(minutes=1)
+    assert parece_congelado("05155", "05155", llegada, tarde)  # misma estación y llegada muy pasada
+    assert not parece_congelado("05155", "05155", llegada, pronto)  # aún dentro del margen
+    assert not parece_congelado("05154", "05155", llegada, tarde)  # entre dos estaciones: se mueve
+    assert not parece_congelado(None, None, llegada, tarde)  # sin datos no se acusa
+    assert not parece_congelado("05155", "05155", None, tarde)
+
+
+def test_tren_de_radar_congelado_sin_marca_stale_queda_obsoleto(cargar_fixture):
+    # Caso real (71830 Oviedo -> Ferrol): Radar no siempre lo marca y Renfe renueva su hora, pero
+    # lleva una hora "llegando" a la misma estación.
+    flota = FlotaRadar.model_validate(cargar_fixture("radar_flota_ld.json"))
+    t = next(t for t in flota.trains if not t.stale and t.next_station_arrival)
+    congelado = t.model_copy(update={"previous_station_code": t.next_station_code})
+    ts = t.next_station_arrival + UMBRAL_CONGELADO + timedelta(minutes=5)
+    tren = tren_desde_radar(congelado, fecha_salida=HOY, ts_fuente=ts, ts_ingesta=ts)
+    assert tren.obsoleto is True
+    normal = tren_desde_radar(t, fecha_salida=HOY, ts_fuente=flota.updated_at, ts_ingesta=AHORA)
+    assert normal.obsoleto is False

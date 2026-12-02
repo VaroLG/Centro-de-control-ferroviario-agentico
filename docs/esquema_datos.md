@@ -33,13 +33,16 @@ Una fila por tren; se sobrescribe en cada sondeo. Tabla `trenes`.
 | `velocidad_kmh` | int | no | R `speedKmh` · T `speedKmh` | |
 | `rumbo` | int | no | T `bearing` | Para orientar el icono en el mapa |
 | `posicion_estimada` | bool | sí | T `estimated` · N | Cercanías de R = aproximada entre estaciones |
+| `posicion_horario` | bool | sí | T `live` (negado) | Sin tiempo real: posición sacada del horario (medido: mediana 49 km de la real). Icono propio en el mapa |
 | `precision_m` | int | no | T `precisionM` | |
 | `retraso_min` | int | no | consolidado | Valor elegido a partir de `ObservacionFuente` (R si es reciente; si no, T) |
 | `retraso_proyectado_min` | int | no | T `projectedDelay` | |
 | `accesible` | bool | no | R `accessible` | |
 | `material` | list[str] | no | R `rollingStock` | |
-| `obsoleto` | bool | sí | R `stale` | Posición sin actualizar; la UI lo marca |
+| `obsoleto` | bool | sí | R `stale` · N | `stale` de Radar **o** detector de congelados (anterior = siguiente y llegada prevista pasada > 60 min; notebook 02 §7c). La UI lo marca |
 | `dato_incompleto` | bool | sí | N | El tren llegó mal formado en la última instantánea: se conserva el último dato bueno; vuelve a `False` al llegar bien |
+| `en_marcha` | bool | no | N | Velocidad ≥ 5 km/h o desplazamiento > 150 m desde la actualización anterior; `None` si no se sabe |
+| `visto_por_ultima_vez` | datetime | no | N | Último momento en que alguna fuente lo daba por vivo (Radar, Trenalia en tiempo real o su viaje en Renfe). Regla de desaparición |
 | `ts_posicion` | datetime | sí | R `timestamp` | Momento de la posición |
 | `ts_fuente` | datetime | sí | R `updatedAt` | Versión de la instantánea (cambia cada 20 s) |
 | `ts_ingesta` | datetime | sí | N | Cuándo lo guardamos nosotros |
@@ -58,9 +61,18 @@ De aquí sale la consolidación hacia `Tren` y la métrica de concordancia entre
 | `ts_fuente` | datetime | sí | R `updatedAt` · T `generatedAt` | Hora del dato **de esa fuente** (comparación honesta) |
 | `ts_ingesta` | datetime | sí | N | |
 
-**Regla de consolidación** (en `processing/`): se usa la observación de RadarDeTrenes si su `ts_fuente` tiene menos
-de N segundos (p. ej. 60); si no, la de Trenalia; si ninguna es reciente, el tren se marca `obsoleto`.
-Los trenes que solo aparecen en Trenalia (Ouigo, Iryo) entran igualmente con `fuente = trenalia`.
+**Regla de consolidación** (`processing/consolidacion.py`; análisis reproducible en `notebooks/02_analisis_fuentes.ipynb`).
+Unión (`emparejar`): **mismo `codigo_tren` + mismo origen + mismo destino** (§4b: en LD coinciden 198/199, pero entre
+segmentos 12/32 parejas eran trenes distintos con el mismo número). Segmento, fecha e id salen de Radar.
+- Radar *al día* = instantánea < 60 s **y** tren no `stale`. Trenalia *sirve* = < 60 s **y** tiempo real (no `posicion_horario`).
+1. Radar al día → manda Radar; si Trenalia sirve, aporta `operador`, `rumbo`, `retraso_proyectado_min`, `precision_m`
+   (y `velocidad_kmh` si falta).
+2. Radar no al día y Trenalia sirve → respaldo (lo estable de Radar + lo vivo de Trenalia). Si Radar lo marca `stale`,
+   solo si Trenalia lo sitúa a > 250 m de la posición congelada (medido: 0–80 m en 99 casos) (medido: ambas heredan el congelado de Renfe).
+3. Solo Trenalia → Tren de Trenalia (también de horario, con su marca).
+4. Nada mejor → último dato con `obsoleto = True`.
+Medido (captura 2026-12-02 12:00, 20 min): 1/441 trenes congelados; Trenalia cubre 10 de 12 huecos de Radar en LD y
+3 de 49 en Cercanías; Renfe Data (viaje en servicio) cubre 8 de 8 en LD y 29 de 40 (en todo o en parte) en Cercanías.
 
 ## 2 · Estación — catálogo (cambia poco; refresco diario)
 Tabla `estaciones`.
@@ -94,7 +106,7 @@ Unión de T `/incidents` y T `/service-alerts` (comparten `id`). Tabla `incidenc
 | `trenes` | list[str] | no | T `trains` | `codigo_tren` afectados → enlaza con `Tren` |
 | `inicio` / `fin` | datetime | no | T `start` (epoch s) / `end`, `period` | |
 | `primera_vez_vista` | datetime | sí | T `firstSeen` | |
-| `activa` | bool | sí | T `expired`, `upcoming` · N | |
+| `activa` | bool | sí | T `expired`, `upcoming` · N | Afecta **ahora**: ni caducada ni programada (`upcoming`). Las programadas se guardan con `False` |
 | `causa` / `efecto` | str | no | T `cause` / `effect` | Suelen venir vacíos |
 | `url` | str | no | T `url` | |
 | `ts_fuente` / `ts_ingesta` | datetime | sí | T `generatedAt` / N | |
@@ -115,6 +127,15 @@ Base de "lo normal" y de la detección. Tabla `eventos_retraso`.
 | `lat` / `lon` | float | no | R | |
 
 `desaparece` es solo un hecho observado: **no implica cancelación** (ADR 0007).
+**Cuándo se registra `desaparece`** (`processing/desaparicion.py`, regla D): el tren falta en Radar, ninguna otra fuente
+lo tiene (Trenalia en tiempo real o su viaje en servicio en Renfe) y, o su próxima parada era el destino **y un feed de
+Renfe reciente confirma que el viaje terminó** (cierre inmediato), o hace ≥ 5 min de `visto_por_ultima_vez`. Simulado
+(notebook 02 §8b): Cercanías 4/49 falsos sin Renfe y 5/40 con Renfe; LD 1/12 y 0/8; terminados cerrados en < 1 min con
+Renfe. Mientras tanto el tren se muestra con su último dato, `obsoleto`.
+
+**Contexto del `desaparece`** (base de las alertas de pérdida de seguimiento, fase 3): `motivo` (`llego_a_destino` |
+`sin_senal`), `en_marcha`, `velocidad_kmh`, `visto_por_ultima_vez`, `simultaneos` (trenes del mismo segmento y núcleo
+que cayeron en la misma instantánea). Notebook 02 §9: en marcha y sin señal ≈ 16/h (3 de 11 falsos); además aislados ≈ 6/h (0 falsos).
 
 ## 4b · Cancelación — trenes cancelados (dato explícito, nunca deducido)
 Fuente: **Renfe Data** trip updates, entidades con `scheduleRelationship = CANCELED`
@@ -123,18 +144,18 @@ Leyenda: **F** = Renfe Data. Tabla `cancelaciones`.
 
 | Campo | Tipo | Oblig. | Origen | Notas |
 |---|---|---|---|---|
-| `id` | str | sí | N (calculado) | LD: = `trip_id` (ya lleva fecha). Cercanías: `trip_id` + `-` + `fecha_salida` |
-| `trip_id` | str | sí | F `tripId` | LD: 5 dígitos + 1 dígito + fecha (`0019412026-12-02`). Cercanías: sin fecha (`1035X20448C4b`), igual al `tripId` de Radar |
-| `codigo_tren` | str | LD sí · Cerc. no | N | LD/MD: 5 primeros dígitos del `tripId` (`00194`, coincide con `trainCode` de Radar). Cercanías: no se puede deducir (`35713` ≠ tren `23713`) → se rellena al cruzar con `Tren` por `trip_id` |
-| `fecha_salida` | date | sí | N | LD: fecha al final del `tripId`. Cercanías: día (Madrid) de `header.timestamp` |
+| `id` | str | sí | N (calculado) | `trip_id` + `-` + `fecha_salida`, en LD y Cercanías |
+| `trip_id` | str | sí | F `tripId` | LD: 5 dígitos + 1 dígito + una fecha **interna** que no es la del tren (`0019412026-12-01` en un tren del día 2; notebook 02 §6b). Cercanías: sin fecha (`1035X20448C4b`), igual al `tripId` de Radar |
+| `codigo_tren` | str | LD sí · Cerc. no | N | LD/MD: 5 primeros dígitos del `tripId` (`00194`, coincide con `trainCode` de Radar). Cercanías: deducible del `tripId` solo en ~96 % (no siempre: `35713` ≠ tren `23713`) → se rellena al cruzar con `Tren` por `trip_id`, que es exacto |
+| `fecha_salida` | date | sí | N | Día (Madrid) de `header.timestamp`, en LD y Cercanías |
 | `segmento` | str | sí | N | Según el feed (`trip_updates_LD` → `ld`; `trip_updates` → `cercanias`) |
 | `tren_id` | str | no | N | → `Tren.id` si ese tren está en nuestra base |
 | `primera_vez_vista` | datetime | sí | N | |
 | `ts_fuente` | datetime | sí | F `header.timestamp` (epoch s) | |
-| `vigente` | bool | sí | N | Sigue apareciendo en el feed. El feed conserva cancelaciones de días anteriores → filtrar por `fecha_salida` |
+| `vigente` | bool | sí | N | Sigue apareciendo en el feed |
 
-Observado (2026-12-02 ~09:50): 15 cancelaciones LD/MD en Renfe (2 del día, 13 del día anterior) mientras
-Trenalia `/schedule-changes` devolvía 0 → ese endpoint no refleja cancelaciones en tiempo real.
+Observado (2026-12-02 ~09:50): 15 cancelaciones LD/MD en Renfe mientras Trenalia `/schedule-changes` devolvía 0 → ese
+endpoint no refleja cancelaciones en tiempo real. (Corregido: no eran "13 del día anterior"; la fecha del `tripId` no es la del tren.)
 
 ## 5 · EstadoFuente — salud de cada fuente (monitorización del dato)
 Una fila por endpoint, actualizada en cada sondeo. Tabla `estado_fuentes`.
@@ -161,7 +182,9 @@ Una fila por endpoint, actualizada en cada sondeo. Tabla `estado_fuentes`.
   códigos de estación → 5 dígitos, operador canónico. `Tren.id` y `Cancelacion.id` son calculados.
 - Validación tren a tren (`processing/validacion.py`): un elemento mal formado se descarta con aviso y no tumba
   la respuesta; un tren descartado **no** cuenta como `desaparece`. Sobre (`updatedAt`…) inválido = respuesta rechazada.
-- Normalización fuente → dominio: `processing/normalizacion.py` (Radar y Renfe; Trenalia pendiente).
+- Normalización fuente → dominio: `processing/normalizacion.py` (Radar, Trenalia, Renfe). Categorías Trenalia→Radar:
+  ave→AV, avlo→AVLO, avant→AV-MD, alvia/euromed→LD, md→MD, ouigo/iryo→AV. Estaciones de avisos: código del catálogo
+  si hay una a ≤100 m (medido: o 0 m o >440 m).
 
 ## Pendiente
 - (resuelto 2026-12-02) Formato del `tripId` de Cercanías: sin fecha y sin código → unión por `trip_id`.
@@ -177,3 +200,9 @@ Una fila por endpoint, actualizada en cada sondeo. Tabla `estado_fuentes`.
 6. ✅ 2026-12-02 · `Incidencia.estaciones`: objetos con nombre, coordenadas y código opcional.
 7. ✅ 2026-12-02 · Validación tren a tren; alerta en log + `EstadoFuente.n_descartados` + `Tren.dato_incompleto`. Umbral de consolidación: 60 s.
 8. ✅ 2026-12-02 · `destino_codigo` opcional (llega vacío en algunos Cercanías).
+9. ✅ 2026-12-02 · Consolidación: respaldo = Radar estable + campos vivos de Trenalia; enriquecimiento siempre; unión solo por código.
+10. ✅ 2026-12-02 · `Incidencia.activa` = vigente ahora (programadas con `False`).
+11. ✅ 2026-12-02 · Tras medir: respaldo de un tren `stale` solo si Trenalia lo ve moverse; `posicion_horario` con icono propio.
+12. ✅ 2026-12-02 · Regla D para `desaparece` (margen 5 min con Renfe/Trenalia como evidencia; cierre inmediato al llegar a destino). Tolerancia de movimiento 250 m.
+13. ✅ 2026-12-02 · Unión por código + origen + destino; cierre por destino solo con Renfe disponible; contexto de `desaparece` para alertas (notebook 02).
+14. ✅ 2026-12-02 · Cancelación: fecha_salida = día del feed e id = trip_id + fecha (la fecha del tripId LD es interna). Detector de congelados como segunda señal de `obsoleto`. Posiciones de Renfe Data no se usan (mismos datos que Radar).

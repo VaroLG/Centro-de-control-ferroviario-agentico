@@ -48,6 +48,14 @@ Estructura modular, GitHub, uv + uv.lock, decisiones de stack (ADR 0001–0004).
 - Salida: modelo `Alerta` (tipo, severidad, trenes/estaciones afectados, evidencia).
 - Decisiones a tomar: umbrales, ventanas temporales, cómo evitar alertas duplicadas.
 - Hecho cuando: la detección es reproducible y está testeada con casos reales y sintéticos.
+- Alertas de **pérdida de seguimiento** (petición 2026-12-02): tren en marcha que deja de dar señal a mitad de trayecto.
+  Datos ya guardados en el `desaparece` (motivo, en_marcha, velocidad, simultaneos, visto_por_ultima_vez). Gravedad a definir
+  con datos (notebook 02 §9: ≈ 16/h sin filtrar, ≈ 6/h si cae solo); muchos trenes del mismo núcleo a la vez = fallo de fuente.
+- Integridad del dato: saltos de posición imposibles (> 420 km/h). Notebook 02 §7d: 100 saltos > 20 km en 1 h son errores
+  reales (p. ej. un tren que salta 130 km una y otra vez: ¿dos trenes con el mismo número?); los < 5 km parecen ruido de horas.
+- Referencia: trenes.pro (capas de seguridad: sin señal GPS > 180 s, saltos, detenido en plena vía como aviso a verificar).
+  Sus reglas por antigüedad de la hora no detectan congelados con datos de Renfe (medido 2026-12-02).
+- El análisis de cada decisión en un notebook reproducible (como el 02): no vale un análisis hecho fuera del código.
 
 ## 4 · API (FastAPI)
 - Endpoints: `/trenes?segmento=`, `/estaciones`, `/incidencias`, `/alertas`, `/health`.

@@ -3,66 +3,62 @@ Actualizado: 2026-12-02
 
 ## Cómo trabajamos
 - Una conversación por fase. Al cerrar una fase, Claude recuerda cambiar de conversación y da el mensaje de arranque (plantilla en docs/plan_fases.md).
+- Mensajes de commit cortos, sin línea Co-Authored-By.
 
 ## Qué es
 Práctica del Máster IA (Programación avanzada y entornos de IA). Centro de control ferroviario
 con IA agéntica: datos en tiempo real + detección de anomalías + agentes con RAG + UI + monitorización.
 
 ## Objetivo actual
-Fase 2 (capa de datos): modelos Pydantic hechos; siguen normalización, clientes y storage. Plan: docs/plan_fases.md
+Fase 2 (capa de datos): procesado terminado y medido con datos reales; faltan clientes, storage, bucle, logging y CI.
 
 ## Decisiones tomadas
-- 2026-12-01 · Python, src layout, paquete `ccf` · base común para datos, agentes y RAG
-- 2026-12-01 · Detección de anomalías separada de los agentes (determinista) · reproducible y testeable
-- 2026-12-01 · Agentes solo lectura: proponen acciones, no ejecutan · guardrail básico
-- 2026-12-01 · LLM por API comercial + opción local tras abstracción · calidad tool-calling, GPU integrada (ADR 0001)
-- 2026-12-01 · Agentes con LangGraph · grafo explícito, guardrails como nodos (ADR 0002)
-- 2026-12-01 · Dependencias con uv + uv.lock · reproducible (ADR 0003)
-- 2026-12-02 · Esquema: campos en español; clave tren = código + fecha de salida; retraso por fuente en observaciones_fuente + consolidación (docs/esquema_datos.md)
-- 2026-12-02 · Cumplimiento de fuentes: ingesta única, ETag, límites, atribución visible, ausencia≠cancelación (ADR 0007)
-- 2026-12-02 · Fuente de la verdad: RadarDeTrenes + Trenalia; cancelaciones de Renfe Data (trip updates CANCELED); Renfe como origen/respaldo; GTFS estático opcional (ADR 0007 §6)
-- 2026-12-02 · SQLAlchemy + SQLite, PostgreSQL en fase 9 · simple ahora, migrable (ADR 0006)
-- 2026-12-02 · Ingesta por sondeo (flota cada 10 s), no SSE · simple y testeable (ADR 0005)
-- 2026-12-02 · Modelos en dos capas: fuente (ingestion/, tal cual la API) y dominio (processing/, aplica convenciones) · aislar cambios de APIs
-- 2026-12-02 · Cancelaciones Cercanías unidas por trip_id (sin fecha ni código en el tripId); Tren.id y Cancelacion.id calculados
-- 2026-12-02 · Fixtures de test recortados en tests/fixtures/ (en git) · CI sin data/raw ni APIs reales
-- 2026-12-02 · Validación tren a tren: el inválido se descarta con aviso (log + EstadoFuente.n_descartados + Tren.dato_incompleto), no tumba la instantánea ni cuenta como 'desaparece' · consolidación con umbral 60 s
-- 2026-12-01 · UI Streamlit como cliente de API FastAPI · todo Python, UI sustituible; 2 pestañas LD/MD y Cercanías, esquema único con campo segmento (ADR 0004)
+- 2026-12-01 · Python, src layout, paquete `ccf`; detección determinista separada de los agentes; agentes solo lectura
+- 2026-12-01 · LLM por API + opción local (ADR 0001) · LangGraph (ADR 0002) · uv + uv.lock (ADR 0003) · Streamlit + FastAPI (ADR 0004)
+- 2026-12-02 · Sondeo, flota cada 10 s (ADR 0005) · SQLAlchemy + SQLite, PostgreSQL en fase 9 (ADR 0006) · cumplimiento y fuentes por dato (ADR 0007)
+- 2026-12-02 · Esquema en español, clave tren = código + fecha de salida (docs/esquema_datos.md, lista "Decisiones" 1–12)
+- 2026-12-02 · Modelos en dos capas: fuente (ingestion/) y dominio (processing/, aplica UTC, códigos de 5 dígitos, operador)
+- 2026-12-02 · Validación tren a tren: el inválido se descarta con aviso (log + n_descartados + dato_incompleto)
+- 2026-12-02 · Consolidación (medida con 2 capturas simultáneas): unión por código + origen + destino; Radar al día = < 60 s y no stale; Trenalia enriquece y es respaldo solo en tiempo real y, si Radar marca stale, solo si lo ve moverse (> 250 m); posición de horario (49–64 km de error) con icono propio, nunca de respaldo
+- 2026-12-02 · `desaparece` con regla D: sin ninguna fuente ≥ 5 min, o inmediato si llegaba a destino y Renfe lo confirma; guarda contexto para alertas de pérdida de seguimiento (fase 3)
+- 2026-12-02 · Todo análisis de datos que justifique una decisión va en un notebook reproducible (notebooks/02), nunca solo en el chat
+- 2026-12-02 · Incidencia.activa = vigente ahora · Cancelaciones: fecha = día del feed, id = trip_id + fecha (la fecha del tripId LD es interna de Renfe) · fixtures en tests/fixtures/
+- 2026-12-02 · obsoleto = stale de Radar o detector de congelados (misma estación + llegada pasada > 60 min) · posiciones de Renfe Data no se usan (mismos datos que Radar) · saltos imposibles → fase 3
 
 ## Estado
-- Funciona: modelos Pydantic (fuente y dominio), validación tren a tren, normalización Radar→Tren/Observacion/Estacion y Renfe→Cancelacion. 75 tests en verde, ruff limpio.
-- Pendiente: normalización Trenalia + Incidencia, consolidación entre fuentes, clientes HTTP, storage, bucle, logging, CI.
+- Funciona: modelos, validación, normalización, emparejado y consolidación, detector de congelados, regla de desaparición con contexto. 124 tests, ruff limpio.
+- Medido: 3 capturas de 20 min en data/raw/*_comparacion (la 3.ª con posiciones de Renfe); todo el análisis en notebooks/02 (se ejecuta entero).
+- Pendiente: clientes HTTP (ingestion/), storage (SQLAlchemy + Alembic), bucle de sondeo, logging estructurado, CI.
 
 ## Próximo paso concreto
-Normalización de Trenalia (TrenTrenalia → ObservacionFuente/Tren para Ouigo/Iryo; incidents+service-alerts → Incidencia, estaciones por coordenadas)
-y consolidación (Radar si ts_fuente < 60 s; si no Trenalia; si ninguna, obsoleto). Decidir qué campos toma Tren de cada fuente al usar el respaldo.
+storage/: tablas SQLAlchemy desde los modelos de dominio + Alembic; upserts (Tren, ObservacionFuente, Estacion, Incidencia,
+Cancelacion con primera_vez_vista más antigua); EventoRetraso (aparece / cambio_retraso / desaparece con regla D y contexto;
+un tren descartado no desaparece); dato_incompleto, en_marcha y visto_por_ultima_vez. Tests con SQLite en memoria.
 
 ## Mapa de archivos
-- Repo: https://github.com/VaroLG/Centro-de-control-ferroviario-agentico
-- README.md → visión general y estructura
-- docs/esquema_datos.md → esquema común campo a campo (borrador)
-- docs/plan_fases.md → fases 0–11, contenido y criterio de 'hecho'
-- docs/fuentes_datos.md → endpoints, límites, licencias y atribución de las 3 fuentes (revisado 2026-12-02)
-- notebooks/01_exploracion_apis.ipynb → exploración de RadarDeTrenes y Trenalia
-- docs/exploracion_datos.md → hallazgos: clave común, formatos de tiempo, mejores fuentes
-- docs/decisiones/ → ADRs (una decisión por archivo)
-- src/ccf/<módulo>/__init__.py → responsabilidad de cada módulo
-- src/ccf/ingestion/modelos_fuente.py → modelos de cada API · src/ccf/processing/modelos.py → esquema común
-- src/ccf/processing/validacion.py → validación tren a tren · normalizacion.py → fuente→dominio
-- tests/fixtures/ → respuestas reales recortadas (regenerar: scripts/recortar_fixtures.py)
+- Repo: https://github.com/VaroLG/Centro-de-control-ferroviario-agentico · README.md → visión general
+- docs/plan_fases.md → fases y criterio de 'hecho' · docs/decisiones/ → ADRs
+- docs/esquema_datos.md → esquema campo a campo + reglas de consolidación y desaparición
+- docs/fuentes_datos.md → endpoints, límites, licencias · docs/exploracion_datos.md → hallazgos fase 1
+- src/ccf/ingestion/modelos_fuente.py → modelos de cada API
+- src/ccf/processing/ → modelos.py (esquema), validacion.py, normalizacion.py, consolidacion.py (emparejar + consolidar), desaparicion.py
+- scripts/ → recortar_fixtures.py, capturar_comparacion.py (lo ejecuta Álvaro), analizar_comparacion.py
+- tests/fixtures/ → respuestas reales recortadas · notebooks/01 (exploración) y 02 (análisis de las decisiones de la fase 2)
 
 ## Datos y recursos
-- Clave de unión entre fuentes: trainCode (Radar) = id (Trenalia)
-- Radar /fleet publica cada 20 s (medido); doc decía ~5 s
-- RadarDeTrenes API v1 (sin clave) · Trenalia API v1 / GTFS-RT (CC BY 4.0) · Renfe Data (GTFS-RT/JSON)
+- Unión entre fuentes: trainCode (Radar) = id (Trenalia) = 5 primeros dígitos del tripId LD (Renfe); Cercanías: tripId Radar = Renfe
+- Radar /fleet publica cada 20 s · Trenalia cachea 15 s · Renfe trip updates 20–30 s
+- RadarDeTrenes API v1 · Trenalia API v1 (CC BY 4.0) · Renfe Data GTFS-RT JSON (CC BY 4.0)
 
 ## No repetir
-- data/raw/ está en .gitignore: los tests leen tests/fixtures/, nunca data/raw/.
-- Radar manda códigos de estación vacíos ("") en vez de omitirlos: pasar por vacio_a_none.
-- tripId de Cercanías no contiene el código de tren (3035X35713C5 → tren 23713): no deducirlo.
-- Trenalia /schedule-changes NO da cancelaciones en tiempo real; usar Renfe trip updates.
-- launchingDate de Radar no es la fecha del tren (es la hora de consulta).
-- data/raw/ organizado por ejecución (subcarpeta fecha_hora); el notebook ya lo hace solo.
-- El entorno de Claude no llega a radardetrenes.com ni trenalia.org (proxy): las llamadas reales las ejecuta Álvaro.
-
+- updatedAt de Radar se renueva cada 20 s aunque un tren lleve horas congelado: mirar `stale`.
+- Trenalia da "en vivo" los trenes congelados en la misma posición (ambas beben de Renfe): no es respaldo.
+- El mismo número de tren puede ser dos trenes distintos (Cercanías vs MD): comprobar origen y destino.
+- Renfe (y trenes.pro) renuevan la hora de los trenes congelados: la antigüedad del dato no detecta congelados.
+- La fecha del tripId LD de Renfe no es la del tren; la cabecera de vehicle_positions_LD va 1 h por detrás.
+- Los 100 m de codigo_por_coordenadas son tolerancia para identificar la MISMA estación, no un radio de aviso.
+- Radar manda códigos vacíos (""): pasar por vacio_a_none. tripId de Cercanías no contiene el código de tren.
+- data/raw/ está en .gitignore: los tests leen tests/fixtures/. Datos crudos organizados por ejecución.
+- Trenalia /schedule-changes NO da cancelaciones; usar Renfe. launchingDate de Radar no es la fecha del tren.
+- El entorno de Claude no llega a las APIs (proxy): las llamadas reales las ejecuta Álvaro.
 - El documento explicativo lo redacta Álvaro, no la IA (requisito de la entrega).

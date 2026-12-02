@@ -7,25 +7,42 @@ Funciones puras: reciben datos y devuelven datos, sin red ni base de datos. Lo q
 (p. ej. la fecha de salida cacheada de cada tren, o el catálogo de estaciones) se pasa como parámetro.
 Así se prueban con los fixtures sin montar nada más.
 
-Este archivo cubre RadarDeTrenes (trenes y estaciones) y Renfe Data (cancelaciones).
-Pendiente: Trenalia, incidencias y la consolidación entre fuentes.
+Cubre RadarDeTrenes (trenes, estaciones), Trenalia (trenes, incidencias) y Renfe Data (cancelaciones).
+La elección entre fuentes para un mismo tren está en `consolidacion.py`.
 """
 
 from __future__ import annotations
 
+import logging
+import math
 import re
-from collections.abc import Mapping
-from datetime import UTC, date, datetime
+from collections.abc import Mapping, Sequence
+from datetime import UTC, date, datetime, timedelta
 from zoneinfo import ZoneInfo
 
 from ccf.ingestion.modelos_fuente import (
+    AvisoServicioTrenalia,
+    AvisosServicioTrenalia,
     EstacionRadar,
     FeedTripUpdates,
+    IncidenciasTrenalia,
+    IncidenciaTrenalia,
     ParadasTrenRadar,
     TrenRadar,
+    TrenTrenalia,
 )
-from ccf.processing.modelos import Cancelacion, Estacion, ObservacionFuente, Segmento, Tren
+from ccf.processing.modelos import (
+    Cancelacion,
+    Estacion,
+    EstacionAfectada,
+    Incidencia,
+    ObservacionFuente,
+    Segmento,
+    Tren,
+)
 from ccf.processing.validacion import Resultado, normalizar_cada
+
+log = logging.getLogger(__name__)
 
 # La zona de Madrid (con su cambio de hora) para calcular "el día" de un tren.
 # En Windows, zoneinfo necesita el paquete `tzdata` (ya está entre las dependencias).
@@ -102,6 +119,29 @@ def fecha_salida_desde_paradas(paradas: ParadasTrenRadar) -> date:
     return dia_en_madrid(salida)
 
 
+# Detector de trenes congelados que no se fía de la hora (Renfe la renueva aunque la posición esté
+# congelada). Medido en notebooks/02 §7c, 3 capturas: con 60 min detecta 143 de 184 instantáneas
+# 'stale' de Radar en LD y da 0 falsas alarmas (con 30 min ya da 133).
+UMBRAL_CONGELADO = timedelta(minutes=60)
+
+
+def parece_congelado(
+    ultima_estacion: str | None,
+    proxima_estacion: str | None,
+    llegada_prevista: datetime | None,
+    ahora: datetime,
+    umbral: timedelta = UMBRAL_CONGELADO,
+) -> bool:
+    """¿Lleva el tren "llegando" a la misma estación desde hace más de `umbral`?
+
+    Señal: la estación anterior es la misma que la siguiente (está en ella o atascado ahí) y la llegada
+    prevista a esa estación pasó hace más de una hora. Un tren real ya habría salido o terminado.
+    """
+    if not ultima_estacion or ultima_estacion != proxima_estacion or llegada_prevista is None:
+        return False
+    return ahora - llegada_prevista > umbral
+
+
 def tren_desde_radar(
     t: TrenRadar,
     *,
@@ -121,6 +161,11 @@ def tren_desde_radar(
     nombres = nombres_estaciones or {}
     segmento = segmento_radar(t.type)
     destino = vacio_a_none(t.destination_code)
+    ultima = vacio_a_none(t.previous_station_code) or vacio_a_none(t.current_station_code)
+    proxima = vacio_a_none(t.next_station_code)
+    # Obsoleto = Radar lo marca 'stale' O el detector lo ve congelado (segunda señal, decisión
+    # 2026-12-02: cubre los Cercanías, que Radar nunca marca, y fuentes que no marcan stale).
+    congelado = t.stale or parece_congelado(ultima, proxima, t.next_station_arrival, ts_fuente)
     return Tren(
         codigo_tren=t.train_code,
         segmento=segmento,
@@ -137,8 +182,8 @@ def tren_desde_radar(
         destino_nombre=t.destination_name or (nombres.get(destino.zfill(5)) if destino else None),
         # Radar usa dos campos distintos para lo mismo según el segmento: aquí se unifican.
         # vacio_a_none en los códigos opcionales: un "" no debe tumbar el tren entero.
-        ultima_estacion_codigo=vacio_a_none(t.previous_station_code) or vacio_a_none(t.current_station_code),
-        proxima_estacion_codigo=vacio_a_none(t.next_station_code),
+        ultima_estacion_codigo=ultima,
+        proxima_estacion_codigo=proxima,
         proxima_estacion_nombre=t.next_station_name,
         proxima_llegada=t.next_station_arrival,  # +01:00 -> UTC lo hace el modelo
         anden_proximo=t.next_platform,
@@ -150,7 +195,7 @@ def tren_desde_radar(
         retraso_min=t.delay_minutes,
         accesible=t.accessible,
         material=t.rolling_stock,
-        obsoleto=t.stale,
+        obsoleto=congelado,
         ts_posicion=t.timestamp,
         ts_fuente=ts_fuente,
         ts_ingesta=ts_ingesta,
@@ -173,22 +218,216 @@ def observacion_desde_radar(t: TrenRadar, *, tren_id: str, ts_fuente: datetime, 
 
 
 # =====================================================================================
+# Trenalia — trenes
+# =====================================================================================
+
+# group de Trenalia (minúsculas) -> categoría de Radar. Comprobado con los trenes que salen en las
+# dos fuentes (2026-12-02). Ouigo/Iryo no salen en Radar: se asignan a AV (son alta velocidad).
+CATEGORIAS_TRENALIA: dict[str, str] = {
+    "ave": "AV", "avlo": "AVLO", "avant": "AV-MD", "alvia": "LD", "euromed": "LD",
+    "md": "MD", "ouigo": "AV", "iryo": "AV",
+}
+
+
+def tren_desde_trenalia(t: TrenTrenalia, *, fecha_salida: date, ts_fuente: datetime, ts_ingesta: datetime) -> Tren:
+    """Tren a partir de Trenalia. Se usa para los trenes que NO están en Radar (p. ej. Ouigo).
+
+    - segmento: siempre "ld". Trenalia /trains solo trae larga y media distancia. Si el tren está
+      también en Radar, manda el segmento de Radar (lo resuelve la consolidación).
+    - fecha_salida: Trenalia no da la fecha del tren -> día en que lo vimos por primera vez.
+    - ts_posicion: Trenalia no da hora por tren; se usa `generatedAt` de la respuesta.
+    """
+    return Tren(
+        codigo_tren=t.id,
+        segmento="ld",
+        fecha_salida=fecha_salida,
+        operador=t.company,  # "RENFE" -> "Renfe" lo hace el modelo
+        producto=t.product,
+        categoria=CATEGORIAS_TRENALIA.get(t.group.lower(), t.group.upper()),
+        origen_codigo=t.origin.code,  # número -> "05000" lo hace el modelo
+        origen_nombre=t.origin.name,
+        destino_codigo=t.dest.code,
+        destino_nombre=t.dest.name,
+        proxima_estacion_codigo=t.next.code if t.next else None,
+        proxima_estacion_nombre=t.next.name if t.next else None,
+        lat=t.lat,
+        lon=t.lon,
+        velocidad_kmh=t.speed_kmh,
+        rumbo=t.bearing,
+        # estimated = Trenalia ha calculado la posición (p. ej. por horario), no la ha observado.
+        posicion_estimada=t.estimated,
+        posicion_horario=not t.live,  # sin tiempo real: posición sacada del horario
+        precision_m=t.precision_m,
+        retraso_min=t.delay,
+        retraso_proyectado_min=t.projected_delay,
+        obsoleto=False,  # la antigüedad la juzga la consolidación con ts_fuente
+        ts_posicion=ts_fuente,
+        ts_fuente=ts_fuente,
+        ts_ingesta=ts_ingesta,
+        fuente="trenalia",
+    )
+
+
+def observacion_desde_trenalia(
+    t: TrenTrenalia, *, tren_id: str, ts_fuente: datetime, ts_ingesta: datetime
+) -> ObservacionFuente:
+    """Lo que dice Trenalia de este tren ahora (fila de `observaciones_fuente`)."""
+    return ObservacionFuente(
+        tren_id=tren_id,
+        fuente="trenalia",
+        retraso_min=t.delay,
+        lat=t.lat,
+        lon=t.lon,
+        posicion_estimada=t.estimated,
+        ts_fuente=ts_fuente,
+        ts_ingesta=ts_ingesta,
+    )
+
+
+# =====================================================================================
+# Trenalia — incidencias
+# =====================================================================================
+
+# Tolerancia para IDENTIFICAR una estación: no tiene nada que ver con avisar a trenes ni con
+# distancias de seguridad. Trenalia nombra la estación afectada con nombre + coordenadas pero sin
+# código; para enlazarla con nuestro catálogo buscamos la estación del catálogo que está en ese
+# mismo punto. Medido con datos reales: o coincide exactamente (0 m) o la más cercana está a más
+# de 440 m (es otra estación: la afectada no está en el catálogo). 100 m separa los dos casos.
+TOLERANCIA_MISMA_ESTACION_M = 100.0
+RADIO_TIERRA_M = 6_371_000
+
+
+def distancia_m(lat1: float, lon1: float, lat2: float, lon2: float) -> float:
+    """Distancia en metros entre dos puntos (fórmula del haversine: distancia sobre la esfera)."""
+    f1, f2 = math.radians(lat1), math.radians(lat2)
+    df, dl = f2 - f1, math.radians(lon2 - lon1)
+    a = math.sin(df / 2) ** 2 + math.cos(f1) * math.cos(f2) * math.sin(dl / 2) ** 2
+    return 2 * RADIO_TIERRA_M * math.asin(math.sqrt(a))
+
+
+def codigo_por_coordenadas(
+    lat: float | None,
+    lon: float | None,
+    estaciones: Sequence[Estacion],
+    tolerancia_m: float = TOLERANCIA_MISMA_ESTACION_M,
+) -> str | None:
+    """Código de la estación del catálogo que está en ese punto (a ≤ `tolerancia_m`). Si no hay, None."""
+    if lat is None or lon is None or not estaciones:
+        return None
+    cercana = min(estaciones, key=lambda e: distancia_m(lat, lon, e.lat, e.lon))
+    return cercana.codigo if distancia_m(lat, lon, cercana.lat, cercana.lon) <= tolerancia_m else None
+
+
+def _segmento_incidencia(fuente_original: str) -> Segmento:
+    """Avisos de Renfe Cercanías y Rodalies -> 'cercanias'; cualquier otra fuente (ADIF...) -> 'ld'."""
+    texto = fuente_original.lower()
+    return "cercanias" if "cercan" in texto or "rodalies" in texto else "ld"
+
+
+def _epoch_a_utc(segundos: int | None) -> datetime | None:
+    return datetime.fromtimestamp(segundos, tz=UTC) if segundos is not None else None
+
+
+def _incidencia(
+    inc: IncidenciaTrenalia,
+    aviso: AvisoServicioTrenalia | None,
+    *,
+    estaciones: Sequence[Estacion],
+    ts_fuente: datetime,
+    ts_ingesta: datetime,
+) -> Incidencia:
+    """Une una incidencia con su aviso de servicio (mismo id). El aviso puede faltar."""
+    periodo = aviso.period if aviso else None
+    inicio = _epoch_a_utc(inc.start) or (periodo.desde if periodo else None)
+    fin = _epoch_a_utc(inc.end) or (periodo.to if periodo else None)
+
+    if aviso is not None:
+        # Decisión 2026-12-02: activa = afecta AHORA (ni caducada ni programada a futuro).
+        activa = not aviso.expired and not aviso.upcoming
+    else:
+        # Sin aviso: activa si ya empezó (o no se sabe) y no ha terminado.
+        activa = (inicio is None or inicio <= ts_fuente) and (fin is None or fin > ts_fuente)
+
+    lineas = list(aviso.lines) if aviso and aviso.lines else ([inc.line] if inc.line else [])
+    return Incidencia(
+        id=inc.id,
+        fuente_original=inc.source,
+        titulo=inc.title,
+        texto=inc.text,
+        nivel=inc.level,
+        severidad=aviso.severity if aviso else None,
+        es_obra=aviso.works if aviso else None,
+        segmento=_segmento_incidencia(inc.source),
+        nucleo=aviso.nucleo if aviso else None,
+        lineas=lineas,
+        estaciones=[
+            EstacionAfectada(
+                nombre=s.name, lat=s.lat, lon=s.lon, codigo=codigo_por_coordenadas(s.lat, s.lon, estaciones)
+            )
+            for s in (aviso.stations if aviso else [])
+        ],
+        trenes=[t.matched for t in (aviso.trains if aviso else []) if t.matched],
+        inicio=inicio,
+        fin=fin,
+        primera_vez_vista=inc.first_seen,
+        activa=activa,
+        causa=inc.cause,
+        efecto=inc.effect,
+        url=inc.url or (aviso.url if aviso else None),
+        ts_fuente=ts_fuente,
+        ts_ingesta=ts_ingesta,
+    )
+
+
+def incidencias_desde_trenalia(
+    incidencias: IncidenciasTrenalia,
+    avisos: AvisosServicioTrenalia | None,
+    *,
+    estaciones: Sequence[Estacion],
+    ts_ingesta: datetime,
+) -> Resultado[Incidencia]:
+    """Incidencias del esquema común: /incidents como base + /service-alerts con el mismo id.
+
+    En los datos reales los dos endpoints traen exactamente los mismos ids. Un aviso sin
+    incidencia se ignora (con un log informativo): le faltaría el nivel, que solo da /incidents.
+    """
+    por_id = {a.id: a for a in avisos.alerts} if avisos else {}
+    huerfanos = set(por_id) - {i.id for i in incidencias.incidents}
+    if huerfanos:
+        log.info("avisos sin incidencia ignorados: %s", sorted(huerfanos), extra={"evento": "aviso_sin_incidencia"})
+
+    return normalizar_cada(
+        incidencias.incidents,
+        lambda i: _incidencia(
+            i, por_id.get(i.id), estaciones=estaciones, ts_fuente=incidencias.generated_at, ts_ingesta=ts_ingesta
+        ),
+        codigo=lambda _: None,
+        origen="incidencias_trenalia",
+    )
+
+
+# =====================================================================================
 # Renfe Data — cancelaciones
 # =====================================================================================
 
-# tripId LD/MD: 5 cifras de código + 1 cifra + fecha. Ej.: "00194" + "1" + "2026-12-02".
+# tripId LD/MD: 5 cifras de código + 1 cifra + una fecha. Ej.: "00194" + "1" + "2026-12-01".
+# ¡Esa fecha NO es el día del tren! (notebooks/02 §6b: de 108 trenes LD circulando el día 2, 95
+# llevaban la del día 1). Parece una fecha interna de Renfe: solo se usa el código.
 # Los paréntesis con nombre (?P<...>) permiten sacar cada parte por su nombre.
-_TRIP_ID_LD = re.compile(r"^(?P<codigo>\d{5})\d(?P<fecha>\d{4}-\d{2}-\d{2})$")
+_TRIP_ID_LD = re.compile(r"^(?P<codigo>\d{5})\d(?P<fecha_interna>\d{4}-\d{2}-\d{2})$")
 
 
 def cancelaciones_desde_feed(feed: FeedTripUpdates, *, segmento: Segmento, ts_ingesta: datetime) -> Resultado[Cancelacion]:
     """Cancelaciones explícitas (scheduleRelationship = CANCELED) de un feed de trip updates.
 
     - segmento: lo decide quien llama según el feed (trip_updates_LD -> "ld"; trip_updates -> "cercanias").
+    - fecha_salida = día (Madrid) del timestamp del feed, en LD y en Cercanías (decisión 2026-12-02:
+      la fecha del tripId LD no es la del tren). Si el tren está en Radar, `tren_id` enlaza con él.
     - primera_vez_vista = ts_ingesta: al guardar, storage conserva la más antigua (no la sobrescribe).
     - vigente = True: está en el feed ahora. Storage marca False las que dejen de aparecer.
     """
     ts_fuente = datetime.fromtimestamp(feed.header.timestamp, tz=UTC)  # epoch en SEGUNDOS
+    fecha = dia_en_madrid(ts_fuente)
     canceladas = [
         e for e in feed.entity
         if e.trip_update and e.trip_update.trip.schedule_relationship == "CANCELED"
@@ -199,13 +438,11 @@ def cancelaciones_desde_feed(feed: FeedTripUpdates, *, segmento: Segmento, ts_in
             partes = _TRIP_ID_LD.match(trip_id)
             if partes is None:
                 raise ValueError(f"tripId LD con formato inesperado: {trip_id!r}")
-            codigo: str | None = partes["codigo"]
-            fecha = date.fromisoformat(partes["fecha"])
+            codigo: str | None = partes["codigo"]  # verificado: = trainCode de Radar en 98 de 98
         else:
-            # Cercanías: el tripId no lleva ni código ni fecha. Fecha = día del feed en Madrid;
-            # el código se rellena después, al cruzar con el Tren de Radar por trip_id.
+            # Cercanías: el código se rellena después, al cruzar con el Tren de Radar por trip_id
+            # (exacto; deducirlo del tripId solo acierta en ~96 %).
             codigo = None
-            fecha = dia_en_madrid(ts_fuente)
         return Cancelacion(
             trip_id=trip_id,
             segmento=segmento,

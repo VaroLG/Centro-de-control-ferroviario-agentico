@@ -63,6 +63,14 @@ Trenalia `/schedule-changes` no sirve para cancelaciones en tiempo real (0 resul
 
 ---
 
+### Medido el 2026-12-02 (notebooks/02_analisis_fuentes.ipynb §6b y §10)
+- `vehicle_positions_LD.json`: sin hora por tren y **cabecera 1 h por detrás** de la hora real (error de zona horaria en origen).
+- `vehicle_positions.json` (Cercanías, https://gtfsrt.renfe.com/vehicle_positions.json, 20 s, CC BY 4.0): la hora de cada
+  vehículo es la del feed (~5 valores distintos para ~460 trenes); estados `STOPPED_AT` / `INCOMING_AT` / `IN_TRANSIT_TO`.
+- Las posiciones de Renfe son los mismos trenes que Radar (100 % LD, 99,9 % Cercanías), con los mismos huecos y congelados:
+  **no se usan como fuente**; quedan como respaldo si Radar cae.
+- La fecha al final del `tripId` LD (trip updates y vehicle positions) **no es el día del tren**: es una fecha interna.
+
 ## 2 · RadarDeTrenes — https://radardetrenes.com/api/v1
 Docs: https://radardetrenes.com/docs · OpenAPI 3.1: https://radardetrenes.com/openapi.json (última revisión de la doc: 2026-10-05)
 

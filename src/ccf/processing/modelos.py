@@ -134,6 +134,9 @@ class Tren(ModeloDominio):
     velocidad_kmh: int | None = Field(default=None, ge=0)
     rumbo: int | None = Field(default=None, ge=0, le=360)
     posicion_estimada: bool
+    # True = no hay tiempo real: la posición sale del horario (Trenalia `live: false`).
+    # Medido 2026-12-02: a una mediana de 49 km de la real. La UI la dibuja con un icono propio.
+    posicion_horario: bool = False
     precision_m: int | None = Field(default=None, ge=0)
     retraso_min: int | None = None  # puede ser negativo (adelanto)
     retraso_proyectado_min: int | None = None
@@ -143,6 +146,12 @@ class Tren(ModeloDominio):
     # True si en la última instantánea este tren llegó mal formado y se descartó: la fila conserva
     # el último dato bueno y la UI lo marca. Vuelve a False en cuanto llega bien otra vez.
     dato_incompleto: bool = False
+    # Último momento en que ALGUNA fuente daba el tren por vivo: Radar, Trenalia en tiempo real o su
+    # viaje en servicio en Renfe Data. Lo usa la regla para darlo por desaparecido (desaparicion.py).
+    visto_por_ultima_vez: HoraUTC | None = None
+    # ¿Se movía en la última actualización? None = no se puede saber. Si desaparece estando en
+    # marcha a mitad de trayecto es una pérdida de seguimiento sospechosa (alertas, fase 3).
+    en_marcha: bool | None = None
     ts_posicion: HoraUTC
     ts_fuente: HoraUTC
     ts_ingesta: HoraUTC
@@ -263,6 +272,17 @@ class EventoRetraso(ModeloDominio):
     lat: Latitud | None = None
     lon: Longitud | None = None
 
+    # --- Contexto de una desaparición (solo tipo "desaparece"). Base de las alertas de pérdida de
+    # seguimiento de la fase 3: con datos públicos casi siempre falla el DATO, no el tren (medido:
+    # ~1/3 de las desapariciones vuelven), así que la alerta necesita contexto para no saltar en falso.
+    motivo: Literal["llego_a_destino", "sin_senal"] | None = None
+    en_marcha: bool | None = None  # ¿se movía en su última actualización?
+    velocidad_kmh: int | None = Field(default=None, ge=0)  # última conocida
+    visto_por_ultima_vez: HoraUTC | None = None
+    # Trenes del mismo segmento y núcleo que dejaron de salir en la misma instantánea (incluido este).
+    # Muchos a la vez -> fallo de la fuente; uno solo -> más sospechoso.
+    simultaneos: int | None = Field(default=None, ge=1)
+
     # @model_validator(mode="after") revisa el objeto ya construido: sirve para reglas que
     # relacionan VARIOS campos (un validador de campo solo ve su propio campo).
     @model_validator(mode="after")
@@ -274,6 +294,14 @@ class EventoRetraso(ModeloDominio):
                 raise ValueError("un 'cambio_retraso' con el mismo retraso no es un cambio")
         return self
 
+    @model_validator(mode="after")
+    def _motivo_solo_en_desaparece(self) -> EventoRetraso:
+        if self.tipo == "desaparece" and self.motivo is None:
+            raise ValueError("un 'desaparece' necesita motivo (llego_a_destino o sin_senal)")
+        if self.tipo != "desaparece" and self.motivo is not None:
+            raise ValueError("motivo solo tiene sentido en un 'desaparece'")
+        return self
+
 
 # =====================================================================================
 # 4b · Cancelacion — dato explícito de Renfe Data, nunca deducido (tabla `cancelaciones`)
@@ -283,14 +311,15 @@ class EventoRetraso(ModeloDominio):
 class Cancelacion(ModeloDominio):
     """Tren cancelado según Renfe Data (scheduleRelationship = CANCELED).
 
-    - LD/MD: el trip_id lleva código y fecha ("0019412026-12-02") -> codigo_tren obligatorio.
-    - Cercanías: el trip_id no lleva fecha ni código ("1035X20448C4b"). Se une con el Tren de Radar
-      por trip_id; codigo_tren se rellena si ese cruce encuentra el tren.
+    - LD/MD: el trip_id lleva el código ("00194" + "1" + fecha interna) -> codigo_tren obligatorio.
+      La fecha del trip_id NO es la del tren (notebooks/02 §6b): no se usa.
+    - Cercanías: el trip_id no lleva fecha ("1035X20448C4b"). Se une con el Tren de Radar por
+      trip_id; codigo_tren se rellena si ese cruce encuentra el tren.
     """
 
     trip_id: str  # tal cual llega de Renfe
     segmento: Segmento
-    fecha_salida: date  # LD: del trip_id. Cercanías: día (Madrid) del timestamp del feed
+    fecha_salida: date  # día (Madrid) del timestamp del feed, en LD y en Cercanías
     codigo_tren: str | None = None
     tren_id: str | None = None  # -> Tren.id si el tren está en nuestra base
     primera_vez_vista: HoraUTC
@@ -300,13 +329,11 @@ class Cancelacion(ModeloDominio):
     @computed_field
     @property
     def id(self) -> str:
-        """Clave única por viaje y día.
+        """Clave única por viaje y día: trip_id + fecha_salida, en los dos segmentos.
 
-        En LD el trip_id ya incluye la fecha. En Cercanías no, y el mismo trip_id se repite
-        cada día: se le añade la fecha para que dos días distintos no choquen.
+        Ni en Cercanías (sin fecha) ni en LD (fecha interna de Renfe, que se repite) basta el
+        trip_id: el mismo trip_id puede volver otro día y no debe chocar.
         """
-        if self.segmento == "ld":
-            return self.trip_id
         return f"{self.trip_id}-{self.fecha_salida.isoformat()}"
 
     @model_validator(mode="after")

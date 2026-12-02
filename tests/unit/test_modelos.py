@@ -178,8 +178,9 @@ def cancelacion(**cambios) -> dict:
     return datos
 
 
-def test_cancelacion_ld_id_es_el_trip_id():
-    assert Cancelacion(**cancelacion()).id == "0019412026-12-02"
+def test_cancelacion_ld_id_lleva_la_fecha_del_feed():
+    # La fecha del trip_id LD es interna de Renfe (no la del tren): el id usa fecha_salida.
+    assert Cancelacion(**cancelacion(trip_id="0019412026-12-01")).id == "0019412026-12-01-2026-12-02"
 
 
 def test_cancelacion_cercanias_id_lleva_fecha():
