@@ -3,67 +3,66 @@ Actualizado: 2026-12-02
 
 ## Cómo trabajamos
 - Una conversación por fase. Al cerrar una fase, Claude recuerda cambiar de conversación y da el mensaje de arranque (plantilla en docs/plan_fases.md).
-- Mensajes de commit cortos, sin línea Co-Authored-By.
+- Mensajes de commit cortos, sin línea Co-Authored-By. Preguntar antes de cada decisión de diseño; código con comentarios pedagógicos.
+- Todo análisis de datos que justifique una decisión va en un notebook reproducible (notebooks/02), nunca solo en el chat.
 
 ## Qué es
 Práctica del Máster IA (Programación avanzada y entornos de IA). Centro de control ferroviario
 con IA agéntica: datos en tiempo real + detección de anomalías + agentes con RAG + UI + monitorización.
 
 ## Objetivo actual
-Fase 2 (capa de datos): procesado terminado y medido; tablas + Alembic + plan de eventos y upserts de trenes hechos. Faltan upserts del resto de tablas, clientes, bucle, logging y CI.
+Fase 2 (capa de datos) terminada en código. Para cerrarla: `ccf-sondeo` unos minutos con red real + CI en verde en GitHub.
+Después: fase 3 (detección de anomalías sin LLM), en una conversación nueva.
 
-## Decisiones tomadas
+## Decisiones tomadas (detalle en docs/esquema_datos.md "Implementación" y notebooks/02)
 - 2026-12-01 · Python, src layout, paquete `ccf`; detección determinista separada de los agentes; agentes solo lectura
-- 2026-12-01 · LLM por API + opción local (ADR 0001) · LangGraph (ADR 0002) · uv + uv.lock (ADR 0003) · Streamlit + FastAPI (ADR 0004)
-- 2026-12-02 · Sondeo, flota cada 10 s (ADR 0005) · SQLAlchemy + SQLite, PostgreSQL en fase 9 (ADR 0006) · cumplimiento y fuentes por dato (ADR 0007)
-- 2026-12-02 · Esquema en español, clave tren = código + fecha de salida (docs/esquema_datos.md, lista "Decisiones" 1–12)
-- 2026-12-02 · Modelos en dos capas: fuente (ingestion/) y dominio (processing/, aplica UTC, códigos de 5 dígitos, operador)
-- 2026-12-02 · Validación tren a tren: el inválido se descarta con aviso (log + n_descartados + dato_incompleto)
-- 2026-12-02 · Consolidación (medida con 2 capturas simultáneas): unión por código + origen + destino; Radar al día = < 60 s y no stale; Trenalia enriquece y es respaldo solo en tiempo real y, si Radar marca stale, solo si lo ve moverse (> 250 m); posición de horario (49–64 km de error) con icono propio, nunca de respaldo
-- 2026-12-02 · `desaparece` con regla D: sin ninguna fuente ≥ 5 min, o inmediato si llegaba a destino y Renfe lo confirma; guarda contexto para alertas de pérdida de seguimiento (fase 3)
-- 2026-12-02 · Todo análisis de datos que justifique una decisión va en un notebook reproducible (notebooks/02), nunca solo en el chat
-- 2026-12-02 · Incidencia.activa = vigente ahora · Cancelaciones: fecha = día del feed, id = trip_id + fecha (la fecha del tripId LD es interna de Renfe) · fixtures en tests/fixtures/
-- 2026-12-02 · storage: SQLAlchemy Core (Table, sin ORM) · listas en JSON · CHECK de valores cerrados (sacados de los Literal) · FK solo observaciones→trenes con CASCADE (histórico y cancelaciones sin FK) · horas con tipo HoraUTCSQL · Alembic en raíz (migraciones/) · DATABASE_URL vacía → sqlite:///data/ccf.db
-- 2026-12-02 · Eventos: processing/eventos.calcular_cambios (puro) devuelve un PlanCambios; storage/ solo lo aplica · una transacción por sondeo · el tren desaparecido se BORRA de trenes (si vuelve, nuevo aparece) · cambio_retraso solo con ambos retrasos conocidos
-- 2026-12-02 · obsoleto = stale de Radar o detector de congelados (misma estación + llegada pasada > 60 min) · posiciones de Renfe Data no se usan (mismos datos que Radar) · saltos imposibles → fase 3
+- 2026-12-01 · LLM por API + opción local (ADR 0001) · LangGraph (0002) · uv + uv.lock (0003) · Streamlit + FastAPI (0004)
+- 2026-12-02 · Sondeo cada 10 s (ADR 0005) · SQLAlchemy + SQLite, PostgreSQL en fase 9 (0006) · fuentes por dato (0007)
+- 2026-12-02 · Esquema en español; clave tren = segmento + código + fecha de salida; modelos fuente/dominio; validación tren a tren
+- 2026-12-02 · Consolidación: unión código + origen + destino (emparejar admite el mismo número en LD y Cercanías); Radar manda, Trenalia enriquece/respalda
+- 2026-12-02 · `desaparece` con regla D (5 min o destino + Renfe) y contexto para alertas; sin flota de Radar en un segmento, no se evalúa
+- 2026-12-02 · storage: SQLAlchemy Core, listas JSON, CHECK desde los Literal, FK solo observaciones→trenes (CASCADE), HoraUTCSQL, Alembic en raíz
+- 2026-12-02 · Eventos: processing/eventos.calcular_cambios (puro) → storage aplica; una transacción por vuelta; el tren desaparecido se borra de `trenes`
+- 2026-12-02 · cambio_retraso con histéresis de 2 min sobre `retraso_registrado_min` (notebook 02 §13: -57 % de eventos, 76 % eran ±1 min reales, 4 % vaivén)
+- 2026-12-02 · Vigencia: lo que falta de un feed leído bien → vigente/activa=False en la 1.ª ronda; feed no disponible o con descartes → no se toca
+- 2026-12-02 · Ingesta: cliente síncrono; 304 = último dato bueno; 1 reintento; 429 respeta Retry-After por host; disponible = válido y < 120 s
+- 2026-12-02 · Bucle `ccf-sondeo` local: ritmos 10 s / Renfe 30 s / incidencias 60 s / estaciones 24 h; LD nuevo sin /stops espera; memoria + base al arrancar
+- 2026-12-02 · Logs JSON por línea a stdout (LOG_FORMATO=texto para leer) · CI: ruff 0.17.6 fijado (reglas en pyproject) + pytest
 
 ## Estado
-- Funciona: modelos, validación, normalización, emparejado y consolidación, detector de congelados, regla de desaparición con contexto.
-- Funciona: storage/ tablas (7) + migración inicial; plan de cambios (aparece / cambio_retraso / desaparece / dato_incompleto) y repositorio (upsert genérico SQLite/PostgreSQL, leer_trenes, aplicar_plan). 185 tests, ruff limpio. Upsert probado solo en SQLite.
-- Medido: 3 capturas de 20 min en data/raw/*_comparacion (la 3.ª con posiciones de Renfe); todo el análisis en notebooks/02 (se ejecuta entero).
-- Pendiente: upserts de observaciones/estaciones/incidencias/cancelaciones/estado_fuentes, clientes HTTP (ingestion/), bucle de sondeo, logging estructurado, CI, cargar .env.
+- Funciona con red real (Álvaro, 2026-12-02, ~7 min): ~565 trenes/vuelta, ~1 s/vuelta, fuentes disponibles; caída de Renfe absorbida (vuelta de 23 s).
+- 241 tests, ruff limpio. 2 migraciones (tablas iniciales, retraso registrado). Upsert probado solo en SQLite.
+- Abierto: 4–6 LD por vuelta con /stops rechazado (no entran: sin_fecha). El log ya muestra el motivo (`error=`): diagnosticar cuando reaparezca.
+- 2.ª ejecución real (17:49, tras la migración): histéresis activa (~20–60 eventos por publicación de Radar, antes 50–80);
+  sin /stops rechazados. Al reiniciar tras 23 min: 106 `desaparece` del hueco (anotado para la fase 3 en plan_fases).
+- Pendiente de verificar: CI en verde en GitHub (cambios aún sin commit a las 17:51).
+- Pendiente menor: cargar .env automáticamente (hoy solo variables del entorno; todo tiene valor por defecto).
 
 ## Próximo paso concreto
-Resto de storage/: upserts de ObservacionFuente, Estacion, Incidencia, EstadoFuente; Cancelacion (conservar primera_vez_vista con
-no_actualizar; vigente=False si deja de salir en el feed de su segmento). Después: clientes HTTP y bucle de sondeo.
+1. `uv run alembic upgrade head` (migración nueva) · push · CI en verde.
+2. Si reaparecen `respuesta rechazada` de /stops, pegar el `error=` y corregir el modelo ParadaRadar.
+3. Marcar fase 2 ✅ en docs/plan_fases.md y abrir conversación de la fase 3.
 
 ## Mapa de archivos
-- Repo: https://github.com/VaroLG/Centro-de-control-ferroviario-agentico · README.md → visión general
-- docs/plan_fases.md → fases y criterio de 'hecho' · docs/decisiones/ → ADRs
-- docs/esquema_datos.md → esquema campo a campo + reglas de consolidación y desaparición
-- docs/fuentes_datos.md → endpoints, límites, licencias · docs/exploracion_datos.md → hallazgos fase 1
-- src/ccf/ingestion/modelos_fuente.py → modelos de cada API
-- src/ccf/processing/ → modelos.py (esquema), validacion.py, normalizacion.py, consolidacion.py (emparejar + consolidar), desaparicion.py, eventos.py (plan de cambios de un sondeo)
-- src/ccf/storage/ → tablas.py (Core, TABLA_DE_MODELO), tipos.py (HoraUTCSQL), conexion.py (crear_motor: FK + WAL), repositorio.py (a_fila/de_fila, upsert, aplicar_plan) · alembic.ini + migraciones/
-- scripts/ → recortar_fixtures.py, capturar_comparacion.py (lo ejecuta Álvaro), analizar_comparacion.py
-- tests/fixtures/ → respuestas reales recortadas · notebooks/01 (exploración) y 02 (análisis de las decisiones de la fase 2)
+- Repo: https://github.com/VaroLG/Centro-de-control-ferroviario-agentico · README.md → visión general y puesta en marcha
+- docs/plan_fases.md → fases y criterio de 'hecho' · docs/decisiones/ → ADRs · docs/fuentes_datos.md → endpoints, límites, licencias
+- docs/esquema_datos.md → esquema campo a campo + reglas (consolidación, desaparición, vigencia, implementación)
+- src/ccf/ingestion/ → modelos_fuente.py, cliente.py (HTTP), fuentes.py (endpoints, disponible, EstadoFuente), bucle.py (ccf-sondeo)
+- src/ccf/processing/ → modelos.py, validacion.py, normalizacion.py, consolidacion.py, desaparicion.py, eventos.py, vigencia.py
+- src/ccf/storage/ → tablas.py, tipos.py, conexion.py, repositorio.py · alembic.ini + migraciones/ · src/ccf/observability/logs.py
+- tests/fixtures/ → respuestas reales recortadas · notebooks/02 → análisis de las decisiones de la fase 2 (§1–12, se ejecuta entero)
+- scripts/capturar_comparacion.py (lo ejecuta Álvaro) · .github/workflows/ci.yml
 
 ## Datos y recursos
 - Unión entre fuentes: trainCode (Radar) = id (Trenalia) = 5 primeros dígitos del tripId LD (Renfe); Cercanías: tripId Radar = Renfe
-- Radar /fleet publica cada 20 s · Trenalia cachea 15 s · Renfe trip updates 20–30 s
-- RadarDeTrenes API v1 · Trenalia API v1 (CC BY 4.0) · Renfe Data GTFS-RT JSON (CC BY 4.0)
+- Radar /fleet publica cada 20 s · Trenalia cachea 15 s · Renfe trip updates 20–30 s · antigüedad al llegar < 30 s (notebook 02 §12)
+- Base por defecto: sqlite:///data/ccf.db (ignorada por git)
 
 ## No repetir
-- updatedAt de Radar se renueva cada 20 s aunque un tren lleve horas congelado: mirar `stale`.
-- Trenalia da "en vivo" los trenes congelados en la misma posición (ambas beben de Renfe): no es respaldo.
-- El mismo número de tren puede ser dos trenes distintos (Cercanías vs MD): comprobar origen y destino.
-- Renfe (y trenes.pro) renuevan la hora de los trenes congelados: la antigüedad del dato no detecta congelados.
-- La fecha del tripId LD de Renfe no es la del tren; la cabecera de vehicle_positions_LD va 1 h por detrás.
-- Los 100 m de codigo_por_coordenadas son tolerancia para identificar la MISMA estación, no un radio de aviso.
-- Radar manda códigos vacíos (""): pasar por vacio_a_none. tripId de Cercanías no contiene el código de tren.
-- data/raw/ está en .gitignore: los tests leen tests/fixtures/. Datos crudos organizados por ejecución.
-- Trenalia /schedule-changes NO da cancelaciones; usar Renfe. launchingDate de Radar no es la fecha del tren.
-- El entorno de Claude no llega a las APIs (proxy): las llamadas reales las ejecuta Álvaro.
+- updatedAt de Radar se renueva aunque el tren esté congelado: mirar `stale` + detector de congelados.
+- Trenalia da "en vivo" los congelados de Renfe: no es respaldo. El mismo número puede ser Cercanías y MD a la vez.
+- La fecha del tripId LD de Renfe no es la del tren. launchingDate de Radar tampoco. Trenalia /schedule-changes no da cancelaciones.
+- Radar manda códigos vacíos (""): vacio_a_none. data/raw/ en .gitignore: los tests leen tests/fixtures/.
+- Alembic NO detecta cambios en CHECK (migración a mano). Ejecutar alembic y ccf-sondeo desde la raíz del repo.
+- El entorno de Claude no llega a las APIs (proxy): las llamadas reales las ejecuta Álvaro. Claude usa UV_PROJECT_ENVIRONMENT fuera del repo.
 - El documento explicativo lo redacta Álvaro, no la IA (requisito de la entrega).
-- Al cambiar una tabla: `uv run alembic revision --autogenerate -m ...`; Alembic NO detecta cambios en CHECK (migración a mano).
-- Claude ejecuta los tests en la VM con UV_PROJECT_ENVIRONMENT fuera del repo: no tocar el .venv de Windows.

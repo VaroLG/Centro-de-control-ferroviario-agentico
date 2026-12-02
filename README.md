@@ -59,6 +59,15 @@ cd Centro-de-control-ferroviario-agentico
 uv sync                    # crea .venv e instala dependencias (uv.lock)
 cp .env.example .env       # y rellena los valores
 uv run pytest
+uv run ruff check .
+```
+
+Capa de datos (fase 2): crear la base y lanzar el sondeo (desde la raíz del repo):
+
+```bash
+uv run alembic upgrade head    # crea o actualiza las tablas (por defecto, SQLite en data/ccf.db)
+uv run ccf-sondeo --una-vez    # una vuelta: pide las fuentes, procesa y guarda
+uv run ccf-sondeo              # una vuelta cada 10 s hasta Ctrl+C (logs JSON; LOG_FORMATO=texto para leerlos)
 ```
 
 ## Atribución de datos

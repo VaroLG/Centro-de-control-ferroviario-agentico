@@ -60,12 +60,8 @@ def test_mismo_retraso_actualiza_sin_evento():
 
 
 def test_cambio_de_retraso_genera_evento_con_los_dos_valores():
-    plan = calcular_cambios(
-        guardados(tren(hace_min=0.5)), [tren(retraso_min=12)], ahora=AHORA
-    )
-    (evento,) = (
-        plan.eventos
-    )  # desempaqueta y, de paso, comprueba que hay exactamente uno
+    plan = calcular_cambios(guardados(tren(hace_min=0.5)), [tren(retraso_min=12)], ahora=AHORA)
+    (evento,) = plan.eventos  # desempaqueta y, de paso, comprueba que hay exactamente uno
     assert (evento.tipo, evento.retraso_anterior_min, evento.retraso_min) == (
         "cambio_retraso",
         5,
@@ -102,9 +98,7 @@ def test_posicion_de_horario_no_cuenta_como_visto():
 
 
 def test_vuelve_bien_tras_dato_incompleto():
-    plan = calcular_cambios(
-        guardados(tren(hace_min=0.5, dato_incompleto=True)), [tren()], ahora=AHORA
-    )
+    plan = calcular_cambios(guardados(tren(hace_min=0.5, dato_incompleto=True)), [tren()], ahora=AHORA)
     assert plan.trenes[0].dato_incompleto is False
 
 
@@ -120,14 +114,10 @@ def test_id_repetido_en_el_sondeo_falla():
 
 def test_descartado_no_desaparece_y_se_marca_incompleto():
     anterior = tren(hace_min=10)  # sin descarte, con 10 min ya habría desaparecido
-    plan = calcular_cambios(
-        guardados(anterior), [], ahora=AHORA, codigos_descartados=["13946"]
-    )
+    plan = calcular_cambios(guardados(anterior), [], ahora=AHORA, codigos_descartados=["13946"])
     assert plan.ids_a_borrar == [] and plan.eventos == []
     assert plan.trenes[0].dato_incompleto is True
-    assert (
-        plan.trenes[0].retraso_min == anterior.retraso_min
-    )  # conserva el último dato bueno
+    assert plan.trenes[0].retraso_min == anterior.retraso_min  # conserva el último dato bueno
 
 
 def test_ausente_reciente_se_mantiene_obsoleto():
@@ -139,34 +129,24 @@ def test_ausente_reciente_se_mantiene_obsoleto():
 
 
 def test_ausente_cubierto_por_renfe_sigue_vivo():
-    plan = calcular_cambios(
-        guardados(tren(hace_min=10)), [], ahora=AHORA, viajes_renfe={"ld": {"13946"}}
-    )
+    plan = calcular_cambios(guardados(tren(hace_min=10)), [], ahora=AHORA, viajes_renfe={"ld": {"13946"}})
     assert plan.ids_a_borrar == []
     assert plan.trenes[0].visto_por_ultima_vez == AHORA
 
 
 def test_ausente_cinco_minutos_desaparece_y_se_borra():
     perdidos = [tren(hace_min=6, codigo=c) for c in ("13946", "00194")]
-    plan = calcular_cambios(
-        guardados(*perdidos), [], ahora=AHORA, viajes_renfe={"ld": set()}
-    )
+    plan = calcular_cambios(guardados(*perdidos), [], ahora=AHORA, viajes_renfe={"ld": set()})
     assert sorted(plan.ids_a_borrar) == sorted(t.id for t in perdidos)
     assert plan.trenes == []
     assert {e.tipo for e in plan.eventos} == {"desaparece"}
-    assert {e.simultaneos for e in plan.eventos} == {
-        2
-    }  # cayeron dos del mismo segmento y núcleo
+    assert {e.simultaneos for e in plan.eventos} == {2}  # cayeron dos del mismo segmento y núcleo
     assert {e.motivo for e in plan.eventos} == {"sin_senal"}
 
 
 def test_llegando_a_destino_con_renfe_se_cierra_al_momento():
-    anterior = tren(
-        hace_min=0.5, proxima_estacion_codigo="71801"
-    )  # próxima parada = destino
-    plan = calcular_cambios(
-        guardados(anterior), [], ahora=AHORA, viajes_renfe={"ld": set()}
-    )
+    anterior = tren(hace_min=0.5, proxima_estacion_codigo="71801")  # próxima parada = destino
+    plan = calcular_cambios(guardados(anterior), [], ahora=AHORA, viajes_renfe={"ld": set()})
     assert plan.ids_a_borrar == [anterior.id]
     assert plan.eventos[0].motivo == "llego_a_destino"
 
@@ -174,7 +154,69 @@ def test_llegando_a_destino_con_renfe_se_cierra_al_momento():
 def test_llegando_a_destino_sin_renfe_espera():
     """Sin feed de Renfe para su segmento, nadie confirma que terminó: se espera el margen."""
     anterior = tren(hace_min=0.5, proxima_estacion_codigo="71801")
-    plan = calcular_cambios(
-        guardados(anterior), [], ahora=AHORA, viajes_renfe={"cercanias": set()}
-    )
+    plan = calcular_cambios(guardados(anterior), [], ahora=AHORA, viajes_renfe={"cercanias": set()})
     assert plan.ids_a_borrar == []
+
+
+def test_sin_flota_de_radar_no_se_evalua_la_desaparicion():
+    """Radar caído en LD: 10 min sin dato no es prueba de que el tren haya dejado de circular."""
+    anterior = tren(hace_min=10)
+    plan = calcular_cambios(
+        guardados(anterior),
+        [],
+        ahora=AHORA,
+        viajes_renfe={"ld": set()},
+        segmentos_sin_radar=["ld"],
+    )
+    assert plan.ids_a_borrar == [] and plan.eventos == []
+    assert plan.trenes[0].obsoleto is True
+
+
+def test_radar_caido_en_otro_segmento_no_protege():
+    plan = calcular_cambios(guardados(tren(hace_min=10)), [], ahora=AHORA, segmentos_sin_radar=["cercanias"])
+    assert len(plan.ids_a_borrar) == 1
+
+
+# -------------------------------------------------------------------------------------
+# Histéresis de 2 min (notebook 02 §13)
+# -------------------------------------------------------------------------------------
+
+
+def sondeos(*retrasos):
+    """Aplica una serie de sondeos a un mismo tren; devuelve los cambio_retraso y lo guardado al final."""
+    guardado, eventos = {}, []
+    for i, r in enumerate(retrasos):
+        plan = calcular_cambios(guardado, [tren(retraso_min=r)], ahora=AHORA + timedelta(seconds=20 * i))
+        guardado = guardados(*plan.trenes)
+        eventos += [(e.retraso_anterior_min, e.retraso_min) for e in plan.eventos if e.tipo == "cambio_retraso"]
+    return eventos, guardado
+
+
+def test_cambio_de_1_min_no_se_registra():
+    assert sondeos(5, 6)[0] == []
+
+
+def test_deriva_lenta_se_registra_al_acumular_2_min():
+    """5 -> 6 -> 7: el evento sale en el 7 y compara con el último REGISTRADO (5), no con el 6."""
+    eventos, guardado = sondeos(5, 6, 7)
+    assert eventos == [(5, 7)]
+    assert next(iter(guardado.values())).retraso_registrado_min == 7
+
+
+def test_vaiven_no_genera_eventos():
+    assert sondeos(5, 6, 5, 6, 5)[0] == []
+
+
+def test_salto_grande_se_registra_al_momento():
+    assert sondeos(5, 15)[0] == [(5, 15)]
+
+
+def test_sin_dato_conserva_la_referencia():
+    assert sondeos(5, None, 7)[0] == [(5, 7)]
+
+
+def test_fila_sin_referencia_usa_el_ultimo_observado():
+    """Trenes guardados antes de la migración: retraso_registrado_min vacío."""
+    viejo = tren(hace_min=0.5, retraso_min=5)  # retraso_registrado_min = None
+    plan = calcular_cambios(guardados(viejo), [tren(retraso_min=7)], ahora=AHORA)
+    assert [(e.retraso_anterior_min, e.retraso_min) for e in plan.eventos] == [(5, 7)]

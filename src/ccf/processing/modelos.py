@@ -139,6 +139,9 @@ class Tren(ModeloDominio):
     posicion_horario: bool = False
     precision_m: int | None = Field(default=None, ge=0)
     retraso_min: int | None = None  # puede ser negativo (adelanto)
+    # Último retraso escrito en el histórico (eventos_retraso): referencia de la histéresis de 2 min
+    # (processing/eventos.py, notebook 02 §13). Puede diferir de retraso_min en ±1 min.
+    retraso_registrado_min: int | None = None
     retraso_proyectado_min: int | None = None
     accesible: bool | None = None
     material: list[str] = Field(default_factory=list)

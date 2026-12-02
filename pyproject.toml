@@ -14,12 +14,17 @@ dependencies = [
     "tzdata>=2024.1", # zonas horarias (Europe/Madrid) también en Windows
 ]
 
+[project.scripts]
+# `uv run ccf-sondeo`: bucle de sondeo (src/ccf/ingestion/bucle.py)
+ccf-sondeo = "ccf.ingestion.bucle:main"
+
 [dependency-groups]
 # Solo para desarrollo: `uv sync` las instala por defecto, no entran en la imagen de producción.
 dev = [
     "pytest>=8",
     "ipykernel>=6",     # para ejecutar los notebooks con el entorno del proyecto
     "matplotlib>=3.8",  # gráficos rápidos en exploración
+    "ruff==0.17.6",     # linter con versión fija: mismo resultado en local y en CI
 ]
 
 [build-system]
@@ -32,3 +37,16 @@ where = ["src"]
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 pythonpath = ["src"]
+
+[tool.ruff]
+# Reglas explícitas (no las de cada versión de ruff): `uv run ruff check .` da lo mismo en local y en CI.
+line-length = 120
+target-version = "py311"
+src = ["src", "tests"]  # para ordenar imports: ccf es "nuestro" (first-party)
+extend-exclude = ["notebooks"]  # exploración y análisis: no se exige estilo de código de producción
+
+[tool.ruff.lint]
+# E/W pycodestyle · F pyflakes (errores) · I orden de imports · UP sintaxis moderna · B bugs probables
+# SIM/C4/PIE/RET simplificaciones. E501 (línea larga) desactivada: hay comentarios largos a propósito.
+select = ["E", "F", "W", "I", "UP", "B", "SIM", "C4", "PIE", "RET"]
+ignore = ["E501"]

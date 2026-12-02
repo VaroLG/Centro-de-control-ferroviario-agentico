@@ -25,11 +25,11 @@ from collections.abc import Iterable, Sequence
 from typing import Any, TypeVar
 
 from pydantic import BaseModel
-from sqlalchemy import Connection, Table, delete, insert, select
+from sqlalchemy import Connection, Table, delete, insert, or_, select
 from sqlalchemy.dialects import postgresql, sqlite
 
 from ccf.processing.eventos import PlanCambios
-from ccf.processing.modelos import Tren
+from ccf.processing.modelos import Cancelacion, Incidencia, Tren
 from ccf.storage import tablas
 
 M = TypeVar("M", bound=BaseModel)
@@ -129,3 +129,31 @@ def aplicar_plan(con: Connection, plan: PlanCambios) -> None:
         )
     if plan.eventos:
         con.execute(insert(tablas.eventos_retraso), [a_fila(e) for e in plan.eventos])
+
+
+# =====================================================================================
+# Cancelaciones e incidencias (processing/vigencia.py decide qué escribir)
+# =====================================================================================
+
+
+def leer_cancelaciones(
+    con: Connection, ids_actuales: Iterable[str] = ()
+) -> dict[str, Cancelacion]:
+    """Las vigentes + las de `ids_actuales` (las que salen en el feed de esta ronda), por id.
+
+    Las segundas hacen falta aunque ya no estén vigentes: si una vuelve a salir, hay que conservar
+    su `primera_vez_vista` y su `tren_id`. No se lee todo el histórico (crece cada día).
+    """
+    c = tablas.cancelaciones.c
+    ids = list(ids_actuales)
+    condicion = or_(c.vigente.is_(True), c.id.in_(ids)) if ids else c.vigente.is_(True)
+    filas = con.execute(select(tablas.cancelaciones).where(condicion))
+    return {x.id: x for x in (de_fila(Cancelacion, f) for f in filas)}
+
+
+def leer_incidencias_activas(con: Connection) -> dict[str, Incidencia]:
+    """Incidencias con `activa = True`, por id (las candidatas a dejar de estar activas)."""
+    filas = con.execute(
+        select(tablas.incidencias).where(tablas.incidencias.c.activa.is_(True))
+    )
+    return {x.id: x for x in (de_fila(Incidencia, f) for f in filas)}

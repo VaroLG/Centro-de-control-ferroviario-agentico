@@ -9,11 +9,12 @@ Las tres situaciones de un tren en un sondeo
 --------------------------------------------
 1. PRESENTE (está en `presentes`, el resultado de la consolidación):
    - nuevo para nosotros      -> evento `aparece`
-   - su retraso ha cambiado   -> evento `cambio_retraso` (solo si se conocen el anterior y el nuevo)
+   - su retraso se aleja >= 2 min del último REGISTRADO -> evento `cambio_retraso` (histéresis, ver abajo)
    - se recalculan en_marcha (desaparicion.esta_en_marcha), visto_por_ultima_vez y dato_incompleto=False
 2. DESCARTADO (llegó mal formado; validacion.py da su codigo_tren): se conserva el último dato bueno
    con `dato_incompleto=True`. NO cuenta como ausencia: un tren descartado nunca "desaparece".
-3. AUSENTE (estaba guardado y no ha llegado): se aplica la regla D (desaparicion.ha_desaparecido).
+3. AUSENTE (estaba guardado y no ha llegado): se aplica la regla D (desaparicion.ha_desaparecido),
+   salvo si la flota de Radar de su segmento no está disponible: entonces solo se marca obsoleto.
    - aún no desaparecido -> se mantiene con su último dato, `obsoleto=True`
    - desaparecido        -> evento `desaparece` con contexto y la fila se BORRA de `trenes`
      (decidido 2026-12-02: `trenes` = solo trenes en circulación; el histórico vive en eventos_retraso).
@@ -35,20 +36,22 @@ from ccf.processing.desaparicion import (
 )
 from ccf.processing.modelos import EventoRetraso, Segmento, Tren
 
+# Histéresis del histórico (decidido 2026-12-02, notebook 02 §13). Medido: el 76 % de los cambios son de
+# ±1 min y casi nunca vaivenes (4 %): es retraso real que crece o baja de minuto en minuto. Registrar cada
+# uno daba ~9 000 eventos/h. Con histéresis se registra cuando el retraso se aleja >= 2 min del ÚLTIMO
+# VALOR REGISTRADO (no del último observado): -57 % de eventos, la tendencia se conserva con 1 min de
+# error máximo y los vaivenes 0->1->0 no generan nada. Un salto de >= 2 min se registra al momento.
+# El estado actual (tabla trenes, retraso_min) sigue siendo exacto: solo se aligera el histórico.
+UMBRAL_CAMBIO_RETRASO_MIN = 2
+
 
 @dataclass
 class PlanCambios:
     """Lo que hay que escribir en la base tras un sondeo. Se aplica entero en UNA transacción."""
 
-    trenes: list[Tren] = field(
-        default_factory=list
-    )  # filas de `trenes` a insertar o actualizar
-    eventos: list[EventoRetraso] = field(
-        default_factory=list
-    )  # filas nuevas de `eventos_retraso`
-    ids_a_borrar: list[str] = field(
-        default_factory=list
-    )  # trenes desaparecidos (salen de `trenes`)
+    trenes: list[Tren] = field(default_factory=list)  # filas de `trenes` a insertar o actualizar
+    eventos: list[EventoRetraso] = field(default_factory=list)  # filas nuevas de `eventos_retraso`
+    ids_a_borrar: list[str] = field(default_factory=list)  # trenes desaparecidos (salen de `trenes`)
 
 
 def _copiar(base: Tren, cambios: dict) -> Tren:
@@ -65,9 +68,7 @@ def esta_vivo(tren: Tren) -> bool:
     return not tren.obsoleto and not tren.posicion_horario
 
 
-def _evento(
-    tren: Tren, tipo: str, retraso_anterior: int | None = None
-) -> EventoRetraso:
+def _evento(tren: Tren, tipo: str, retraso_anterior: int | None = None) -> EventoRetraso:
     """Evento `aparece` o `cambio_retraso` con la foto del tren en ese momento."""
     return EventoRetraso(
         tren_id=tren.id,
@@ -93,6 +94,7 @@ def calcular_cambios(
     ahora: datetime,
     codigos_descartados: Iterable[str] = (),
     viajes_renfe: Mapping[Segmento, set[str]] | None = None,
+    segmentos_sin_radar: Iterable[Segmento] = (),
 ) -> PlanCambios:
     """Compara lo guardado con el sondeo y devuelve el plan de cambios.
 
@@ -101,9 +103,13 @@ def calcular_cambios(
     - codigos_descartados: codigo_tren de los elementos descartados al validar en este sondeo.
     - viajes_renfe: {segmento: claves de viajes en servicio} (desaparicion.viajes_en_servicio).
       Un segmento AUSENTE del dict = no hay feed de Renfe reciente para él: Renfe no confirma nada.
+    - segmentos_sin_radar: segmentos cuya flota de Radar NO está disponible en este sondeo. Sus trenes
+      ausentes se mantienen (obsoletos) y la regla D no se evalúa: que falte Radar no prueba que los
+      trenes hayan dejado de circular (decidido 2026-12-02, mismo principio que la vigencia).
     """
     viajes_renfe = viajes_renfe or {}
     descartados = set(codigos_descartados)
+    sin_radar = set(segmentos_sin_radar)
     plan = PlanCambios()
 
     # --- 1 · Presentes -------------------------------------------------------------------
@@ -116,33 +122,42 @@ def calcular_cambios(
 
     for tren in por_id.values():
         anterior = anteriores.get(tren.id)
-        visto = (
-            ahora
-            if esta_vivo(tren)
-            else (anterior.visto_por_ultima_vez if anterior else None)
-        )
+        visto = ahora if esta_vivo(tren) else (anterior.visto_por_ultima_vez if anterior else None)
+        nuevo = tren.retraso_min
+        # Referencia de la histéresis: el último retraso registrado. Si no consta (fila anterior a la
+        # migración), el último observado.
+        referencia = None
+        if anterior is not None:
+            referencia = (
+                anterior.retraso_registrado_min if anterior.retraso_registrado_min is not None else anterior.retraso_min
+            )
+
+        if anterior is None:
+            tipo_evento, registrado = "aparece", nuevo
+        elif nuevo is None:
+            tipo_evento, registrado = None, referencia  # sin dato ahora: se conserva la referencia
+        elif referencia is None:
+            # None -> 5 no es un "cambio de 5 minutos": se toma 5 como referencia, sin evento.
+            tipo_evento, registrado = None, nuevo
+        elif abs(nuevo - referencia) >= UMBRAL_CAMBIO_RETRASO_MIN:
+            tipo_evento, registrado = "cambio_retraso", nuevo
+        else:
+            tipo_evento, registrado = None, referencia  # dentro de ±1 min: no se registra
+
         actualizado = _copiar(
             tren,
             {
                 "en_marcha": esta_en_marcha(anterior, tren),
                 "visto_por_ultima_vez": visto,
                 "dato_incompleto": False,  # ha llegado bien: se quita la marca si la tenía
+                "retraso_registrado_min": registrado,
             },
         )
         plan.trenes.append(actualizado)
-
-        if anterior is None:
+        if tipo_evento == "aparece":
             plan.eventos.append(_evento(actualizado, "aparece"))
-        elif (
-            anterior.retraso_min is not None
-            and actualizado.retraso_min is not None
-            and anterior.retraso_min != actualizado.retraso_min
-        ):
-            # Si falta uno de los dos retrasos no hay "cambio" que medir (None -> 5 no es un cambio
-            # de 5 minutos); el siguiente valor conocido se comparará con este.
-            plan.eventos.append(
-                _evento(actualizado, "cambio_retraso", anterior.retraso_min)
-            )
+        elif tipo_evento == "cambio_retraso":
+            plan.eventos.append(_evento(actualizado, "cambio_retraso", referencia))
 
     # --- 2 y 3 · Guardados que no han llegado ------------------------------------------------
     perdidos: list[Tren] = []
@@ -158,7 +173,7 @@ def calcular_cambios(
         viajes = viajes_renfe.get(anterior.segmento)
         clave = clave_renfe(anterior)
         cubierto = viajes is not None and clave is not None and clave in viajes
-        if ha_desaparecido(
+        if anterior.segmento not in sin_radar and ha_desaparecido(
             anterior,
             ahora=ahora,
             cubierto_ahora=cubierto,
@@ -168,17 +183,13 @@ def calcular_cambios(
         else:
             cambios: dict = {"obsoleto": True}  # se muestra con su último dato, marcado
             if cubierto:
-                cambios["visto_por_ultima_vez"] = (
-                    ahora  # Renfe dice que su viaje sigue en servicio
-                )
+                cambios["visto_por_ultima_vez"] = ahora  # Renfe dice que su viaje sigue en servicio
             plan.trenes.append(_copiar(anterior, cambios))
 
     # Trenes del mismo segmento y núcleo que se dan por desaparecidos en este mismo sondeo.
     simultaneos = contar_simultaneos(perdidos)
     for tren in perdidos:
-        plan.eventos.append(
-            evento_desaparece(tren, ahora=ahora, simultaneos=simultaneos[tren.id])
-        )
+        plan.eventos.append(evento_desaparece(tren, ahora=ahora, simultaneos=simultaneos[tren.id]))
         plan.ids_a_borrar.append(tren.id)
 
     return plan

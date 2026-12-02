@@ -32,15 +32,17 @@ Estructura modular, GitHub, uv + uv.lock, decisiones de stack (ADR 0001–0004).
 
 ## 2 · Capa de datos 🔄
 - ✅ Esquema común diseñado: `docs/esquema_datos.md` (Tren, ObservacionFuente, Estación, Incidencia, EventoRetraso, Cancelación, EstadoFuente).
-- Modelos Pydantic del esquema.
-- Clientes en `ingestion/` (RadarDeTrenes, Trenalia, Renfe Data trip updates para cancelaciones): User-Agent, ETag, reintentos con 429/Retry-After.
-- `processing/`: normalización (horas → UTC, unidades, unión por `trainCode`), validación, duplicados.
-- `storage/`: estado actual + histórico.
-- Bucle de sondeo según lo medido en la fase 1.
-- Logging estructurado desde el principio.
-- Calidad: tests con las respuestas reales de `data/raw/` como fixtures; ruff (linter); CI mínimo en GitHub Actions (tests en cada push).
-- Decidido: SQLAlchemy + SQLite (ADR 0006), sondeo (ADR 0005), fuentes por dato (ADR 0007). Pendiente: dónde corre el bucle.
+- ✅ Modelos Pydantic del esquema (fuente y dominio).
+- ✅ Clientes en `ingestion/` (`cliente.py`, `fuentes.py`): User-Agent, ETag/304 con el último dato bueno, un reintento, 429/Retry-After por host, "disponible" = válido y < 120 s (notebook 02 §12).
+- ✅ `processing/`: normalización, validación, consolidación, regla D, plan de eventos (`eventos.py`), vigencia de cancelaciones e incidencias (`vigencia.py`).
+- ✅ `storage/`: tablas SQLAlchemy Core + Alembic; estado actual + histórico; una transacción por vuelta.
+- ✅ Bucle de sondeo: `uv run ccf-sondeo` (`ingestion/bucle.py`), cada endpoint a su ritmo.
+- ✅ Logging estructurado: JSON por línea a stdout (`observability/logs.py`).
+- ✅ Calidad: tests con fixtures reales y red simulada; ruff fijado con reglas explícitas; CI en GitHub Actions (ruff + pytest).
+- Decidido: SQLAlchemy + SQLite (ADR 0006), sondeo (ADR 0005), fuentes por dato (ADR 0007); el bucle corre en local
+  (`ccf-sondeo`), en Docker en la fase 9.
 - Hecho cuando: un comando mantiene el estado y el histórico actualizados, y los tests pasan.
+  Falta comprobarlo con red real (`ccf-sondeo` unos minutos) y ver el CI en verde en GitHub.
 
 ## 3 · Detección de anomalías (sin LLM)
 - "Lo normal": estadísticas por estación (`/stats/station`) + CSV de histórico de Trenalia.
@@ -51,6 +53,9 @@ Estructura modular, GitHub, uv + uv.lock, decisiones de stack (ADR 0001–0004).
 - Alertas de **pérdida de seguimiento** (petición 2026-12-02): tren en marcha que deja de dar señal a mitad de trayecto.
   Datos ya guardados en el `desaparece` (motivo, en_marcha, velocidad, simultaneos, visto_por_ultima_vez). Gravedad a definir
   con datos (notebook 02 §9: ≈ 16/h sin filtrar, ≈ 6/h si cae solo); muchos trenes del mismo núcleo a la vez = fallo de fuente.
+- Hueco del propio sondeo (visto 2026-12-02): al reiniciar `ccf-sondeo` tras 23 min parado, la primera vuelta registró 106
+  `desaparece` de trenes que terminaron mientras no mirábamos (ts = la vuelta, no el momento real). Las alertas deben
+  reconocerlo: `ts - visto_por_ultima_vez` muy por encima de 5 min = hueco nuestro, no pérdida de seguimiento.
 - Integridad del dato: saltos de posición imposibles (> 420 km/h). Notebook 02 §7d: 100 saltos > 20 km en 1 h son errores
   reales (p. ej. un tren que salta 130 km una y otra vez: ¿dos trenes con el mismo número?); los < 5 km parecen ruido de horas.
 - Referencia: trenes.pro (capas de seguridad: sin señal GPS > 180 s, saltos, detenido en plena vía como aviso a verificar).

@@ -151,6 +151,7 @@ trenes = Table(
     _obl("posicion_horario", Boolean),
     _opc("precision_m", Integer),
     _opc("retraso_min", Integer),
+    _opc("retraso_registrado_min", Integer),  # referencia de la histéresis (eventos.py)
     _opc("retraso_proyectado_min", Integer),
     _opc("accesible", Boolean),
     _obl("material", JSON),  # lista de str; [] si no hay dato

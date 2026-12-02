@@ -33,6 +33,7 @@ Segmento, fecha de salida e id salen de Radar si existe.
 from __future__ import annotations
 
 import logging
+from collections import defaultdict
 from collections.abc import Iterable
 from datetime import datetime, timedelta
 
@@ -87,23 +88,29 @@ def emparejar(radar: Iterable[Tren], trenalia: Iterable[Tren]) -> list[tuple[Tre
       y fecha) siendo otro tren, se descarta el de Trenalia con un aviso: Radar es la fuente de la
       verdad y dos filas no pueden compartir id. Medido: 1 caso de 199 en LD.
     """
-    por_codigo = {t.codigo_tren: t for t in radar}
-    ids_radar = {t.id for t in por_codigo.values()}
+    # Lista por código, no un solo tren: el mismo número circula a la vez en LD (MD) y en Cercanías
+    # (medido: en 120 de 120 rondas). Con un dict {código: tren} uno de los dos se perdía sin aviso.
+    por_codigo: dict[str, list[Tren]] = defaultdict(list)
+    for r in radar:
+        por_codigo[r.codigo_tren].append(r)
+    ids_radar = {r.id for lista in por_codigo.values() for r in lista}
     pares: list[tuple[Tren | None, Tren | None]] = []
-    usados: set[str] = set()
+    usados: set[str] = set()  # ids de Radar ya emparejados
     for t in trenalia:
-        r = por_codigo.get(t.codigo_tren)
-        if r is not None and es_el_mismo_tren(r, t):
+        # El tren de Radar con ese código y el mismo trayecto que aún no tenga pareja.
+        r = next((r for r in por_codigo.get(t.codigo_tren, []) if r.id not in usados and es_el_mismo_tren(r, t)), None)
+        if r is not None:
             pares.append((r, t))
-            usados.add(r.codigo_tren)
+            usados.add(r.id)
         elif t.id in ids_radar:
             log.warning(
-                "tren de Trenalia descartado: comparte id con otro tren de Radar (%s)", t.id,
+                "tren de Trenalia descartado: comparte id con otro tren de Radar (%s)",
+                t.id,
                 extra={"evento": "colision_codigo", "tren_id": t.id},
             )
         else:
             pares.append((None, t))
-    pares.extend((r, None) for codigo, r in por_codigo.items() if codigo not in usados)
+    pares.extend((r, None) for lista in por_codigo.values() for r in lista if r.id not in usados)
     return pares
 
 

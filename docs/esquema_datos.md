@@ -37,6 +37,7 @@ Solo trenes en circulación: al registrar su `desaparece` la fila se borra (el h
 | `posicion_horario` | bool | sí | T `live` (negado) | Sin tiempo real: posición sacada del horario (medido: mediana 49 km de la real). Icono propio en el mapa |
 | `precision_m` | int | no | T `precisionM` | |
 | `retraso_min` | int | no | consolidado | Valor elegido a partir de `ObservacionFuente` (R si es reciente; si no, T) |
+| `retraso_registrado_min` | int | no | N | Último retraso escrito en `eventos_retraso`: referencia de la histéresis de 2 min (notebook 02 §13) |
 | `retraso_proyectado_min` | int | no | T `projectedDelay` | |
 | `accesible` | bool | no | R `accessible` | |
 | `material` | list[str] | no | R `rollingStock` | |
@@ -113,7 +114,9 @@ Unión de T `/incidents` y T `/service-alerts` (comparten `id`). Tabla `incidenc
 | `ts_fuente` / `ts_ingesta` | datetime | sí | T `generatedAt` / N | |
 
 ## 4 · EventoRetraso — histórico (solo se añaden filas)
-Se escribe cuando un tren aparece, cambia de retraso o desaparece (≈3 % de trenes por instantánea).
+Se escribe cuando un tren aparece, cambia de retraso o desaparece. `cambio_retraso` con **histéresis de 2 min**: cuando
+el retraso se aleja ≥ 2 min del último valor registrado (medido, notebook 02 §13: el 76 % de los cambios son de ±1 min y
+casi nunca vaivenes; la histéresis evita el 57 % de los eventos y conserva la tendencia con 1 min de error).
 Base de "lo normal" y de la detección. Tabla `eventos_retraso`.
 
 | Campo | Tipo | Oblig. | Origen | Notas |
@@ -190,7 +193,13 @@ Una fila por endpoint, actualizada en cada sondeo. Tabla `estado_fuentes`.
   Listas en JSON; CHECK con los valores de los `Literal`; FK solo `observaciones_fuente.tren_id` → `trenes.id`
   (ON DELETE CASCADE); horas con `HoraUTCSQL` (UTC con zona también en SQLite). Migraciones: Alembic (`migraciones/`).
 - Eventos de un sondeo: `processing/eventos.py` (`calcular_cambios`, sin base) devuelve el plan; `storage/repositorio.py`
-  lo aplica en una sola transacción por sondeo. `cambio_retraso` solo si se conocen el retraso anterior y el nuevo.
+  lo aplica en una sola transacción por sondeo. `cambio_retraso`: histéresis de 2 min respecto a `retraso_registrado_min`.
+- Vigencia (`processing/vigencia.py`, notebook 02 §11): una cancelación o incidencia guardada que falta en un feed leído
+  correctamente pasa a `vigente`/`activa = False` en la primera ronda; si el feed no está disponible o trae descartes, no se
+  toca. `vigente = False` = Renfe ya no la publica (no que el tren se haya restablecido): "cancelaciones de hoy" se consulta
+  por `fecha_salida`. Al guardar se conserva la `primera_vez_vista` más antigua y el `tren_id` ya enlazado.
+- Ingesta: `ingestion/cliente.py` + `fuentes.py` (una función por endpoint); bucle `ingestion/bucle.py` (`ccf-sondeo`).
+  Si la flota de Radar de un segmento no está disponible, la regla D no se evalúa para ese segmento.
 
 ## Pendiente
 - (resuelto 2026-12-02) Formato del `tripId` de Cercanías: sin fecha y sin código → unión por `trip_id`.

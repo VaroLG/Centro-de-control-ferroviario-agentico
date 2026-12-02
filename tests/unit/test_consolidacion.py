@@ -151,3 +151,13 @@ def test_emparejar_descarta_trenalia_si_chocaria_el_id(caplog):
     t = trenalia(5, origen_codigo="78400")  # también ld-15030-2026-12-02
     assert emparejar([r], [t]) == [(r, None)]
     assert caplog.records[0].evento == "colision_codigo"
+
+
+def test_emparejar_no_pierde_trenes_de_radar_con_el_mismo_codigo():
+    """Medido (120 de 120 rondas): el mismo número circula a la vez en LD (MD) y en Cercanías.
+    Los dos trenes de Radar deben llegar a la consolidación, y Trenalia se une con el de su trayecto."""
+    md = radar(5, segmento="ld", origen_codigo="71801", destino_codigo="04040")
+    cerc = radar(5, segmento="cercanias", origen_codigo="17000", destino_codigo="18000")
+    t = trenalia(5, segmento="ld", origen_codigo="71801", destino_codigo="04040")
+    pares = emparejar([md, cerc], [t])
+    assert {(r.id if r else None, x.id if x else None) for r, x in pares} == {(md.id, t.id), (cerc.id, None)}

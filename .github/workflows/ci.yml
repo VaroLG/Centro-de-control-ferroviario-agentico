@@ -1,0 +1,27 @@
+# CI mínimo (fase 2): en cada push y pull request, linter + tests.
+# Los tests no usan la red: las fuentes se simulan con las respuestas reales de tests/fixtures/.
+name: CI
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  tests:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      # uv instala la versión de Python de .python-version y las dependencias exactas de uv.lock.
+      - uses: astral-sh/setup-uv@v6
+        with:
+          enable-cache: true
+
+      - name: Instalar dependencias (exactas, de uv.lock)
+        run: uv sync --frozen
+
+      - name: Linter (ruff, versión fijada en pyproject)
+        run: uv run ruff check .
+
+      - name: Tests
+        run: uv run pytest -q

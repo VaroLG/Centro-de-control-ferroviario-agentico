@@ -6,9 +6,21 @@ import pytest
 from sqlalchemy import func, select
 
 from ccf.processing.eventos import calcular_cambios
-from ccf.processing.modelos import ObservacionFuente, Tren
+from ccf.processing.modelos import (
+    Cancelacion,
+    EstacionAfectada,
+    Incidencia,
+    ObservacionFuente,
+    Tren,
+)
 from ccf.storage import tablas
-from ccf.storage.repositorio import aplicar_plan, leer_trenes, upsert
+from ccf.storage.repositorio import (
+    aplicar_plan,
+    leer_cancelaciones,
+    leer_incidencias_activas,
+    leer_trenes,
+    upsert,
+)
 
 T0 = datetime(2026, 12, 2, 12, 0, tzinfo=UTC)
 
@@ -123,3 +135,53 @@ def test_un_error_a_mitad_de_sondeo_no_deja_nada(motor):
     with motor.connect() as con:
         assert contar(con, tablas.trenes) == 0
         assert contar(con, tablas.eventos_retraso) == 0
+
+
+# -------------------------------------------------------------------------------------
+# Cancelaciones e incidencias
+# -------------------------------------------------------------------------------------
+
+
+def test_leer_cancelaciones_trae_vigentes_y_las_que_vuelven(motor):
+    def c(trip, vigente):
+        return Cancelacion(
+            trip_id=trip,
+            segmento="ld",
+            fecha_salida=date(2026, 12, 2),
+            codigo_tren=trip[:5],
+            primera_vez_vista=T0,
+            ts_fuente=T0,
+            vigente=vigente,
+        )
+
+    vigente, antigua, otra = (
+        c("0019412026-12-01", True),
+        c("0020012026-12-01", False),
+        c("0030012026-12-01", False),
+    )
+    with motor.begin() as con:
+        upsert(con, tablas.cancelaciones, [vigente, antigua, otra])
+        leidas = leer_cancelaciones(con, ids_actuales=[antigua.id])
+    assert set(leidas) == {vigente.id, antigua.id}  # `otra` es histórico: no se lee
+
+
+def test_incidencia_con_listas_se_guarda_y_lee_activa(motor):
+    inc = Incidencia(
+        id="AVISO_1",
+        fuente_original="ADIF",
+        titulo="t",
+        texto="x",
+        nivel="afecta",
+        segmento="ld",
+        lineas=["C1"],
+        estaciones=[EstacionAfectada(nombre="Atocha")],
+        primera_vez_vista=T0,
+        activa=True,
+        ts_fuente=T0,
+        ts_ingesta=T0,
+    )
+    with motor.begin() as con:
+        upsert(con, tablas.incidencias, [inc])
+        assert leer_incidencias_activas(con) == {"AVISO_1": inc}
+        upsert(con, tablas.incidencias, [inc.model_copy(update={"activa": False})])
+        assert leer_incidencias_activas(con) == {}

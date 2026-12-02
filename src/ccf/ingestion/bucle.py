@@ -1,0 +1,432 @@
+"""Bucle de sondeo: el comando que mantiene actualizados el estado y el histórico (`ccf-sondeo`).
+
+Uso (desde la raíz del repo, con la base ya migrada: `uv run alembic upgrade head`):
+    uv run ccf-sondeo             # una vuelta cada 10 s hasta Ctrl+C
+    uv run ccf-sondeo --una-vez   # una sola vuelta (para probar o depurar)
+
+Una vuelta (cada 10 s, ADR 0005)
+--------------------------------
+1. Pide los endpoints a los que les toca, cada uno a su ritmo (RITMOS).
+2. Normaliza cada fuente al esquema común (processing/normalizacion.py).
+3. Consolida Radar + Trenalia por tren (processing/consolidacion.py).
+4. Calcula los planes (processing/eventos.py y vigencia.py): qué escribir.
+5. Lo escribe TODO en una transacción (storage/repositorio.py): o se guarda la vuelta entera o nada.
+
+Decisiones (2026-12-02)
+-----------------------
+- Comando local `ccf-sondeo` (en la fase 9, el mismo comando dentro de Docker).
+- Ritmos: flota Radar y trenes Trenalia cada vuelta; Renfe 30 s; incidencias 60 s; estaciones al arrancar
+  y cada 24 h.
+- fecha_salida de un tren LD nuevo: consulta /trains/{id}/stops (todas las que hagan falta, también en la
+  primera vuelta). Si falla, el tren espera a la vuelta siguiente: su id no puede cambiar después.
+  Cercanías y trenes solo de Trenalia: día (Madrid) en que se ven por primera vez (esquema §1).
+- Memoria entre vueltas: caché de fechas y último tren de Radar en memoria; al arrancar, las fechas
+  se recuperan de los trenes guardados (el "último Radar" se pierde: una vuelta sin respaldo completo).
+- Sin flota de Radar en un segmento, la regla D no se evalúa para ese segmento (eventos.py).
+- Un error en una vuelta se registra y el bucle sigue: la transacción se deshace y la vuelta se pierde.
+"""
+
+from __future__ import annotations
+
+import argparse
+import logging
+import time
+from collections.abc import Callable
+from dataclasses import dataclass, field
+from datetime import UTC, date, datetime, timedelta
+
+from alembic.config import Config
+from alembic.runtime.migration import MigrationContext
+from alembic.script import ScriptDirectory
+from sqlalchemy import Engine, select
+
+from ccf.config import user_agent
+from ccf.ingestion import fuentes
+from ccf.ingestion.cliente import ClienteHTTP, Respuesta
+from ccf.ingestion.modelos_fuente import TrenRadar
+from ccf.observability.logs import configurar_logging
+from ccf.processing.consolidacion import consolidar, emparejar
+from ccf.processing.desaparicion import viajes_en_servicio
+from ccf.processing.eventos import calcular_cambios
+from ccf.processing.modelos import (
+    Estacion,
+    EstadoFuente,
+    ObservacionFuente,
+    Segmento,
+    Tren,
+)
+from ccf.processing.normalizacion import (
+    cancelaciones_desde_feed,
+    dia_en_madrid,
+    estacion_desde_radar,
+    fecha_salida_desde_paradas,
+    incidencias_desde_trenalia,
+    observacion_desde_radar,
+    observacion_desde_trenalia,
+    segmento_radar,
+    tren_desde_radar,
+    tren_desde_trenalia,
+)
+from ccf.processing.vigencia import plan_cancelaciones, plan_incidencias
+from ccf.storage import tablas
+from ccf.storage.conexion import crear_motor
+from ccf.storage.repositorio import (
+    aplicar_plan,
+    de_fila,
+    leer_cancelaciones,
+    leer_incidencias_activas,
+    leer_trenes,
+    upsert,
+)
+
+log = logging.getLogger(__name__)
+
+INTERVALO = timedelta(seconds=10)  # ADR 0005: medio periodo de publicación de Radar (20 s)
+
+# Endpoint -> (cómo pedirlo, cada cuánto). El orden es el orden de las peticiones en la vuelta.
+RITMOS: dict[str, tuple[Callable[[ClienteHTTP], Respuesta], timedelta]] = {
+    "radar_estaciones": (fuentes.estaciones_radar, timedelta(hours=24)),
+    "radar_ld": (lambda c: fuentes.flota_radar(c, "ld"), INTERVALO),
+    "radar_cercanias": (lambda c: fuentes.flota_radar(c, "commuter"), INTERVALO),
+    "trenalia_trenes": (fuentes.trenes_trenalia, INTERVALO),
+    "renfe_ld": (lambda c: fuentes.trip_updates_renfe(c, "ld"), timedelta(seconds=30)),
+    "renfe_cercanias": (
+        lambda c: fuentes.trip_updates_renfe(c, "cercanias"),
+        timedelta(seconds=30),
+    ),
+    "trenalia_incidencias": (fuentes.incidencias_trenalia, timedelta(seconds=60)),
+    "trenalia_avisos": (fuentes.avisos_trenalia, timedelta(seconds=60)),
+}
+FLOTAS: dict[str, Segmento] = {"radar_ld": "ld", "radar_cercanias": "cercanias"}
+FEEDS_RENFE: dict[str, Segmento] = {"renfe_ld": "ld", "renfe_cercanias": "cercanias"}
+
+
+@dataclass
+class Memoria:
+    """Lo que el bucle recuerda entre vueltas (se pierde al reiniciar, salvo lo que se recupera de la base)."""
+
+    ultima_peticion: dict[str, float] = field(default_factory=dict)  # endpoint -> reloj monotónico
+    respuestas: dict[str, Respuesta] = field(default_factory=dict)  # endpoint -> última respuesta
+    fechas: dict[tuple[str, str], date] = field(default_factory=dict)  # (origen, código) -> fecha_salida
+    ultimo_radar: dict[str, Tren] = field(default_factory=dict)  # id -> último Tren visto en Radar
+    estaciones: list[Estacion] = field(default_factory=list)
+
+    @property
+    def nombres(self) -> dict[str, str]:
+        return {e.codigo: e.nombre for e in self.estaciones}
+
+
+@dataclass
+class Resumen:
+    """Lo que hizo una vuelta (para el log)."""
+
+    pedidos: list[str] = field(default_factory=list)
+    no_disponibles: list[str] = field(default_factory=list)
+    trenes: int = 0
+    eventos: int = 0
+    borrados: int = 0
+    sin_fecha: int = 0  # trenes LD nuevos que esperan a conocer su fecha_salida
+
+
+# =====================================================================================
+# Preparación
+# =====================================================================================
+
+
+def comprobar_esquema(motor: Engine) -> None:
+    """Falla con un mensaje claro si la base no está en la última migración (no migra por su cuenta)."""
+    config = Config()
+    config.set_main_option("script_location", "migraciones")
+    cabeza = ScriptDirectory.from_config(config).get_current_head()
+    with motor.connect() as con:
+        actual = MigrationContext.configure(con).get_current_revision()
+    if actual != cabeza:
+        raise SystemExit(
+            f"La base está en la migración {actual!r} y el código espera {cabeza!r}. "
+            "Ejecuta primero: uv run alembic upgrade head"
+        )
+
+
+def recuperar_memoria(motor: Engine) -> Memoria:
+    """Al arrancar: fechas de los trenes guardados (sus ids no deben cambiar) y catálogo de estaciones."""
+    memoria = Memoria()
+    with motor.connect() as con:
+        for t in leer_trenes(con).values():
+            memoria.fechas[(t.segmento, t.codigo_tren)] = t.fecha_salida
+        memoria.estaciones = [de_fila(Estacion, f) for f in con.execute(select(tablas.estaciones))]
+    return memoria
+
+
+# =====================================================================================
+# Una vuelta
+# =====================================================================================
+
+
+def _pedir_los_que_tocan(cliente: ClienteHTTP, memoria: Memoria, reloj: float) -> list[str]:
+    pedidos = []
+    for nombre, (pedir, ritmo) in RITMOS.items():
+        ultima = memoria.ultima_peticion.get(nombre)
+        if ultima is None or reloj - ultima >= ritmo.total_seconds() - 0.5:  # 0,5 s de holgura
+            memoria.respuestas[nombre] = pedir(cliente)
+            memoria.ultima_peticion[nombre] = reloj
+            pedidos.append(nombre)
+    return pedidos
+
+
+def _fecha_radar(cliente: ClienteHTTP, memoria: Memoria, t: TrenRadar, ahora: datetime) -> date | None:
+    """fecha_salida de un tren de Radar: caché; si es LD nuevo, /stops; si es Cercanías, hoy."""
+    segmento = segmento_radar(t.type)
+    clave = (segmento, t.train_code)
+    if clave in memoria.fechas:
+        return memoria.fechas[clave]
+    if segmento == "ld":
+        r = fuentes.paradas_radar(cliente, t.id)
+        if not r.ok or not r.datos.detail.stops:
+            return None  # decisión: esperar a la siguiente vuelta antes que inventar la fecha
+        try:
+            fecha = fecha_salida_desde_paradas(r.datos)
+        except (TypeError, ValueError):  # primera parada sin hora de salida
+            return None
+    else:
+        fecha = dia_en_madrid(ahora)
+    memoria.fechas[clave] = fecha
+    return fecha
+
+
+def una_vuelta(motor: Engine, cliente: ClienteHTTP, memoria: Memoria, ahora: datetime, reloj: float) -> Resumen:
+    """Pide, procesa y guarda una vuelta. `ahora` = hora UTC de la vuelta; `reloj` = monotónico (ritmos)."""
+    resumen = Resumen(pedidos=_pedir_los_que_tocan(cliente, memoria, reloj))
+    resp = memoria.respuestas
+    disponible = {n: fuentes.esta_disponible(r, ahora) for n, r in resp.items()}
+    resumen.no_disponibles = [n for n in resumen.pedidos if not disponible[n]]
+    descartados: list[str] = []
+
+    # --- Estaciones -------------------------------------------------------------------
+    estaciones_nuevas: list[Estacion] = []
+    if "radar_estaciones" in resumen.pedidos and disponible["radar_estaciones"]:
+        for e in resp["radar_estaciones"].datos.stations:
+            try:
+                estaciones_nuevas.append(estacion_desde_radar(e))
+            except ValueError:
+                log.warning(
+                    "estación descartada",
+                    extra={"evento": "estacion_descartada", "codigo": e.code},
+                )
+        memoria.estaciones = estaciones_nuevas
+
+    # --- Radar ----------------------------------------------------------------------------
+    radar_ahora: list[Tren] = []
+    observaciones: list[ObservacionFuente] = []
+    sin_radar: list[Segmento] = []
+    for nombre, segmento in FLOTAS.items():
+        if not disponible.get(nombre):
+            sin_radar.append(segmento)
+            continue
+        flota = resp[nombre].datos
+        descartados += [d.codigo_tren for d in resp[nombre].descartados if d.codigo_tren]
+        for t in flota.trains:
+            fecha = _fecha_radar(cliente, memoria, t, ahora)
+            if fecha is None:
+                resumen.sin_fecha += 1
+                continue
+            try:
+                tren = tren_desde_radar(
+                    t,
+                    fecha_salida=fecha,
+                    ts_fuente=flota.updated_at,
+                    ts_ingesta=ahora,
+                    nombres_estaciones=memoria.nombres,
+                )
+            except ValueError:  # incluye ValidationError: el tren no cabe en el modelo de dominio
+                descartados.append(t.train_code)
+                continue
+            radar_ahora.append(tren)
+            observaciones.append(
+                observacion_desde_radar(t, tren_id=tren.id, ts_fuente=flota.updated_at, ts_ingesta=ahora)
+            )
+
+    # --- Trenalia ---------------------------------------------------------------------------
+    trenalia_ahora: list[Tren] = []
+    obs_trenalia: dict[str, ObservacionFuente] = {}  # por id del Tren de Trenalia (se reasigna al consolidar)
+    if disponible.get("trenalia_trenes"):
+        tt = resp["trenalia_trenes"].datos
+        descartados += [d.codigo_tren for d in resp["trenalia_trenes"].descartados if d.codigo_tren]
+        for t in tt.trains:
+            # Fecha: la de Radar para ese código si la hay; si no, el día en que lo vemos por primera vez.
+            fecha = (
+                memoria.fechas.get(("ld", t.id))
+                or memoria.fechas.get(("cercanias", t.id))
+                or memoria.fechas.setdefault(("trenalia", t.id), dia_en_madrid(ahora))
+            )
+            try:
+                tren = tren_desde_trenalia(t, fecha_salida=fecha, ts_fuente=tt.generated_at, ts_ingesta=ahora)
+            except ValueError:
+                descartados.append(t.id)
+                continue
+            trenalia_ahora.append(tren)
+            obs_trenalia[tren.id] = observacion_desde_trenalia(
+                t, tren_id=tren.id, ts_fuente=tt.generated_at, ts_ingesta=ahora
+            )
+
+    # --- Consolidación ------------------------------------------------------------------------
+    # Base de Radar = lo de ahora + el último dato de los que Radar ha dejado de dar (para el respaldo).
+    ids_radar_ahora = {t.id for t in radar_ahora}
+    base_radar = radar_ahora + [t for i, t in memoria.ultimo_radar.items() if i not in ids_radar_ahora]
+    presentes: list[Tren] = []
+    vistos: set[str] = set()
+    for r, x in emparejar(base_radar, trenalia_ahora):
+        # Presente = Radar lo da AHORA, o Trenalia lo da y (es solo suyo o lo da en tiempo real).
+        # Un tren que Radar perdió y Trenalia solo sitúa por horario NO está presente: decide la regla D.
+        if (r is not None and r.id in ids_radar_ahora) or (x is not None and (r is None or not x.posicion_horario)):
+            consolidado = consolidar(r, x, ahora=ahora)
+            if consolidado.id in vistos:
+                # calcular_cambios rechaza ids repetidos (romperían el upsert); aquí se avisa y se sigue
+                # para que un dato raro de una fuente no tumbe todas las vueltas.
+                log.warning(
+                    "id repetido en la vuelta: %s",
+                    consolidado.id,
+                    extra={"evento": "id_repetido"},
+                )
+                continue
+            vistos.add(consolidado.id)
+            presentes.append(consolidado)
+            if x is not None:
+                o = obs_trenalia[x.id]
+                observaciones.append(o.model_copy(update={"tren_id": consolidado.id}))
+
+    viajes_renfe = {
+        segmento: viajes_en_servicio(resp[nombre].datos, segmento)
+        for nombre, segmento in FEEDS_RENFE.items()
+        if disponible.get(nombre)
+    }
+
+    # --- Escritura: UNA transacción por vuelta ------------------------------------------------
+    with motor.begin() as con:
+        plan = calcular_cambios(
+            leer_trenes(con),
+            presentes,
+            ahora=ahora,
+            codigos_descartados=descartados,
+            viajes_renfe=viajes_renfe,
+            segmentos_sin_radar=sin_radar,
+        )
+        aplicar_plan(con, plan)
+        ids_en_trenes = {t.id for t in plan.trenes}
+        # Clave foránea: solo observaciones de trenes que siguen en `trenes`.
+        upsert(
+            con,
+            tablas.observaciones_fuente,
+            [o for o in observaciones if o.tren_id in ids_en_trenes],
+        )
+        upsert(con, tablas.estaciones, estaciones_nuevas)
+
+        feeds = {
+            segmento: cancelaciones_desde_feed(resp[nombre].datos, segmento=segmento, ts_ingesta=ahora)
+            for nombre, segmento in FEEDS_RENFE.items()
+            if nombre in resumen.pedidos and disponible[nombre]
+        }
+        if feeds:
+            ids = [c.id for res in feeds.values() for c in res.validos]
+            upsert(
+                con,
+                tablas.cancelaciones,
+                plan_cancelaciones(leer_cancelaciones(con, ids), feeds, plan.trenes),
+            )
+
+        if "trenalia_incidencias" in resumen.pedidos:
+            resultado = None
+            if disponible["trenalia_incidencias"]:
+                avisos = resp["trenalia_avisos"].datos if disponible.get("trenalia_avisos") else None
+                resultado = incidencias_desde_trenalia(
+                    resp["trenalia_incidencias"].datos,
+                    avisos,
+                    estaciones=memoria.estaciones,
+                    ts_ingesta=ahora,
+                )
+            upsert(
+                con,
+                tablas.incidencias,
+                plan_incidencias(leer_incidencias_activas(con), resultado),
+            )
+
+        anteriores = {
+            (e.fuente, e.endpoint): e
+            for e in (de_fila(EstadoFuente, f) for f in con.execute(select(tablas.estado_fuentes)))
+        }
+        estados = [
+            fuentes.estado_fuente(resp[n], ahora, anteriores.get((resp[n].fuente, resp[n].endpoint)))
+            for n in resumen.pedidos
+        ]
+        upsert(con, tablas.estado_fuentes, estados)
+
+    # --- Memoria para la próxima vuelta (solo si la transacción se confirmó) -------------------
+    memoria.ultimo_radar = {t.id: t for t in base_radar if t.id in ids_en_trenes}
+    vivos = {(t.segmento, t.codigo_tren) for t in plan.trenes} | {(t.segmento, t.codigo_tren) for t in radar_ahora}
+    codigos_vivos = {t.codigo_tren for t in plan.trenes}
+    # Se olvidan las fechas de trenes que ya no están: mañana el mismo número será OTRO tren (otro día).
+    memoria.fechas = {
+        k: v for k, v in memoria.fechas.items() if k in vivos or (k[0] == "trenalia" and k[1] in codigos_vivos)
+    }
+    resumen.trenes, resumen.eventos, resumen.borrados = (
+        len(plan.trenes),
+        len(plan.eventos),
+        len(plan.ids_a_borrar),
+    )
+    return resumen
+
+
+# =====================================================================================
+# Comando
+# =====================================================================================
+
+
+def main(argv: list[str] | None = None) -> None:
+    parser = argparse.ArgumentParser(prog="ccf-sondeo", description="Sondea las fuentes y actualiza la base.")
+    parser.add_argument("--una-vez", action="store_true", help="hace una sola vuelta y termina")
+    args = parser.parse_args(argv)
+    configurar_logging()
+
+    motor = crear_motor()
+    comprobar_esquema(motor)
+    memoria = recuperar_memoria(motor)
+    log.info(
+        "sondeo iniciado: %d fechas y %d estaciones recuperadas",
+        len(memoria.fechas),
+        len(memoria.estaciones),
+        extra={"evento": "inicio"},
+    )
+
+    with ClienteHTTP(user_agent()) as cliente:
+        try:
+            while True:
+                inicio = time.monotonic()
+                try:
+                    r = una_vuelta(motor, cliente, memoria, datetime.now(UTC), inicio)
+                    log.info(
+                        "vuelta: %d trenes, %d eventos, %d desaparecidos",
+                        r.trenes,
+                        r.eventos,
+                        r.borrados,
+                        extra={
+                            "evento": "vuelta",
+                            "trenes": r.trenes,
+                            "eventos": r.eventos,
+                            "desaparecidos": r.borrados,
+                            "sin_fecha": r.sin_fecha,
+                            "pedidos": r.pedidos,
+                            "no_disponibles": r.no_disponibles,
+                            "duracion_s": round(time.monotonic() - inicio, 2),
+                        },
+                    )
+                except Exception:  # una vuelta rota no debe parar el centro de control
+                    log.exception("vuelta fallida: no se ha guardado nada de ella", extra={"evento": "vuelta_fallida"})
+                if args.una_vez:
+                    break
+                time.sleep(max(0.0, INTERVALO.total_seconds() - (time.monotonic() - inicio)))
+        except KeyboardInterrupt:
+            log.info("sondeo detenido")
+    motor.dispose()
+
+
+if __name__ == "__main__":
+    main()

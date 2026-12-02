@@ -1,0 +1,176 @@
+"""Test de extremo a extremo del bucle: red simulada con los fixtures reales + base SQLite en memoria.
+
+Los fixtures se capturaron a horas distintas; para que todas las fuentes cuenten como "disponibles"
+(< 120 s) se les pone la hora de la vuelta. Así se prueba el camino completo: pedir -> normalizar ->
+consolidar -> planes -> una transacción.
+"""
+
+import copy
+import json
+from datetime import timedelta
+from pathlib import Path
+
+import httpx
+import pytest
+from sqlalchemy import func, select
+
+from ccf.ingestion.bucle import Memoria, recuperar_memoria, una_vuelta
+from ccf.ingestion.cliente import ClienteHTTP
+from ccf.ingestion.modelos_fuente import FlotaRadar
+from ccf.storage import tablas
+
+FIXTURES = Path(__file__).parents[1] / "fixtures"
+
+
+def fixture(nombre: str) -> dict:
+    return json.loads((FIXTURES / nombre).read_text(encoding="utf-8"))
+
+
+FLOTA_LD = fixture("radar_flota_ld.json")
+AHORA = FlotaRadar.model_validate(FLOTA_LD).updated_at + timedelta(
+    seconds=5
+)  # la de Radar: sin congelados falsos
+
+
+def con_hora(datos: dict, hora) -> dict:
+    """Copia del fixture con su timestamp de fuente puesto a `hora`."""
+    d = copy.deepcopy(datos)
+    if "header" in d:
+        d["header"]["timestamp"] = str(int(hora.timestamp()))
+    elif "generatedAt" in d:
+        d["generatedAt"] = hora.isoformat()
+    return d
+
+
+class Red:
+    """Sustituye a Internet: responde según la ruta. `caidas` = rutas que devuelven 503."""
+
+    def __init__(self, hora=AHORA):
+        h = hora - timedelta(seconds=5)
+        self.respuestas = {
+            "/api/v1/stations": fixture("radar_estaciones.json"),
+            "/api/v1/fleet?type=ld": FLOTA_LD,
+            "/api/v1/fleet?type=commuter": fixture("radar_flota_cercanias.json"),
+            "/api/v1/trains?limit=500": con_hora(fixture("trenalia_trenes.json"), h),
+            "/api/v1/incidents": con_hora(fixture("trenalia_incidencias.json"), h),
+            "/api/v1/service-alerts": con_hora(
+                fixture("trenalia_avisos_servicio.json"), h
+            ),
+            "/trip_updates_LD.json": con_hora(fixture("renfe_trip_updates_ld.json"), h),
+            "/trip_updates.json": con_hora(
+                fixture("renfe_trip_updates_cercanias.json"), h
+            ),
+        }
+        self.caidas: set[str] = set()
+        self.pedidas: list[str] = []
+
+    def __call__(self, request: httpx.Request) -> httpx.Response:
+        ruta = request.url.raw_path.decode()
+        self.pedidas.append(ruta)
+        if ruta in self.caidas:
+            return httpx.Response(503)
+        if ruta.endswith(
+            "/stops"
+        ):  # paradas de cualquier tren LD: el fixture (fecha 2026-12-02)
+            return httpx.Response(200, json=fixture("radar_paradas_tren.json"))
+        return httpx.Response(200, json=self.respuestas[ruta])
+
+
+@pytest.fixture
+def motor(motor_memoria):
+    tablas.metadata.create_all(motor_memoria)
+    return motor_memoria
+
+
+def contar(motor, tabla, *condiciones) -> int:
+    with motor.connect() as con:
+        return con.execute(
+            select(func.count()).select_from(tabla).where(*condiciones)
+        ).scalar_one()
+
+
+def cliente(red: Red) -> ClienteHTTP:
+    return ClienteHTTP(
+        "ccf-test", transport=httpx.MockTransport(red), dormir=lambda _: None
+    )
+
+
+def test_primera_vuelta_llena_todas_las_tablas(motor):
+    red = Red()
+    r = una_vuelta(motor, cliente(red), Memoria(), AHORA, reloj=0.0)
+
+    assert r.no_disponibles == [] and r.sin_fecha == 0
+    assert r.trenes > 0 and r.eventos == r.trenes  # todos nuevos: un 'aparece' por tren
+    assert contar(motor, tablas.trenes) == r.trenes
+    assert (
+        contar(
+            motor, tablas.eventos_retraso, tablas.eventos_retraso.c.tipo == "aparece"
+        )
+        == r.trenes
+    )
+    assert contar(motor, tablas.observaciones_fuente) >= r.trenes
+    assert contar(motor, tablas.estaciones) == len(
+        fixture("radar_estaciones.json")["stations"]
+    )
+    assert (
+        contar(motor, tablas.cancelaciones, tablas.cancelaciones.c.vigente.is_(True))
+        == 15 + 4
+    )
+    assert contar(motor, tablas.incidencias) > 0
+    assert contar(motor, tablas.estado_fuentes) == 8  # un endpoint por fila
+    # Una consulta de paradas por cada tren LD de Radar (para su fecha_salida).
+    assert sum(p.endswith("/stops") for p in red.pedidas) == len(FLOTA_LD["trains"])
+
+
+def test_cada_endpoint_a_su_ritmo(motor):
+    red, memoria = Red(), Memoria()
+    c = cliente(red)
+    una_vuelta(motor, c, memoria, AHORA, reloj=0.0)
+    red.pedidas.clear()
+    r = una_vuelta(motor, c, memoria, AHORA + timedelta(seconds=10), reloj=10.0)
+    assert set(r.pedidos) == {
+        "radar_ld",
+        "radar_cercanias",
+        "trenalia_trenes",
+    }  # Renfe 30 s, incidencias 60 s
+    assert not any(p.endswith("/stops") for p in red.pedidas)  # fechas en caché
+    assert r.eventos == 0  # mismos datos: ni aparece ni cambio
+
+
+def test_radar_caido_no_hace_desaparecer_trenes(motor):
+    red, memoria = Red(), Memoria()
+    c = cliente(red)
+    primera = una_vuelta(motor, c, memoria, AHORA, reloj=0.0)
+    red.caidas = {"/api/v1/fleet?type=ld", "/api/v1/fleet?type=commuter"}
+    r = una_vuelta(
+        motor, c, memoria, AHORA + timedelta(minutes=10), reloj=600.0
+    )  # > 5 min sin Radar
+    assert "radar_ld" in r.no_disponibles
+    assert r.borrados == 0
+    assert contar(motor, tablas.trenes) == primera.trenes
+
+
+def test_paradas_caidas_el_tren_espera(motor):
+    red = Red()
+    red.caidas = {f"/api/v1/trains/{t['id']}/stops" for t in FLOTA_LD["trains"]}
+
+    def sin_paradas(request):  # las /stops caen; el resto como siempre
+        ruta = request.url.raw_path.decode()
+        return httpx.Response(503) if ruta in red.caidas else red(request)
+
+    c = ClienteHTTP(
+        "ccf-test", transport=httpx.MockTransport(sin_paradas), dormir=lambda _: None
+    )
+    r = una_vuelta(motor, c, Memoria(), AHORA, reloj=0.0)
+    assert r.sin_fecha == len(FLOTA_LD["trains"])
+    with motor.connect() as con:
+        segmentos = set(con.execute(select(tablas.trenes.c.segmento)).scalars())
+    assert "cercanias" in segmentos  # los Cercanías no necesitan /stops
+
+
+def test_al_reiniciar_recupera_las_fechas(motor):
+    una_vuelta(motor, cliente(Red()), Memoria(), AHORA, reloj=0.0)
+    memoria = recuperar_memoria(motor)
+    red = Red()
+    una_vuelta(motor, cliente(red), memoria, AHORA + timedelta(seconds=10), reloj=0.0)
+    assert not any(p.endswith("/stops") for p in red.pedidas)
