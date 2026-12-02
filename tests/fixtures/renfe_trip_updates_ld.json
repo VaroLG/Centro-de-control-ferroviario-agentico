@@ -1,0 +1,269 @@
+{
+  "header": {
+    "gtfsRealtimeVersion": "2.0",
+    "timestamp": "1796205461"
+  },
+  "entity": [
+    {
+      "id": "TUUPDATE_0019012026-12-02",
+      "tripUpdate": {
+        "trip": {
+          "tripId": "0019012026-12-02",
+          "scheduleRelationship": "SCHEDULED"
+        },
+        "stopTimeUpdate": [
+          {
+            "arrival": {
+              "delay": 300,
+              "time": "1796201700"
+            },
+            "stopId": "35206"
+          }
+        ],
+        "delay": 300
+      }
+    },
+    {
+      "id": "TUUPDATE_0019022026-12-02",
+      "tripUpdate": {
+        "trip": {
+          "tripId": "0019022026-12-02",
+          "scheduleRelationship": "SCHEDULED"
+        },
+        "stopTimeUpdate": [
+          {
+            "arrival": {
+              "delay": 300,
+              "time": "1796201700"
+            },
+            "stopId": "35206"
+          }
+        ],
+        "delay": 300
+      }
+    },
+    {
+      "id": "TUUPDATE_0029312026-12-02",
+      "tripUpdate": {
+        "trip": {
+          "tripId": "0029312026-12-02",
+          "scheduleRelationship": "SCHEDULED"
+        },
+        "stopTimeUpdate": [
+          {
+            "arrival": {
+              "delay": 1260,
+              "time": "1796201280"
+            },
+            "stopId": "35105"
+          }
+        ],
+        "delay": 1260
+      }
+    },
+    {
+      "id": "TUUPDATE_0029322026-12-02",
+      "tripUpdate": {
+        "trip": {
+          "tripId": "0029322026-12-02",
+          "scheduleRelationship": "SCHEDULED"
+        },
+        "stopTimeUpdate": [
+          {
+            "arrival": {
+              "delay": 1260,
+              "time": "1796201280"
+            },
+            "stopId": "35105"
+          }
+        ],
+        "delay": 1260
+      }
+    },
+    {
+      "id": "TUUPDATE_1031212026-12-02",
+      "tripUpdate": {
+        "trip": {
+          "tripId": "1031212026-12-02",
+          "scheduleRelationship": "SCHEDULED"
+        },
+        "stopTimeUpdate": [
+          {
+            "arrival": {
+              "delay": 540,
+              "time": "1796201520"
+            },
+            "stopId": "54404"
+          }
+        ],
+        "delay": 540
+      }
+    },
+    {
+      "id": "TUADDED_SPECIAL_9556220261202",
+      "tripUpdate": {
+        "trip": {
+          "tripId": "SPECIAL_9556220261202",
+          "scheduleRelationship": "ADDED"
+        },
+        "stopTimeUpdate": [
+          {
+            "stopSequence": 1,
+            "arrival": {
+              "time": "1796196000"
+            },
+            "departure": {
+              "time": "1796196000"
+            },
+            "stopId": "71703"
+          },
+          {
+            "stopSequence": 17,
+            "arrival": {
+              "time": "1796197980"
+            },
+            "departure": {
+              "time": "1796197980"
+            },
+            "stopId": "78800"
+          }
+        ]
+      }
+    },
+    {
+      "id": "TUCANCEL_0019412026-12-02",
+      "tripUpdate": {
+        "trip": {
+          "tripId": "0019412026-12-02",
+          "scheduleRelationship": "CANCELED"
+        }
+      }
+    },
+    {
+      "id": "TUCANCEL_0019422026-12-02",
+      "tripUpdate": {
+        "trip": {
+          "tripId": "0019422026-12-02",
+          "scheduleRelationship": "CANCELED"
+        }
+      }
+    },
+    {
+      "id": "TUCANCEL_3709412026-12-01",
+      "tripUpdate": {
+        "trip": {
+          "tripId": "3709412026-12-01",
+          "scheduleRelationship": "CANCELED"
+        }
+      }
+    },
+    {
+      "id": "TUCANCEL_3709422026-12-01",
+      "tripUpdate": {
+        "trip": {
+          "tripId": "3709422026-12-01",
+          "scheduleRelationship": "CANCELED"
+        }
+      }
+    },
+    {
+      "id": "TUCANCEL_3739412026-12-01",
+      "tripUpdate": {
+        "trip": {
+          "tripId": "3739412026-12-01",
+          "scheduleRelationship": "CANCELED"
+        }
+      }
+    },
+    {
+      "id": "TUCANCEL_1268012026-12-01",
+      "tripUpdate": {
+        "trip": {
+          "tripId": "1268012026-12-01",
+          "scheduleRelationship": "CANCELED"
+        }
+      }
+    },
+    {
+      "id": "TUCANCEL_1320812026-12-01",
+      "tripUpdate": {
+        "trip": {
+          "tripId": "1320812026-12-01",
+          "scheduleRelationship": "CANCELED"
+        }
+      }
+    },
+    {
+      "id": "TUCANCEL_1750312026-12-01",
+      "tripUpdate": {
+        "trip": {
+          "tripId": "1750312026-12-01",
+          "scheduleRelationship": "CANCELED"
+        }
+      }
+    },
+    {
+      "id": "TUCANCEL_1802422026-12-01",
+      "tripUpdate": {
+        "trip": {
+          "tripId": "1802422026-12-01",
+          "scheduleRelationship": "CANCELED"
+        }
+      }
+    },
+    {
+      "id": "TUCANCEL_1530912026-12-01",
+      "tripUpdate": {
+        "trip": {
+          "tripId": "1530912026-12-01",
+          "scheduleRelationship": "CANCELED"
+        }
+      }
+    },
+    {
+      "id": "TUCANCEL_1803512026-12-01",
+      "tripUpdate": {
+        "trip": {
+          "tripId": "1803512026-12-01",
+          "scheduleRelationship": "CANCELED"
+        }
+      }
+    },
+    {
+      "id": "TUCANCEL_1803522026-12-01",
+      "tripUpdate": {
+        "trip": {
+          "tripId": "1803522026-12-01",
+          "scheduleRelationship": "CANCELED"
+        }
+      }
+    },
+    {
+      "id": "TUCANCEL_1803532026-12-01",
+      "tripUpdate": {
+        "trip": {
+          "tripId": "1803532026-12-01",
+          "scheduleRelationship": "CANCELED"
+        }
+      }
+    },
+    {
+      "id": "TUCANCEL_1803542026-12-01",
+      "tripUpdate": {
+        "trip": {
+          "tripId": "1803542026-12-01",
+          "scheduleRelationship": "CANCELED"
+        }
+      }
+    },
+    {
+      "id": "TUCANCEL_1500712026-12-01",
+      "tripUpdate": {
+        "trip": {
+          "tripId": "1500712026-12-01",
+          "scheduleRelationship": "CANCELED"
+        }
+      }
+    }
+  ]
+}

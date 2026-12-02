@@ -1,6 +1,6 @@
 # Esquema común de datos (borrador para revisión)
 
-Fecha: 2026-12-02 · Estado: **aceptado** (revisable durante la implementación). Base: respuestas reales en `data/raw/` y ADR 0007 (fuentes de la verdad).
+Fecha: 2026-12-02 · Estado: **aceptado** e implementado en modelos Pydantic (revisable durante la implementación). Base: respuestas reales en `data/raw/` y ADR 0007 (fuentes de la verdad).
 Convenciones: horas siempre en **UTC** (`datetime` con zona); retrasos en **minutos enteros**; códigos de estación
 como **texto de 5 dígitos** (`"04040"`); campos desconocidos de las APIs se ignoran.
 
@@ -23,8 +23,8 @@ Una fila por tren; se sobrescribe en cada sondeo. Tabla `trenes`.
 | `categoria` | str | no | R `productCategory` · T `group` | `AV`, `LD`, `MD`, `CERC`… |
 | `linea` | str | no | R `line` | Solo Cercanías (`C8a`, `R2N`) |
 | `nucleo` | str | no | R `clusterCode` | Solo Cercanías; código → nombre (Madrid, Barcelona…) |
-| `origen_codigo` / `origen_nombre` | str | sí | R `originCode` / `originName` | |
-| `destino_codigo` / `destino_nombre` | str | sí | R `destinationCode` / `destinationName` | |
+| `origen_codigo` / `origen_nombre` | str | sí / no | R `originCode` / `originName` | El nombre falta en ~3 % de Cercanías: se rellena desde `Estacion` por código |
+| `destino_codigo` / `destino_nombre` | str | sí / no | R `destinationCode` / `destinationName` | Ídem |
 | `ultima_estacion_codigo` | str | no | R `previousStationCode` (LD) · `currentStationCode` (Cercanías) | Unifica dos campos distintos |
 | `proxima_estacion_codigo` / `_nombre` | str | no | R `nextStationCode` / `nextStationName` | |
 | `proxima_llegada` | datetime | no | R `nextStationArrival` | Llega con +01:00 → convertir a UTC |
@@ -89,7 +89,7 @@ Unión de T `/incidents` y T `/service-alerts` (comparten `id`). Tabla `incidenc
 | `segmento` | str | sí | N | `cercanias` / `ld` según origen y líneas |
 | `nucleo` | str | no | T `nucleo` | |
 | `lineas` | list[str] | no | T `lines` | |
-| `estaciones` | list[str] | no | T `stations` | Códigos normalizados |
+| `estaciones` | list[EstacionAfectada] | no | T `stations` | Trenalia da nombre + lat/lon, no código: `{nombre, lat, lon, codigo?}`; el código se busca en el catálogo por coordenadas (si no, `None`) |
 | `trenes` | list[str] | no | T `trains` | `codigo_tren` afectados → enlaza con `Tren` |
 | `inicio` / `fin` | datetime | no | T `start` (epoch s) / `end`, `period` | |
 | `primera_vez_vista` | datetime | sí | T `firstSeen` | |
@@ -122,9 +122,10 @@ Leyenda: **F** = Renfe Data. Tabla `cancelaciones`.
 
 | Campo | Tipo | Oblig. | Origen | Notas |
 |---|---|---|---|---|
-| `id` | str | sí | F `tripId` | p. ej. `1803512026-12-01` |
-| `codigo_tren` | str | sí | N (de `tripId`) | LD/MD: 5 primeros dígitos (`18035`). Cercanías: formato por confirmar |
-| `fecha_salida` | date | sí | N (de `tripId`) | La fecha va al final del `tripId` → coincide con nuestra clave de tren |
+| `id` | str | sí | N (calculado) | LD: = `trip_id` (ya lleva fecha). Cercanías: `trip_id` + `-` + `fecha_salida` |
+| `trip_id` | str | sí | F `tripId` | LD: 5 dígitos + 1 dígito + fecha (`0019412026-12-02`). Cercanías: sin fecha (`1035X20448C4b`), igual al `tripId` de Radar |
+| `codigo_tren` | str | LD sí · Cerc. no | N | LD/MD: 5 primeros dígitos del `tripId` (`00194`, coincide con `trainCode` de Radar). Cercanías: no se puede deducir (`35713` ≠ tren `23713`) → se rellena al cruzar con `Tren` por `trip_id` |
+| `fecha_salida` | date | sí | N | LD: fecha al final del `tripId`. Cercanías: día (Madrid) de `header.timestamp` |
 | `segmento` | str | sí | N | Según el feed (`trip_updates_LD` → `ld`; `trip_updates` → `cercanias`) |
 | `tren_id` | str | no | N | → `Tren.id` si ese tren está en nuestra base |
 | `primera_vez_vista` | datetime | sí | N | |
@@ -152,8 +153,13 @@ Una fila por endpoint, actualizada en cada sondeo. Tabla `estado_fuentes`.
 
 ---
 
+## Implementación
+- Modelos de fuente (cada API tal cual): `src/ccf/ingestion/modelos_fuente.py`.
+- Modelos de dominio (este esquema): `src/ccf/processing/modelos.py`. Validadores: horas → UTC (sin zona = error),
+  códigos de estación → 5 dígitos, operador canónico. `Tren.id` y `Cancelacion.id` son calculados.
+
 ## Pendiente
-- Formato del `tripId` de Cercanías en Renfe (para extraer `codigo_tren`): comprobar al implementar el cliente.
+- (resuelto 2026-12-02) Formato del `tripId` de Cercanías: sin fecha y sin código → unión por `trip_id`.
 
 ## Decisiones
 1. ✅ 2026-12-02 · Nombres de campo en **español**.
@@ -161,3 +167,6 @@ Una fila por endpoint, actualizada en cada sondeo. Tabla `estado_fuentes`.
    Nota: `launchingDate` de la API **no** sirve (es la hora de la consulta, no la fecha del tren).
 3. ✅ 2026-12-02 · Retraso por fuente en tabla aparte `observaciones_fuente` + consolidación en `Tren`
    (cada fuente con su hora; respaldo natural; nuevas fuentes sin cambiar el esquema).
+4. ✅ 2026-12-02 · Dos capas de modelos: fuente (`ingestion/`) y dominio (`processing/`); las convenciones las aplica el modelo de dominio.
+5. ✅ 2026-12-02 · Cancelaciones de Cercanías: unión con `Tren` por `trip_id`; `codigo_tren` opcional.
+6. ✅ 2026-12-02 · `Incidencia.estaciones`: objetos con nombre, coordenadas y código opcional.

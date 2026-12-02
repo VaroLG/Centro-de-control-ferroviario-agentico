@@ -1,0 +1,737 @@
+{
+  "generatedAt": "2026-12-02T08:30:23.335Z",
+  "note": "Lectura automática de los avisos oficiales de Renfe Cercanías y Rodalies (texto original incluido): puede equivocarse; manda el operador.",
+  "alerts": [
+    {
+      "id": "AVISO_529806",
+      "source": "Renfe Cercanías",
+      "title": "Cercanías Madrid · C4a",
+      "text": "Por obras de mejora en la infraestructura, del 5 al 8 de diciembre desde inicio de servicio hasta las 08:00h, los trenes no prestarán servicio entre las estaciones de Atocha y Chamartín.",
+      "firstSeen": "2026-12-01T12:12:00.000Z",
+      "kind": "info",
+      "severity": 0,
+      "effect": null,
+      "cause": null,
+      "works": true,
+      "lines": [
+        "C4",
+        "C4A",
+        "C4B"
+      ],
+      "nucleo": "madrid",
+      "segments": [
+        {
+          "role": "info",
+          "from": {
+            "name": "Madrid - Atocha Cercanías",
+            "lat": 40.4066191,
+            "lon": -3.6894391
+          },
+          "to": {
+            "name": "MADRID-CHAMARTIN",
+            "lat": 40.471111,
+            "lon": -3.682778
+          }
+        }
+      ],
+      "stations": [],
+      "trains": [],
+      "period": {
+        "from": "2026-12-01T12:12:00.000Z",
+        "to": "2026-12-08T23:59:59+01:00",
+        "source": "text",
+        "fromDay": "2026-12-05",
+        "toDay": "2026-12-08"
+      },
+      "expired": false,
+      "upcoming": true,
+      "url": null,
+      "typicalDurationMin": null
+    },
+    {
+      "id": "AVISO_529843",
+      "source": "Renfe Cercanías",
+      "title": "Cercanías Madrid · C3",
+      "text": "Por obras de mejora en la infraestructura, del 5 al 8 de diciembre desde inicio de servicio hasta las 08:00h, los trenes no prestarán servicio entre las estaciones de Villaverde Bajo y Chamartín.",
+      "firstSeen": "2026-12-01T12:11:00.000Z",
+      "kind": "info",
+      "severity": 0,
+      "effect": null,
+      "cause": null,
+      "works": true,
+      "lines": [
+        "C3"
+      ],
+      "nucleo": "madrid",
+      "segments": [
+        {
+          "role": "info",
+          "from": {
+            "name": "Madrid-Villaverde Bajo",
+            "lat": 40.3526762,
+            "lon": -3.6838977
+          },
+          "to": {
+            "name": "MADRID-CHAMARTIN",
+            "lat": 40.471111,
+            "lon": -3.682778
+          }
+        }
+      ],
+      "stations": [],
+      "trains": [],
+      "period": {
+        "from": "2026-12-01T12:11:00.000Z",
+        "to": "2026-12-08T23:59:59+01:00",
+        "source": "text",
+        "fromDay": "2026-12-05",
+        "toDay": "2026-12-08"
+      },
+      "expired": false,
+      "upcoming": true,
+      "url": null,
+      "typicalDurationMin": null
+    },
+    {
+      "id": "AVISO_483553",
+      "source": "Renfe Cercanías",
+      "title": "Cercanías Madrid · C9",
+      "text": "Por obras de reforma integral en la línea C-9, se encuentra suspendido el servicio de trenes entre las estaciones de Cercedilla-Puerto de Navacerrada-Los Cotos. Se ha establecido un servicio especial de autobuses con reserva de plaza.",
+      "firstSeen": "2026-03-27T11:37:00.000Z",
+      "kind": "bus",
+      "severity": 3,
+      "effect": null,
+      "cause": null,
+      "works": true,
+      "lines": [
+        "C9"
+      ],
+      "nucleo": "madrid",
+      "segments": [
+        {
+          "role": "bus",
+          "from": {
+            "name": "Cercedilla",
+            "lat": 40.7376129,
+            "lon": -4.0662985
+          },
+          "to": {
+            "name": "Los Cotos",
+            "lat": 40.8223419,
+            "lon": -3.9644961
+          }
+        }
+      ],
+      "stations": [],
+      "trains": [],
+      "period": {
+        "from": "2026-03-27T11:37:00.000Z",
+        "to": null,
+        "source": null
+      },
+      "expired": false,
+      "upcoming": false,
+      "url": null,
+      "typicalDurationMin": null
+    },
+    {
+      "id": "AVISO_467462",
+      "source": "Renfe Cercanías",
+      "title": "Cercanías Madrid · C9",
+      "text": "Debido a las obras que se están realizando en la línea C-9, los aseos públicos de la estación de Cercedilla permanecen temporalmente inoperativos. ",
+      "firstSeen": "2026-03-27T11:37:00.000Z",
+      "kind": "info",
+      "severity": 0,
+      "effect": null,
+      "cause": null,
+      "works": true,
+      "lines": [
+        "C9"
+      ],
+      "nucleo": "madrid",
+      "segments": [],
+      "stations": [
+        {
+          "name": "Cercedilla",
+          "lat": 40.7376129,
+          "lon": -4.0662985
+        }
+      ],
+      "trains": [],
+      "period": {
+        "from": "2025-12-12T08:28:00.000Z",
+        "to": null,
+        "source": null
+      },
+      "expired": false,
+      "upcoming": false,
+      "url": null,
+      "typicalDurationMin": null
+    },
+    {
+      "id": "INFO_529730",
+      "source": "Renfe Cercanías",
+      "title": "Cercanías",
+      "text": "Ascensor de la estación de Majadahonda, con acceso a vía 1, sentido Príncipe Pío-Chamartín, se encuentra fuera de servicio",
+      "firstSeen": "2026-11-30T16:04:00.000Z",
+      "kind": "access",
+      "severity": 1,
+      "effect": null,
+      "cause": null,
+      "works": false,
+      "lines": [],
+      "nucleo": "madrid",
+      "segments": [],
+      "stations": [
+        {
+          "name": "Majadahonda",
+          "lat": 40.4742885,
+          "lon": -3.8462931
+        }
+      ],
+      "trains": [],
+      "period": {
+        "from": "2026-11-30T16:04:00.000Z",
+        "to": null,
+        "source": null
+      },
+      "expired": false,
+      "upcoming": false,
+      "url": null,
+      "typicalDurationMin": null
+    },
+    {
+      "id": "INFO_529715",
+      "source": "Renfe Cercanías",
+      "title": "Cercanías",
+      "text": "Ascensor de la estación de Villalba, con acceso del vestíbulo inferior al vestíbulo superior, se encuentra fuera de servicio",
+      "firstSeen": "2026-11-30T16:04:00.000Z",
+      "kind": "access",
+      "severity": 1,
+      "effect": null,
+      "cause": null,
+      "works": false,
+      "lines": [],
+      "nucleo": "madrid",
+      "segments": [],
+      "stations": [
+        {
+          "name": "Villalba de Guadarrama",
+          "lat": 40.6264893,
+          "lon": -4.0080301
+        }
+      ],
+      "trains": [],
+      "period": {
+        "from": "2026-11-30T16:02:00.000Z",
+        "to": null,
+        "source": null
+      },
+      "expired": false,
+      "upcoming": false,
+      "url": null,
+      "typicalDurationMin": null
+    },
+    {
+      "id": "INFO_529714",
+      "source": "Renfe Cercanías",
+      "title": "Cercanías",
+      "text": "Ascensor de la estación de Nuevos Ministerios, con acceso a vía 4, sentido Príncipe Pío / Villalba, se encuentra fuera de servicio",
+      "firstSeen": "2026-11-30T16:04:00.000Z",
+      "kind": "access",
+      "severity": 1,
+      "effect": null,
+      "cause": null,
+      "works": false,
+      "lines": [],
+      "nucleo": "madrid",
+      "segments": [],
+      "stations": [
+        {
+          "name": "Madrid - Nuevos Ministerios",
+          "lat": 40.4466271,
+          "lon": -3.6923468
+        }
+      ],
+      "trains": [],
+      "period": {
+        "from": "2026-11-30T15:58:00.000Z",
+        "to": null,
+        "source": null
+      },
+      "expired": false,
+      "upcoming": false,
+      "url": null,
+      "typicalDurationMin": null
+    },
+    {
+      "id": "INFO_525804",
+      "source": "Renfe Cercanías",
+      "title": "Cercanías",
+      "text": "Ascensor de la estación de San Cristóbal Industrial, con acceso a vía 2, sentido Aranjuez, se encuentra fuera de servicio.",
+      "firstSeen": "2026-11-30T16:04:00.000Z",
+      "kind": "access",
+      "severity": 1,
+      "effect": null,
+      "cause": null,
+      "works": false,
+      "lines": [],
+      "nucleo": "madrid",
+      "segments": [],
+      "stations": [
+        {
+          "name": "San Cristóbal Industrial",
+          "lat": 40.3318587,
+          "lon": -3.69896
+        }
+      ],
+      "trains": [],
+      "period": {
+        "from": "2026-11-12T16:40:00.000Z",
+        "to": null,
+        "source": null
+      },
+      "expired": false,
+      "upcoming": false,
+      "url": null,
+      "typicalDurationMin": null
+    },
+    {
+      "id": "INFO_525797",
+      "source": "Renfe Cercanías",
+      "title": "Cercanías",
+      "text": "Plataforma de la estación de Zarzaquemada, con acceso a la estación desde la calle María Moliner, se encuentra fuera de servicio. ",
+      "firstSeen": "2026-11-30T16:04:00.000Z",
+      "kind": "info",
+      "severity": 0,
+      "effect": null,
+      "cause": null,
+      "works": false,
+      "lines": [],
+      "nucleo": "madrid",
+      "segments": [],
+      "stations": [
+        {
+          "name": "Zarzaquemada",
+          "lat": 40.3408526,
+          "lon": -3.7482632
+        }
+      ],
+      "trains": [],
+      "period": {
+        "from": "2026-11-12T16:20:00.000Z",
+        "to": null,
+        "source": null
+      },
+      "expired": false,
+      "upcoming": false,
+      "url": null,
+      "typicalDurationMin": null
+    },
+    {
+      "id": "INFO_525779",
+      "source": "Renfe Cercanías",
+      "title": "Cercanías",
+      "text": "Ascensores de la estación de Zarzaquemada con acceso a las vías 1 y 2, en ambos sentidos, fuera de servicio. Como alternativa, se encuentran disponibles otros dos ascensores con acceso a ambas vías, situados frente a los afectados.",
+      "firstSeen": "2026-11-30T16:04:00.000Z",
+      "kind": "access",
+      "severity": 1,
+      "effect": null,
+      "cause": null,
+      "works": false,
+      "lines": [],
+      "nucleo": "madrid",
+      "segments": [],
+      "stations": [
+        {
+          "name": "Zarzaquemada",
+          "lat": 40.3408526,
+          "lon": -3.7482632
+        }
+      ],
+      "trains": [],
+      "period": {
+        "from": "2026-11-12T16:17:00.000Z",
+        "to": null,
+        "source": null
+      },
+      "expired": false,
+      "upcoming": false,
+      "url": null,
+      "typicalDurationMin": null
+    },
+    {
+      "id": "INFO_524807",
+      "source": "Renfe Cercanías",
+      "title": "Cercanías",
+      "text": "Ascensor de Villalba, con acceso a vías 2 y 3 sentido Cercedilla y El Escorial, se encuentran fuera de servicio. La estación queda inaccesible. ",
+      "firstSeen": "2026-11-30T16:04:00.000Z",
+      "kind": "access",
+      "severity": 1,
+      "effect": null,
+      "cause": null,
+      "works": false,
+      "lines": [],
+      "nucleo": "madrid",
+      "segments": [],
+      "stations": [
+        {
+          "name": "Villalba de Guadarrama",
+          "lat": 40.6264893,
+          "lon": -4.0080301
+        }
+      ],
+      "trains": [],
+      "period": {
+        "from": "2026-11-08T06:34:00.000Z",
+        "to": null,
+        "source": null
+      },
+      "expired": false,
+      "upcoming": false,
+      "url": null,
+      "typicalDurationMin": null
+    },
+    {
+      "id": "AVISO_530048",
+      "source": "Renfe Cercanías",
+      "title": "Cercanías",
+      "text": "Línea C-5  \r\nTren con salida a las 8:52h de la estación de JARDINES DE HÉRCULES y con destino BENACAZÓN, efectuará su salida con unos minutos de demora. \r\nIncidencia causada por el tren precedente.",
+      "firstSeen": "2026-11-30T16:04:00.000Z",
+      "kind": "delay",
+      "severity": 1,
+      "effect": null,
+      "cause": null,
+      "works": false,
+      "lines": [
+        "C5"
+      ],
+      "nucleo": "sevilla",
+      "segments": [],
+      "stations": [],
+      "trains": [
+        {
+          "origin": "Jardines de Hércules",
+          "time": "08:52",
+          "dest": "Benacazón",
+          "matched": "36809",
+          "line": "C5"
+        }
+      ],
+      "period": {
+        "from": "2026-12-02T08:00:00.000Z",
+        "to": null,
+        "source": null
+      },
+      "expired": false,
+      "upcoming": false,
+      "url": null,
+      "typical": {
+        "medianMin": 967,
+        "p75Min": 1962,
+        "n": 376,
+        "scope": "nucleo"
+      },
+      "typicalDurationMin": {
+        "medianMin": 967,
+        "p75Min": 1962,
+        "n": 376,
+        "scope": "nucleo"
+      }
+    },
+    {
+      "id": "AVISO_528724",
+      "source": "Renfe Cercanías",
+      "title": "Cercanías L",
+      "text": "C3. Entran en vigor nuevos horarios a partir del 30 de noviembre. Los Cercanías de la línea C3 modifican su cabecera de origen y destino a la estación de València Font de Sant Lluis, debido a la finalización de las obras de mejora de la infraestructura en la misma. Los viajeros con título de transporte SUMA y origen/destino València Nord, pueden realizar transbordo en València Sant Isidre con Metro. Los viajeros con origen/destino València Nord y con título de transporte válido para viajar en Cercanías, pueden realizar transbordo en València Font de Sant Lluis utilizando los servicios de la línea C6. Pueden consultar los horarios a través de nuestra página web:\r\nhttps://www.renfe.com/es/es/cercanias/cercanias-valencia/horarios#/buscar",
+      "firstSeen": "2026-11-26T12:27:00.000Z",
+      "kind": "info",
+      "severity": 0,
+      "effect": null,
+      "cause": null,
+      "works": false,
+      "lines": [
+        "C1",
+        "C2",
+        "C3",
+        "C5",
+        "C6"
+      ],
+      "nucleo": "valencia",
+      "segments": [],
+      "stations": [],
+      "trains": [],
+      "period": {
+        "from": "2026-11-26T12:27:00.000Z",
+        "to": null,
+        "source": null
+      },
+      "expired": false,
+      "upcoming": false,
+      "url": "https://www.renfe.com/es/es/cercanias/cercanias-valencia/horarios#/buscar",
+      "typicalDurationMin": null
+    }
+  ],
+  "lines": [
+    {
+      "nucleo": "barcelona",
+      "line": "R3",
+      "status": "bus",
+      "severity": 3,
+      "alerts": [
+        "AVISO_521823",
+        "rodalies-R3-Circulación ferroviaria entre La Garriga"
+      ],
+      "gpsNow": 9,
+      "expectedNow": 36
+    },
+    {
+      "nucleo": "barcelona",
+      "line": "R4",
+      "status": "bus",
+      "severity": 3,
+      "alerts": [
+        "AVISO_530043",
+        "AVISO_526429",
+        "AVISO_526429",
+        "rodalies-R4-Circulación con demora que pueden supera",
+        "rodalies-R7-Sin servicio ferroviario por obras en el"
+      ],
+      "gpsNow": 28,
+      "expectedNow": 17
+    },
+    {
+      "nucleo": "barcelona",
+      "line": "R7",
+      "status": "bus",
+      "severity": 3,
+      "alerts": [
+        "AVISO_526429",
+        "AVISO_526429",
+        "rodalies-R7-Sin servicio ferroviario por obras en el"
+      ],
+      "gpsNow": null
+    },
+    {
+      "nucleo": "barcelona",
+      "line": "R13",
+      "status": "bus",
+      "severity": 3,
+      "alerts": [
+        "AVISO_521824",
+        "rodalies-R13-Servicio ferroviario entre Lleida Pirine"
+      ],
+      "gpsNow": 1,
+      "expectedNow": 1
+    },
+    {
+      "nucleo": "barcelona",
+      "line": "R14",
+      "status": "bus",
+      "severity": 3,
+      "alerts": [
+        "AVISO_521824",
+        "rodalies-R14-Servicio ferroviario entre Lleida Pirine"
+      ],
+      "gpsNow": null
+    },
+    {
+      "nucleo": "madrid",
+      "line": "C9",
+      "status": "bus",
+      "severity": 3,
+      "alerts": [
+        "AVISO_483553"
+      ],
+      "gpsNow": 1
+    },
+    {
+      "nucleo": "sansebastian",
+      "line": "C1",
+      "status": "noservice",
+      "severity": 3,
+      "alerts": [
+        "AVISO_529992"
+      ],
+      "gpsNow": 11,
+      "expectedNow": 8
+    },
+    {
+      "nucleo": "sevilla",
+      "line": "C1",
+      "status": "bus",
+      "severity": 3,
+      "alerts": [
+        "AVISO_512188"
+      ],
+      "gpsNow": 9,
+      "expectedNow": 6
+    },
+    {
+      "nucleo": "sevilla",
+      "line": "C3",
+      "status": "bus",
+      "severity": 3,
+      "alerts": [
+        "AVISO_512188"
+      ],
+      "gpsNow": 1
+    },
+    {
+      "nucleo": "barcelona",
+      "line": "RG1",
+      "status": "delay",
+      "severity": 1,
+      "alerts": [
+        "AVISO_530037",
+        "rodalies-RG1-Tren 15252 Portbou 07:29 - Maçanet-Massa"
+      ],
+      "gpsNow": 3
+    },
+    {
+      "nucleo": "murcia",
+      "line": "C1",
+      "status": "delay",
+      "severity": 1,
+      "alerts": [
+        "AVISO_530046"
+      ],
+      "gpsNow": 6,
+      "expectedNow": 5
+    },
+    {
+      "nucleo": "sevilla",
+      "line": "C5",
+      "status": "delay",
+      "severity": 1,
+      "alerts": [
+        "AVISO_530048",
+        "AVISO_530038"
+      ],
+      "gpsNow": 5,
+      "expectedNow": 3
+    }
+  ],
+  "suspendedService": {
+    "note": "Advertencia: el horario oficial puede seguir mostrando estos trenes. Los trenes afectados llevan el campo advisory (kind suspended = aviso de Trenalia; canceled = cancelado en el tiempo real de Renfe) o noLive. Confirma siempre con el operador (url).",
+    "items": [
+      {
+        "id": "7bcd07a01b05",
+        "title": "Alta velocidad Madrid–Andalucía cortada (accidente de Urda)",
+        "text": "Vía cortada entre Mora/Orgaz y Urda desde el 28/10/2026. Renfe ofrece trenes especiales con transbordo y tramos en autobús; Iryo y Ouigo han cancelado su servicio en el corredor. Sin fecha de reapertura.",
+        "url": "https://www.adif.es/w/incidencia-madrid-andalucia",
+        "links": {},
+        "start": null,
+        "end": null,
+        "sideA": [
+          {
+            "code": 17000,
+            "name": "Madrid - Chamartín - Clara Campoamor"
+          },
+          {
+            "code": 60000,
+            "name": "Madrid Pta.Atocha - Almudena Grandes"
+          },
+          {
+            "code": 71801,
+            "name": "Barcelona - Sants"
+          },
+          {
+            "code": 4104,
+            "name": "Camp de Tarragona"
+          },
+          {
+            "code": 60911,
+            "name": "Alicante/Alacant"
+          },
+          {
+            "code": 4040,
+            "name": "Zaragoza - Delicias"
+          }
+        ],
+        "sideB": [
+          {
+            "code": 37200,
+            "name": "Ciudad Real"
+          },
+          {
+            "code": 37300,
+            "name": "Puertollano"
+          },
+          {
+            "code": 50500,
+            "name": "Córdoba - Julio Anguita"
+          },
+          {
+            "code": 51003,
+            "name": "Sevilla - Santa Justa"
+          },
+          {
+            "code": 54413,
+            "name": "Málaga Maria Zambrano"
+          },
+          {
+            "code": 51300,
+            "name": "Jerez de La Frontera"
+          },
+          {
+            "code": 5000,
+            "name": "Granada"
+          },
+          {
+            "code": 2030,
+            "name": "Antequera Alta Velocidad"
+          },
+          {
+            "code": 43019,
+            "name": "Huelva"
+          },
+          {
+            "code": 55020,
+            "name": "Algeciras"
+          },
+          {
+            "code": 37700,
+            "name": "Puertollano"
+          },
+          {
+            "code": 51205,
+            "name": "Jerez Aeropuerto"
+          },
+          {
+            "code": 3100,
+            "name": "Jaén"
+          },
+          {
+            "code": 51405,
+            "name": "Cádiz"
+          },
+          {
+            "code": 2003,
+            "name": "Antequera - Santa Ana"
+          },
+          {
+            "code": 37704,
+            "name": "Villanueva de Córdoba - Los Pedroches"
+          }
+        ],
+        "operators": [],
+        "products": [],
+        "trains": []
+      }
+    ],
+    "status": {
+      "manual": 1,
+      "active": 1,
+      "canceled": {
+        "at": "2026-12-02T08:29:05.711Z",
+        "ok": true,
+        "error": null,
+        "trains": 10
+      },
+      "stalePairs": [],
+      "liveRenfe": 140
+    }
+  },
+  "attribution": "Datos: Renfe, ADIF (y RadarDeTrenes si está activo), AEMET, NASA FIRMS, IGN/EMSC; Adif, EFFIS, IGN, AEMET, Copernicus EMS, GDACS y DGT vía aGIS Open Geodata (STRATOS GS); ocupación esperada: estudio de movilidad del Ministerio de Transportes y Movilidad Sostenible. Elaboración: Trenalia (trenalia.org). Uso informativo: no apto para la seguridad ferroviaria."
+}

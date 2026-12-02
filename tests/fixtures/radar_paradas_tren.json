@@ -1,0 +1,132 @@
+{
+  "detail": {
+    "trainCode": "17021",
+    "launchingDate": 1796200190000,
+    "originCode": "35400",
+    "destinationCode": "18000",
+    "trafficType": "AVLDMD",
+    "operator": "RF",
+    "product": "Regional Express",
+    "stops": [
+      {
+        "stationCode": "35400",
+        "stationName": "Cáceres",
+        "stopType": "COMMERCIAL_STOP",
+        "arrivalTime": 1796188200000,
+        "departureTime": 1796188200000
+      },
+      {
+        "stationCode": "35303",
+        "stationName": "Cañaveral",
+        "stopType": "COMMERCIAL_STOP",
+        "arrivalTime": 1796190000000,
+        "departureTime": 1796190000000
+      },
+      {
+        "stationCode": "35302",
+        "stationName": "Casas de Millan",
+        "stopType": "COMMERCIAL_STOP",
+        "arrivalTime": 1796190360000,
+        "departureTime": 1796190360000
+      },
+      {
+        "stationCode": "35301",
+        "stationName": "Mirabel",
+        "stopType": "COMMERCIAL_STOP",
+        "arrivalTime": 1796190900000,
+        "departureTime": 1796190900000
+      },
+      {
+        "stationCode": "30002",
+        "stationName": "Plasencia",
+        "stopType": "COMMERCIAL_STOP",
+        "arrivalTime": 1796192040000,
+        "departureTime": 1796192040000
+      },
+      {
+        "stationCode": "30000",
+        "stationName": "Monfragüe - Plasencia",
+        "stopType": "COMMERCIAL_STOP",
+        "arrivalTime": 1796193180000,
+        "departureTime": 1796193180000
+      },
+      {
+        "stationCode": "35207",
+        "stationName": "Casatejada",
+        "stopType": "COMMERCIAL_STOP",
+        "arrivalTime": 1796194440000,
+        "departureTime": 1796194440000
+      },
+      {
+        "stationCode": "35206",
+        "stationName": "Navalmoral de La Mata",
+        "stopType": "COMMERCIAL_STOP",
+        "arrivalTime": 1796194980000,
+        "departureTime": 1796194980000
+      },
+      {
+        "stationCode": "35203",
+        "stationName": "Oropesa de Toledo",
+        "stopType": "COMMERCIAL_STOP",
+        "arrivalTime": 1796200800000,
+        "arrivalDelay": 77,
+        "departureTime": 1796200800000,
+        "departureDelay": 77
+      },
+      {
+        "stationCode": "35200",
+        "stationName": "Talavera de La Reina",
+        "stopType": "COMMERCIAL_STOP",
+        "arrivalTime": 1796202000000,
+        "arrivalDelay": 77,
+        "departureTime": 1796202000000,
+        "departureDelay": 77
+      },
+      {
+        "stationCode": "35105",
+        "stationName": "Torrijos",
+        "stopType": "COMMERCIAL_STOP",
+        "arrivalTime": 1796203620000,
+        "arrivalDelay": 77,
+        "departureTime": 1796203620000,
+        "departureDelay": 77
+      },
+      {
+        "stationCode": "35005",
+        "stationName": "Illescas",
+        "stopType": "COMMERCIAL_STOP",
+        "arrivalTime": 1796205360000,
+        "arrivalDelay": 77,
+        "departureTime": 1796205360000,
+        "departureDelay": 77
+      },
+      {
+        "stationCode": "35002",
+        "stationName": "Fuenlabrada",
+        "stopType": "COMMERCIAL_STOP",
+        "arrivalTime": 1796206200000,
+        "arrivalDelay": 77,
+        "departureTime": 1796206200000,
+        "departureDelay": 77
+      },
+      {
+        "stationCode": "35001",
+        "stationName": "Leganés",
+        "stopType": "COMMERCIAL_STOP",
+        "arrivalTime": 1796206620000,
+        "arrivalDelay": 77,
+        "departureTime": 1796206620000,
+        "departureDelay": 77
+      },
+      {
+        "stationCode": "18000",
+        "stationName": "Madrid - Atocha Cercanías",
+        "stopType": "COMMERCIAL_STOP",
+        "arrivalTime": 1796207640000,
+        "arrivalDelay": 77,
+        "departureTime": 1796207640000,
+        "departureDelay": 77
+      }
+    ]
+  }
+}

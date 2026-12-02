@@ -1,0 +1,432 @@
+{
+  "generatedAt": "2026-12-02T08:30:16.172Z",
+  "count": 243,
+  "trains": [
+    {
+      "id": "18773",
+      "product": "Regional Exprés",
+      "group": "md",
+      "company": "Renfe",
+      "origin": {
+        "code": 30002,
+        "name": "Plasencia"
+      },
+      "dest": {
+        "code": 51003,
+        "name": "Sevilla Santa Justa"
+      },
+      "lat": 38.206840132864286,
+      "lon": -5.965921595849912,
+      "delay": 9,
+      "shownDelay": 9,
+      "delaySource": "renfe",
+      "projectedDelay": 15,
+      "speedKmh": 110,
+      "bearing": 124,
+      "next": {
+        "code": 40107,
+        "name": "Fuente del Arco",
+        "arrival": "09:36",
+        "platform": null
+      },
+      "live": true,
+      "estimated": false,
+      "scheduled": false,
+      "precisionM": 173
+    },
+    {
+      "id": "71800",
+      "product": "Media Distancia",
+      "group": "md",
+      "company": "Renfe",
+      "origin": {
+        "code": 5193,
+        "name": "Ribadeo"
+      },
+      "dest": {
+        "code": 21010,
+        "name": "Ferrol"
+      },
+      "lat": 43.58728027573063,
+      "lon": -7.934230841568337,
+      "delay": 12,
+      "shownDelay": 12,
+      "delaySource": "renfe",
+      "projectedDelay": 19,
+      "speedKmh": 0,
+      "bearing": 226,
+      "next": {
+        "code": 5127,
+        "name": "Cerdido",
+        "arrival": "09:22",
+        "platform": null
+      },
+      "live": true,
+      "estimated": false,
+      "scheduled": false,
+      "precisionM": 104
+    },
+    {
+      "id": "18010",
+      "product": "Media Distancia",
+      "group": "md",
+      "company": "Renfe",
+      "origin": {
+        "code": 11208,
+        "name": "Vitoria-Gasteiz"
+      },
+      "dest": {
+        "code": 10000,
+        "name": "Madrid Príncipe Pío"
+      },
+      "lat": 42.248252381312405,
+      "lon": -3.9565273932093414,
+      "delay": 15,
+      "shownDelay": 15,
+      "delaySource": "renfe",
+      "projectedDelay": 16,
+      "speedKmh": 106,
+      "bearing": 243,
+      "next": {
+        "code": 11009,
+        "name": "Villaquirán",
+        "arrival": "09:33",
+        "platform": null
+      },
+      "live": true,
+      "estimated": false,
+      "scheduled": false,
+      "precisionM": 105
+    },
+    {
+      "id": "00601",
+      "product": "Alvia",
+      "group": "alvia",
+      "company": "Renfe",
+      "origin": {
+        "code": 60000,
+        "name": "Madrid Atocha"
+      },
+      "dest": {
+        "code": 80100,
+        "name": "Pamplona/Iruña"
+      },
+      "lat": 41.80231238894551,
+      "lon": -1.1964290891039044,
+      "delay": -1,
+      "shownDelay": -1,
+      "delaySource": "renfe",
+      "projectedDelay": -1,
+      "speedKmh": 250,
+      "bearing": 304,
+      "next": {
+        "code": 81202,
+        "name": "Tudela de Navarra",
+        "arrival": "09:54",
+        "platform": null
+      },
+      "live": true,
+      "estimated": false,
+      "scheduled": false,
+      "precisionM": 151
+    },
+    {
+      "id": "18093",
+      "product": "Regional Exprés",
+      "group": "md",
+      "company": "Renfe",
+      "origin": {
+        "code": 79400,
+        "name": "Barcelona Estació de França"
+      },
+      "dest": {
+        "code": 65400,
+        "name": "Tortosa"
+      },
+      "lat": 41.39230910711567,
+      "lon": 2.165038820409688,
+      "delay": 1,
+      "shownDelay": 1,
+      "delaySource": "renfe",
+      "projectedDelay": 4,
+      "speedKmh": 0,
+      "bearing": 225,
+      "next": {
+        "code": 71802,
+        "name": "Barcelona Passeig de Gràcia",
+        "arrival": "09:26",
+        "platform": null
+      },
+      "live": true,
+      "estimated": false,
+      "scheduled": false,
+      "precisionM": 103
+    },
+    {
+      "id": "04088",
+      "product": "Intercity",
+      "group": "alvia",
+      "company": "Renfe",
+      "origin": {
+        "code": 20200,
+        "name": "Ponferrada"
+      },
+      "dest": {
+        "code": 17000,
+        "name": "Madrid Chamartín"
+      },
+      "lat": 41.64080479534212,
+      "lon": -4.730433303094177,
+      "delay": 0,
+      "shownDelay": 0,
+      "delaySource": "renfe",
+      "projectedDelay": 4,
+      "speedKmh": 36,
+      "bearing": 244,
+      "next": {
+        "code": 10600,
+        "name": "Valladolid",
+        "arrival": "09:28",
+        "platform": null
+      },
+      "live": true,
+      "estimated": false,
+      "scheduled": false,
+      "precisionM": 109
+    },
+    {
+      "id": "04364",
+      "product": "AVE",
+      "group": "ave",
+      "company": "Renfe",
+      "origin": {
+        "code": 31412,
+        "name": "A Coruña"
+      },
+      "dest": {
+        "code": 17000,
+        "name": "Madrid Chamartín"
+      },
+      "lat": 42.04270153668425,
+      "lon": -6.510137349387024,
+      "delay": 18,
+      "shownDelay": 18,
+      "delaySource": "renfe",
+      "projectedDelay": 27,
+      "speedKmh": 310,
+      "bearing": 100,
+      "next": {
+        "code": 30200,
+        "name": "Zamora",
+        "arrival": "09:54",
+        "platform": null
+      },
+      "live": true,
+      "estimated": false,
+      "scheduled": false,
+      "precisionM": 386
+    },
+    {
+      "id": "01092",
+      "product": "Euromed",
+      "group": "euromed",
+      "company": "Renfe",
+      "origin": {
+        "code": 60911,
+        "name": "Alicante"
+      },
+      "dest": {
+        "code": 71801,
+        "name": "Barcelona Sants"
+      },
+      "lat": 39.62189690929168,
+      "lon": -0.3018553691159405,
+      "delay": 5,
+      "shownDelay": 5,
+      "delaySource": "renfe",
+      "projectedDelay": 7,
+      "speedKmh": 129,
+      "bearing": 29,
+      "next": {
+        "code": 65300,
+        "name": "Castelló de la Plana",
+        "arrival": "09:54",
+        "platform": null
+      },
+      "live": true,
+      "estimated": false,
+      "scheduled": false,
+      "precisionM": 431
+    },
+    {
+      "id": "04086",
+      "product": "Alvia",
+      "group": "alvia",
+      "company": "Renfe",
+      "origin": {
+        "code": 11600,
+        "name": "Irún"
+      },
+      "dest": {
+        "code": 17000,
+        "name": "Madrid Chamartín"
+      },
+      "lat": 43.15434845381584,
+      "lon": -2.070213788234592,
+      "delay": 2,
+      "shownDelay": 2,
+      "delaySource": "renfe",
+      "projectedDelay": null,
+      "speedKmh": null,
+      "bearing": 206,
+      "next": {
+        "code": 11500,
+        "name": "Tolosa",
+        "arrival": "09:33",
+        "platform": null
+      },
+      "live": true,
+      "estimated": false,
+      "scheduled": false,
+      "precisionM": 688
+    },
+    {
+      "id": "03272",
+      "product": "AVE",
+      "group": "ave",
+      "company": "Renfe",
+      "origin": {
+        "code": 74200,
+        "name": "Huesca"
+      },
+      "dest": {
+        "code": 60000,
+        "name": "Madrid Atocha"
+      },
+      "lat": 41.348042229931075,
+      "lon": -1.6354168764263488,
+      "delay": 9,
+      "shownDelay": 9,
+      "delaySource": "renfe",
+      "projectedDelay": 9,
+      "speedKmh": 32,
+      "bearing": 234,
+      "next": {
+        "code": 70600,
+        "name": "Calatayud",
+        "arrival": "09:29",
+        "platform": null
+      },
+      "live": true,
+      "estimated": false,
+      "scheduled": false,
+      "precisionM": 232
+    },
+    {
+      "id": "00697",
+      "product": "Alvia",
+      "group": "alvia",
+      "company": "Renfe",
+      "origin": {
+        "code": 71801,
+        "name": "Barcelona Sants"
+      },
+      "dest": {
+        "code": 50202,
+        "name": "Almuradiel - Viso del Marqués"
+      },
+      "lat": 40.468858495910325,
+      "lon": 0.4529024357726192,
+      "delay": 0,
+      "shownDelay": 0,
+      "delaySource": "renfe",
+      "projectedDelay": 1,
+      "speedKmh": 31,
+      "bearing": 215,
+      "next": {
+        "code": 65311,
+        "name": "Benicarló - Peñíscola",
+        "arrival": "09:36",
+        "platform": null
+      },
+      "live": true,
+      "estimated": false,
+      "scheduled": false,
+      "precisionM": 177,
+      "advisory": {
+        "kind": "suspended",
+        "id": "7bcd07a01b05",
+        "title": "Alta velocidad Madrid–Andalucía cortada (accidente de Urda)",
+        "text": "Vía cortada entre Mora/Orgaz y Urda desde el 28/10/2026. Renfe ofrece trenes especiales con transbordo y tramos en autobús; Iryo y Ouigo han cancelado su servicio en el corredor. Sin fecha de reapertura.",
+        "url": "https://www.adif.es/w/incidencia-madrid-andalucia",
+        "operator": "Renfe",
+        "urlOf": null
+      }
+    },
+    {
+      "id": "00622",
+      "product": "Intercity",
+      "group": "alvia",
+      "company": "RENFE",
+      "origin": {
+        "code": 71801,
+        "name": "Barcelona Sants"
+      },
+      "dest": {
+        "code": 4040,
+        "name": "Zaragoza Delicias"
+      },
+      "lat": 41.371930690544204,
+      "lon": 2.031937099738287,
+      "delay": 0,
+      "shownDelay": 0,
+      "delaySource": "adif",
+      "projectedDelay": null,
+      "speedKmh": 250,
+      "bearing": 328,
+      "next": {
+        "code": 4104,
+        "name": "Camp de Tarragona",
+        "arrival": null,
+        "platform": null
+      },
+      "live": true,
+      "estimated": true,
+      "scheduled": false,
+      "precisionM": 1857
+    },
+    {
+      "id": "TGV 6477",
+      "product": "Ouigo",
+      "group": "ouigo",
+      "company": "Ouigo",
+      "origin": {
+        "code": 51003,
+        "name": "Sevilla Santa Justa"
+      },
+      "dest": {
+        "code": 60000,
+        "name": "Madrid Atocha"
+      },
+      "lat": 39.32955126184918,
+      "lon": -3.877845828810457,
+      "delay": null,
+      "shownDelay": null,
+      "delaySource": null,
+      "projectedDelay": null,
+      "speedKmh": 185,
+      "bearing": 25,
+      "next": {
+        "code": 60000,
+        "name": "Madrid Atocha",
+        "arrival": "10:14",
+        "platform": null
+      },
+      "live": false,
+      "estimated": true,
+      "scheduled": true,
+      "precisionM": 4000
+    }
+  ],
+  "attribution": "Datos: Renfe, ADIF (y RadarDeTrenes si está activo), AEMET, NASA FIRMS, IGN/EMSC; Adif, EFFIS, IGN, AEMET, Copernicus EMS, GDACS y DGT vía aGIS Open Geodata (STRATOS GS); ocupación esperada: estudio de movilidad del Ministerio de Transportes y Movilidad Sostenible. Elaboración: Trenalia (trenalia.org). Uso informativo: no apto para la seguridad ferroviaria."
+}
