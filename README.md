@@ -11,6 +11,8 @@ este proyecto añade la capa que **detecta, explica, consulta procedimientos y p
 
 ## Componentes
 
+Plan de desarrollo por fases: [docs/plan_fases.md](docs/plan_fases.md)
+
 | Componente | Dónde | Estado |
 |---|---|---|
 | Datos (ingesta + limpieza) | `src/ccf/ingestion`, `src/ccf/processing`, `src/ccf/storage` | ⏳ pendiente |

@@ -1,0 +1,163 @@
+# Esquema común de datos (borrador para revisión)
+
+Fecha: 2026-12-02 · Estado: **aceptado** (revisable durante la implementación). Base: respuestas reales en `data/raw/` y ADR 0007 (fuentes de la verdad).
+Convenciones: horas siempre en **UTC** (`datetime` con zona); retrasos en **minutos enteros**; códigos de estación
+como **texto de 5 dígitos** (`"04040"`); campos desconocidos de las APIs se ignoran.
+
+Leyenda de origen: **R** = RadarDeTrenes · **T** = Trenalia · **N** = nuestro (calculado).
+
+---
+
+## 1 · Tren — estado actual de un tren en circulación
+Una fila por tren; se sobrescribe en cada sondeo. Tabla `trenes`.
+
+| Campo | Tipo | Oblig. | Origen | Notas |
+|---|---|---|---|---|
+| `id` | str | sí | N | `"{segmento}-{codigo_tren}-{fecha_salida}"`, p. ej. `ld-13946-2026-12-02` |
+| `codigo_tren` | str | sí | R `trainCode` · T `id` | **Clave de unión entre fuentes** |
+| `segmento` | `ld` \| `cercanias` | sí | R `type` | `long_distance`→`ld`, `commuter`→`cercanias`. Decide la pestaña de la UI |
+| `fecha_salida` | date | sí | R `/trains/{id}/stops` · N | Día (hora de Madrid) de salida desde el origen: `departureTime` de la primera parada. Una consulta por tren al aparecer (se cachea). Si no hay dato (p. ej. Cercanías): día en que se vio por primera vez |
+| `trip_id` | str | no | R `tripId` | Solo Cercanías |
+| `operador` | str | no | T `company` | Normalizado: `Renfe`, `Iryo`, `Ouigo` (llega "Renfe" y "RENFE") |
+| `producto` | str | sí | R `productName` | AVE, Alvia, Avant, Media Distancia, Cercanías… |
+| `categoria` | str | no | R `productCategory` · T `group` | `AV`, `LD`, `MD`, `CERC`… |
+| `linea` | str | no | R `line` | Solo Cercanías (`C8a`, `R2N`) |
+| `nucleo` | str | no | R `clusterCode` | Solo Cercanías; código → nombre (Madrid, Barcelona…) |
+| `origen_codigo` / `origen_nombre` | str | sí | R `originCode` / `originName` | |
+| `destino_codigo` / `destino_nombre` | str | sí | R `destinationCode` / `destinationName` | |
+| `ultima_estacion_codigo` | str | no | R `previousStationCode` (LD) · `currentStationCode` (Cercanías) | Unifica dos campos distintos |
+| `proxima_estacion_codigo` / `_nombre` | str | no | R `nextStationCode` / `nextStationName` | |
+| `proxima_llegada` | datetime | no | R `nextStationArrival` | Llega con +01:00 → convertir a UTC |
+| `anden_proximo` | str | no | R `nextPlatform` | Solo Cercanías |
+| `lat` / `lon` | float | sí | R `latitude` / `longitude` | |
+| `velocidad_kmh` | int | no | R `speedKmh` · T `speedKmh` | |
+| `rumbo` | int | no | T `bearing` | Para orientar el icono en el mapa |
+| `posicion_estimada` | bool | sí | T `estimated` · N | Cercanías de R = aproximada entre estaciones |
+| `precision_m` | int | no | T `precisionM` | |
+| `retraso_min` | int | no | consolidado | Valor elegido a partir de `ObservacionFuente` (R si es reciente; si no, T) |
+| `retraso_proyectado_min` | int | no | T `projectedDelay` | |
+| `accesible` | bool | no | R `accessible` | |
+| `material` | list[str] | no | R `rollingStock` | |
+| `obsoleto` | bool | sí | R `stale` | Posición sin actualizar; la UI lo marca |
+| `ts_posicion` | datetime | sí | R `timestamp` | Momento de la posición |
+| `ts_fuente` | datetime | sí | R `updatedAt` | Versión de la instantánea (cambia cada 20 s) |
+| `ts_ingesta` | datetime | sí | N | Cuándo lo guardamos nosotros |
+| `fuente` | str | sí | N | Fuente usada en la consolidación: `radar` o `trenalia` (respaldo) |
+
+## 1b · ObservacionFuente — último dato de cada fuente para cada tren
+Una fila por (tren, fuente); se sobrescribe en cada sondeo (no crece). Tabla `observaciones_fuente`.
+De aquí sale la consolidación hacia `Tren` y la métrica de concordancia entre fuentes.
+
+| Campo | Tipo | Oblig. | Origen | Notas |
+|---|---|---|---|---|
+| `tren_id` + `fuente` | str | sí | N | PK compuesta; `fuente` ∈ {`radar`, `trenalia`} (ampliable) |
+| `retraso_min` | int | no | R `delayMinutes` · T `delay` | |
+| `lat` / `lon` | float | no | R · T | |
+| `posicion_estimada` | bool | no | T `estimated` · N | |
+| `ts_fuente` | datetime | sí | R `updatedAt` · T `generatedAt` | Hora del dato **de esa fuente** (comparación honesta) |
+| `ts_ingesta` | datetime | sí | N | |
+
+**Regla de consolidación** (en `processing/`): se usa la observación de RadarDeTrenes si su `ts_fuente` tiene menos
+de N segundos (p. ej. 60); si no, la de Trenalia; si ninguna es reciente, el tren se marca `obsoleto`.
+Los trenes que solo aparecen en Trenalia (Ouigo, Iryo) entran igualmente con `fuente = trenalia`.
+
+## 2 · Estación — catálogo (cambia poco; refresco diario)
+Tabla `estaciones`.
+
+| Campo | Tipo | Oblig. | Origen | Notas |
+|---|---|---|---|---|
+| `codigo` | str | sí | R `code` | **Normalizar a 5 dígitos**: el catálogo lo da como número (`4040`) y la flota como texto (`"05000"`) |
+| `nombre` | str | sí | R `name` | |
+| `lat` / `lon` | float | sí | R `latitude` / `longitude` | |
+| `ciudad` / `provincia` | str | no | R `city` / `province` | |
+| `es_cercanias` | bool | sí | R `isCommuter` | |
+| `tipo` | str | no | R `type` | |
+| `nivel_servicio` | int | no | R `serviceLevel` | |
+| `accesibilidad` | int | no | R `accessible` | Escala de la fuente (0–2) |
+
+## 3 · Incidencia — avisos e incidencias activas o programadas
+Unión de T `/incidents` y T `/service-alerts` (comparten `id`). Tabla `incidencias`.
+
+| Campo | Tipo | Oblig. | Origen | Notas |
+|---|---|---|---|---|
+| `id` | str | sí | T `id` | p. ej. `AVISO_529806` |
+| `fuente_original` | str | sí | T `source` | Renfe Cercanías, Rodalies (Generalitat), ADIF… (atribución) |
+| `titulo` / `texto` | str | sí | T `title` / `text` | Texto original en español |
+| `nivel` | str | sí | T `level` | Normalizado: `info`, `aviso`, `afecta` |
+| `severidad` | int | no | T `severity` (service-alerts) | 0–3; ordenar y filtrar alertas |
+| `es_obra` | bool | no | T `works` | Programada vs imprevista |
+| `segmento` | str | sí | N | `cercanias` / `ld` según origen y líneas |
+| `nucleo` | str | no | T `nucleo` | |
+| `lineas` | list[str] | no | T `lines` | |
+| `estaciones` | list[str] | no | T `stations` | Códigos normalizados |
+| `trenes` | list[str] | no | T `trains` | `codigo_tren` afectados → enlaza con `Tren` |
+| `inicio` / `fin` | datetime | no | T `start` (epoch s) / `end`, `period` | |
+| `primera_vez_vista` | datetime | sí | T `firstSeen` | |
+| `activa` | bool | sí | T `expired`, `upcoming` · N | |
+| `causa` / `efecto` | str | no | T `cause` / `effect` | Suelen venir vacíos |
+| `url` | str | no | T `url` | |
+| `ts_fuente` / `ts_ingesta` | datetime | sí | T `generatedAt` / N | |
+
+## 4 · EventoRetraso — histórico (solo se añaden filas)
+Se escribe cuando un tren aparece, cambia de retraso o desaparece (≈3 % de trenes por instantánea).
+Base de "lo normal" y de la detección. Tabla `eventos_retraso`.
+
+| Campo | Tipo | Oblig. | Origen | Notas |
+|---|---|---|---|---|
+| `id` | int | sí | N | Autoincremental |
+| `tren_id` | str | sí | N | → `Tren.id` |
+| `codigo_tren` / `segmento` / `producto` / `linea` | str | — | copia de `Tren` | Desnormalizado: consultas de histórico sin unir tablas |
+| `tipo` | str | sí | N | `aparece` \| `cambio_retraso` \| `desaparece` |
+| `ts` | datetime | sí | R `updatedAt` | |
+| `retraso_anterior_min` / `retraso_min` | int | no | N / R | |
+| `ultima_estacion_codigo` / `proxima_estacion_codigo` | str | no | R | Dónde ocurrió |
+| `lat` / `lon` | float | no | R | |
+
+`desaparece` es solo un hecho observado: **no implica cancelación** (ADR 0007).
+
+## 4b · Cancelación — trenes cancelados (dato explícito, nunca deducido)
+Fuente: **Renfe Data** trip updates, entidades con `scheduleRelationship = CANCELED`
+(LD/MD: `https://gtfsrt.renfe.com/trip_updates_LD.json`, 30 s · Cercanías: `https://gtfsrt.renfe.com/trip_updates.json`, 20 s).
+Leyenda: **F** = Renfe Data. Tabla `cancelaciones`.
+
+| Campo | Tipo | Oblig. | Origen | Notas |
+|---|---|---|---|---|
+| `id` | str | sí | F `tripId` | p. ej. `1803512026-12-01` |
+| `codigo_tren` | str | sí | N (de `tripId`) | LD/MD: 5 primeros dígitos (`18035`). Cercanías: formato por confirmar |
+| `fecha_salida` | date | sí | N (de `tripId`) | La fecha va al final del `tripId` → coincide con nuestra clave de tren |
+| `segmento` | str | sí | N | Según el feed (`trip_updates_LD` → `ld`; `trip_updates` → `cercanias`) |
+| `tren_id` | str | no | N | → `Tren.id` si ese tren está en nuestra base |
+| `primera_vez_vista` | datetime | sí | N | |
+| `ts_fuente` | datetime | sí | F `header.timestamp` (epoch s) | |
+| `vigente` | bool | sí | N | Sigue apareciendo en el feed. El feed conserva cancelaciones de días anteriores → filtrar por `fecha_salida` |
+
+Observado (2026-12-02 ~09:50): 15 cancelaciones LD/MD en Renfe (2 del día, 13 del día anterior) mientras
+Trenalia `/schedule-changes` devolvía 0 → ese endpoint no refleja cancelaciones en tiempo real.
+
+## 5 · EstadoFuente — salud de cada fuente (monitorización del dato)
+Una fila por endpoint, actualizada en cada sondeo. Tabla `estado_fuentes`.
+
+| Campo | Tipo | Notas |
+|---|---|---|
+| `fuente` / `endpoint` | str | PK compuesta, p. ej. `radar` + `/fleet?type=ld` |
+| `ultimo_ok` | datetime | Última respuesta correcta |
+| `ultimo_error` / `error` | datetime / str | |
+| `http_status` | int | Incluye 304 (sin cambios) y 429 |
+| `latencia_ms` | int | |
+| `desfase_s` | float | `ahora − ts_fuente` |
+| `n_registros` | int | Trenes / incidencias recibidos |
+| `etag` | str | Para la siguiente petición condicional |
+| `version_api` | str | R `X-Radar-Version` |
+| `aviso_deprecacion` | bool | Cabeceras `Deprecation` / `Sunset` presentes |
+
+---
+
+## Pendiente
+- Formato del `tripId` de Cercanías en Renfe (para extraer `codigo_tren`): comprobar al implementar el cliente.
+
+## Decisiones
+1. ✅ 2026-12-02 · Nombres de campo en **español**.
+2. ✅ 2026-12-02 · Clave del tren: `codigo_tren + fecha_salida` (día de salida desde el origen, convención ferroviaria).
+   Nota: `launchingDate` de la API **no** sirve (es la hora de la consulta, no la fecha del tren).
+3. ✅ 2026-12-02 · Retraso por fuente en tabla aparte `observaciones_fuente` + consolidación en `Tren`
+   (cada fuente con su hora; respaldo natural; nuevas fuentes sin cambiar el esquema).

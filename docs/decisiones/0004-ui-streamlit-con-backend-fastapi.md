@@ -17,3 +17,9 @@ Streamlit como cliente de una API propia en FastAPI. La UI no llama a fuentes ni
 - Dos servicios (api + ui): encaja con docker-compose.
 - La API es el punto donde se miden peticiones, latencias y errores.
 - La UI es sustituible (p. ej. por React) sin tocar el resto.
+
+## Ampliación 2026-12-02 — dos pestañas: Larga/Media distancia y Cercanías
+- Decisión de presentación: no cambia el flujo de datos.
+- Esquema común único con un campo `segmento` (`ld` | `cercanias`) y campos opcionales propios de cada uno.
+- La API filtra por segmento (`?segmento=ld`); la UI pide cada pestaña por separado.
+- Transversal (fuera de las pestañas o en ambas): chat con el agente y alertas que afecten a los dos segmentos.
