@@ -15,6 +15,7 @@ from sqlalchemy import delete, func, insert, select, text
 from sqlalchemy.exc import IntegrityError, StatementError
 
 from ccf.config import URL_BASE_DATOS_POR_DEFECTO, url_base_datos
+from ccf.detection.modelos import Alerta, EvidenciaRetraso, ReferenciaRetraso, UmbralesAlerta
 from ccf.processing.modelos import (
     Cancelacion,
     Estacion,
@@ -109,6 +110,21 @@ MUESTRAS = {
         endpoint="/trip_updates_LD.json",
         http_status=304,
         ultimo_ok=AHORA,
+    ),
+    ReferenciaRetraso: ReferenciaRetraso(
+        nivel="tren", clave="04086", estacion_codigo=4040, p95_min=12.5, n=28, mes="2026-11"
+    ),
+    UmbralesAlerta: UmbralesAlerta(segmento="ld", aviso_min=20, grave_min=45, actualizado=AHORA),
+    # Con evidencia (JSON con horas dentro), referencia y cerrada: la ida y vuelta prueba todo eso.
+    Alerta: Alerta(
+        evidencia=EvidenciaRetraso(
+            tren_id=TREN.id, retraso_min=35, proxima_estacion_codigo="04040", ts=AHORA,
+            aviso_min=30, grave_min=60, inusual=True, referencia_nivel="tren", referencia_p95_min=8.0,
+            referencia_mes="2026-11",
+        ),
+        severidad="aviso", severidad_max="grave", titulo="AVE 13946: 35 min de retraso", segmento="ld",
+        trenes=[TREN.id], estaciones=["04040"], primera_vez=AHORA, ultima_vez=AHORA + timedelta(minutes=5),
+        cerrada_en=AHORA + timedelta(minutes=8),
     ),
 }
 
@@ -212,6 +228,8 @@ def test_hora_sin_zona_no_se_puede_guardar(motor):
         (EventoRetraso, "tipo", "otro"),
         (EventoRetraso, "motivo", "averia"),
         (Cancelacion, "segmento", "md"),
+        (ReferenciaRetraso, "nivel", "linea"),
+        (UmbralesAlerta, "segmento", "md"),
     ],
 )
 def test_check_rechaza_valores_fuera_de_lista(motor, clase, campo, valor):
@@ -288,3 +306,9 @@ def test_url_por_defecto_si_falta_o_esta_vacia(monkeypatch):
 def test_url_desde_el_entorno(monkeypatch):
     monkeypatch.setenv("DATABASE_URL", "postgresql+psycopg://u:p@localhost/ccf")
     assert url_base_datos() == "postgresql+psycopg://u:p@localhost/ccf"
+
+
+def test_check_umbral_grave_mayor_que_aviso(motor):
+    fila = a_fila(MUESTRAS[UmbralesAlerta]) | {"grave_min": 20}  # igual que aviso: no vale
+    with pytest.raises(IntegrityError, match="CHECK"), motor.begin() as con:
+        con.execute(insert(tablas.umbrales_alerta).values(fila))

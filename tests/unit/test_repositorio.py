@@ -5,6 +5,7 @@ from datetime import UTC, date, datetime, timedelta
 import pytest
 from sqlalchemy import func, select
 
+from ccf.detection.modelos import UMBRALES_POR_DEFECTO, ReferenciaRetraso, UmbralesAlerta
 from ccf.processing.eventos import calcular_cambios
 from ccf.processing.modelos import (
     Cancelacion,
@@ -16,9 +17,14 @@ from ccf.processing.modelos import (
 from ccf.storage import tablas
 from ccf.storage.repositorio import (
     aplicar_plan,
+    guardar_umbrales,
+    leer_alertas_activas,
     leer_cancelaciones,
     leer_incidencias_activas,
+    leer_referencias,
     leer_trenes,
+    leer_umbrales,
+    reemplazar_referencia,
     upsert,
 )
 
@@ -185,3 +191,53 @@ def test_incidencia_con_listas_se_guarda_y_lee_activa(motor):
         assert leer_incidencias_activas(con) == {"AVISO_1": inc}
         upsert(con, tablas.incidencias, [inc.model_copy(update={"activa": False})])
         assert leer_incidencias_activas(con) == {}
+
+
+# -------------------------------------------------------------------------------------
+# Detección: referencia y umbrales (fase 3)
+# -------------------------------------------------------------------------------------
+
+
+def _ref(clave: str, mes: str) -> ReferenciaRetraso:
+    return ReferenciaRetraso(nivel="tren", clave=clave, estacion_codigo="04040", p95_min=10, n=25, mes=mes)
+
+
+def test_reemplazar_referencia_sustituye_la_tabla_entera(motor):
+    with motor.begin() as con:
+        reemplazar_referencia(con, [_ref("04086", "2026-10"), _ref("09725", "2026-10")])
+        reemplazar_referencia(con, [_ref("04086", "2026-11")])  # el mes nuevo sustituye al anterior
+        refs = leer_referencias(con)
+    assert len(refs) == 1
+    assert refs.buscar("04086", None, "04040").mes == "2026-11"
+    assert refs.buscar("09725", None, "04040") is None
+
+
+def test_umbrales_por_defecto_si_la_tabla_esta_vacia(motor):
+    with motor.begin() as con:
+        assert leer_umbrales(con) == UMBRALES_POR_DEFECTO
+
+
+def test_umbrales_guardados_pisan_solo_su_segmento(motor):
+    nuevos = UmbralesAlerta(segmento="ld", aviso_min=20, grave_min=45, actualizado=T0)
+    with motor.begin() as con:
+        guardar_umbrales(con, nuevos)
+        guardar_umbrales(con, nuevos.model_copy(update={"aviso_min": 25}))  # segundo cambio: upsert
+        umbrales = leer_umbrales(con)
+    assert umbrales["ld"].aviso_min == 25
+    assert umbrales["cercanias"] == UMBRALES_POR_DEFECTO["cercanias"]
+
+
+def test_leer_alertas_activas_por_tipo_y_clave(motor):
+    from ccf.detection.ciclo import ciclo_de_vida
+    from ccf.detection.modelos import Alerta, EvidenciaRetraso
+
+    def alerta(tren_id: str) -> Alerta:
+        ev = EvidenciaRetraso(tren_id=tren_id, retraso_min=35, ts=T0, aviso_min=30, grave_min=60)
+        return Alerta(evidencia=ev, severidad="aviso", titulo="x", trenes=[tren_id], primera_vez=T0, ultima_vez=T0)
+
+    abierta, cerrada = alerta("ld-1-2026-12-02"), alerta("ld-2-2026-12-02")
+    cerrada = ciclo_de_vida({("retraso", cerrada.clave): cerrada}, [], T0 + timedelta(minutes=5)).a_guardar[0]
+    with motor.begin() as con:
+        upsert(con, tablas.alertas, [abierta, cerrada])
+        leidas = leer_alertas_activas(con)
+    assert leidas == {("retraso", "ld-1-2026-12-02"): abierta}  # la cerrada no se lee; vuelve igual

@@ -9,7 +9,7 @@ Estado: ✅ hecha · 🔄 en curso · ⏳ pendiente
 | 0 | Base del repo | ✅ |
 | 1 | Exploración de datos | ✅ |
 | 2 | Capa de datos | ✅ |
-| 3 | Detección de anomalías | ⏳ |
+| 3 | Detección de anomalías | ✅ |
 | 4 | API (FastAPI) | ⏳ |
 | 5 | UI v1: panel de estado | ⏳ |
 | 6 | RAG | ⏳ |
@@ -44,7 +44,7 @@ Estructura modular, GitHub, uv + uv.lock, decisiones de stack (ADR 0001–0004).
 - Hecho cuando: un comando mantiene el estado y el histórico actualizados, y los tests pasan.
   Comprobado 2026-12-02: `ccf-sondeo` con red real (~565 trenes/vuelta, ~1 s) y CI en verde en GitHub.
 
-## 3 · Detección de anomalías (sin LLM)
+## 3 · Detección de anomalías (sin LLM) ✅
 - "Lo normal": estadísticas por estación (`/stats/station`) + CSV de histórico de Trenalia.
 - Reglas iniciales: retraso por encima de lo habitual (percentil por producto/estación/hora); incidencias que afectan a varios servicios; varios trenes retrasados en el mismo corredor.
 - Salida: modelo `Alerta` (tipo, severidad, trenes/estaciones afectados, evidencia).
@@ -61,14 +61,38 @@ Estructura modular, GitHub, uv + uv.lock, decisiones de stack (ADR 0001–0004).
 - Referencia: trenes.pro (capas de seguridad: sin señal GPS > 180 s, saltos, detenido en plena vía como aviso a verificar).
   Sus reglas por antigüedad de la hora no detectan congelados con datos de Renfe (medido 2026-12-02).
 - El análisis de cada decisión en un notebook reproducible (como el 02): no vale un análisis hecho fuera del código.
+- **Decisiones tomadas (fase 3, 2026-12-02; análisis en notebooks/03):**
+  - `Alerta` (`detection/modelos.py`): estado con clave, no evento; id = tipo + clave + inicio (si vuelve tras cerrarse,
+    alerta nueva); evidencia tipada (unión discriminada), la clave sale de la evidencia; severidad info/aviso/grave.
+    Implementadas: pérdida de seguimiento y salto de posición. Las demás evidencias, con su regla.
+  - Retraso: **los minutos mandan y el percentil matiza**. Umbrales aviso/grave por segmento, **configurables desde la
+    UI** (por defecto LD 30/60, Cercanías 15/30); cada alerta guarda el umbral usado. La UI tendrá además un filtro de vista
+    "retraso ≥ X min" que no crea alertas.
+  - "Inusual" (sube un nivel; por debajo de aviso = info): retraso > max(p95 + 5, 10) min de ese tren × estación (≥ 20
+    obs), respaldo producto × estación. Referencia: CSV `journeys` de Trenalia (solo LD; sin hora en el 97 %; nombres de
+    producto con traducción). Cercanías: sin "inusual" hasta tener histórico propio. Extremos del CSV: se conservan.
+  - (2026-12-03) Referencia y umbrales en tablas de la base; `ccf-referencia --mes` manual. Detección dentro de ccf-sondeo, en
+    la transacción de la vuelta. Cierre: gracia 2 min (todas) + histéresis 2 min (retraso). severidad + severidad_max.
+  - Pérdida de seguimiento (aviso): sin señal, en marcha y aislada; dura hasta que el tren vuelve o 20 min. Fallo de fuente:
+    caída de un núcleo (≥ 5 trenes a la vez, aviso) u hueco del sondeo (> 10 min sin ver, info). Salto: > 20 km y > 420 km/h,
+    info, se mantiene 20 min tras el último salto (notebook 03 §5 y §7).
+  - Incidencia (1 tren basta): incidencia activa de nivel "afecta" (también obras) con trenes afectados (línea en su núcleo,
+    trenes o estaciones que nombra) por encima del aviso de su segmento; severidad = la del peor. Une causa y efecto.
+  - Corredor: línea dentro del núcleo (Cercanías) y trayecto entre estaciones consecutivas (LD); ≥ 2 trenes retrasados (LD) o
+    ≥ 3 (Cercanías), aviso; grave con el doble. La línea oficial del Catálogo RFIG (Orden FOM/710/2015) no se pudo usar: el WFS
+    de ADIF (ideadif.adif.es) responde 403 a todo el dominio y el BOE no da estaciones intermedias. Mejora posible: BOE + red
+    de tramos del IDEE (api-features.idee.es).
 
 ## 4 · API (FastAPI)
 - Endpoints: `/trenes?segmento=`, `/estaciones`, `/incidencias`, `/alertas`, `/health`.
+- Umbrales de alerta configurables (fase 3): leer y cambiar `umbrales_alerta` (`repositorio.leer_umbrales` / `guardar_umbrales`).
 - Middleware de métricas (peticiones, latencias, errores): primer paso de la monitorización.
 - Hecho cuando: la documentación OpenAPI (`/docs`) funciona y hay tests de los endpoints.
 
 ## 5 · UI v1: panel de estado (Streamlit)
 - Pestañas LD/MD y Cercanías: mapa, retrasos, incidencias. Zona común: alertas.
+- De la fase 3: editar los umbrales de aviso/grave por segmento; filtro de vista "retraso ≥ X min" (no crea alertas);
+  poder ocultar las alertas info.
 - Solo consume la API.
 - Hecho cuando: el panel se refresca solo y muestra datos reales.
 

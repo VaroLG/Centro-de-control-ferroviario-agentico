@@ -16,7 +16,7 @@ Plan de desarrollo por fases: [docs/plan_fases.md](docs/plan_fases.md)
 | Componente | Dónde | Estado |
 |---|---|---|
 | Datos (ingesta + limpieza) | `src/ccf/ingestion`, `src/ccf/processing`, `src/ccf/storage` | ⏳ pendiente |
-| Detección de anomalías | `src/ccf/detection` | ⏳ pendiente |
+| Detección de anomalías | `src/ccf/detection` | ✅ fase 3 (`ccf-referencia`; alertas en `ccf-sondeo`) |
 | Agentes + guardrails | `src/ccf/agents` | ⏳ pendiente |
 | RAG | `src/ccf/rag`, `data/knowledge_base` | ⏳ pendiente |
 | API (FastAPI) | `src/ccf/api` | ⏳ pendiente |
@@ -66,6 +66,7 @@ Capa de datos (fase 2): crear la base y lanzar el sondeo (desde la raíz del rep
 
 ```bash
 uv run alembic upgrade head    # crea o actualiza las tablas (por defecto, SQLite en data/ccf.db)
+uv run ccf-referencia --mes 2026-11   # referencia de retrasos LD (CSV de Trenalia; una vez por mes cerrado)
 uv run ccf-sondeo --una-vez    # una vuelta: pide las fuentes, procesa y guarda
 uv run ccf-sondeo              # una vuelta cada 10 s hasta Ctrl+C (logs JSON; LOG_FORMATO=texto para leerlos)
 ```

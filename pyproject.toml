@@ -17,6 +17,8 @@ dependencies = [
 [project.scripts]
 # `uv run ccf-sondeo`: bucle de sondeo (src/ccf/ingestion/bucle.py)
 ccf-sondeo = "ccf.ingestion.bucle:main"
+# `uv run ccf-referencia --mes AAAA-MM`: referencia de retrasos LD (src/ccf/detection/referencia.py)
+ccf-referencia = "ccf.detection.referencia:main"
 
 [dependency-groups]
 # Solo para desarrollo: `uv sync` las instala por defecto, no entran en la imagen de producción.

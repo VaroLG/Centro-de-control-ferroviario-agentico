@@ -180,6 +180,43 @@ Una fila por endpoint, actualizada en cada sondeo. Tabla `estado_fuentes`.
 
 ---
 
+## 6 · Alerta — anomalías detectadas (fase 3)
+Una fila por alerta; **mientras está activa se actualiza la misma** (estado con clave, no evento). Las cerradas se quedan
+(histórico). La genera `ccf-sondeo` al final de cada vuelta, en la misma transacción (`detection/detector.py`). Análisis
+de cada decisión: notebook 03. Tabla `alertas`.
+
+| Campo | Tipo | Oblig. | Notas |
+|---|---|---|---|
+| `id` | str | sí | Calculado: `{tipo}-{clave}-{inicio}`. Si se cierra y vuelve a pasar, es otra alerta |
+| `tipo` / `clave` | str | sí | Calculados de la evidencia. La detección fusiona por (tipo, clave) con las activas |
+| `evidencia` | JSON | sí | Tipada por tipo (unión discriminada). Sin sus campos calculados |
+| `severidad` / `severidad_max` | str | sí | `info` \| `aviso` \| `grave`: la actual y la peor que tuvo |
+| `titulo` | str | sí | Frase para la UI, generada por la regla (sin LLM) |
+| `segmento` / `nucleo` | str | no | |
+| `trenes` / `estaciones` | lista | sí | `Tren.id` y códigos afectados |
+| `primera_vez` / `ultima_vez` / `cerrada_en` | datetime | sí / sí / no | `activa` (calculado, guardado) = `cerrada_en` vacío |
+
+**Tipos de alerta** (la clave entre paréntesis):
+
+| Tipo | Cuándo | Severidad |
+|---|---|---|
+| `retraso` (tren) | Retraso ≥ aviso / grave del segmento (configurables; por defecto LD 30/60, Cercanías 15/30). Si es **inusual** para ese tren (> max(p95 + 5, 10), solo LD) sube un nivel; por debajo de aviso = info. Con la alerta abierta, los umbrales bajan 2 min (histéresis) | info · aviso · grave |
+| `corredor` (línea en núcleo / trayecto LD) | ≥ 2 trenes retrasados (LD, mismo trayecto entre estaciones consecutivas) o ≥ 3 (Cercanías, misma línea en su núcleo) | aviso; grave con el doble |
+| `incidencia` (incidencia) | Incidencia activa de nivel `afecta` (también obras) con ≥ 1 tren afectado retrasado (su línea en su núcleo, trenes o estaciones que nombra) | la del peor tren |
+| `perdida_seguimiento` (tren) | `desaparece` sin señal, en marcha y aislado; dura hasta que el tren vuelve o 20 min | aviso |
+| `fallo_fuente` (motivo-segmento-núcleo) | ≥ 5 trenes del mismo núcleo sin señal a la vez (`caida_nucleo`), o > 10 min sin ver al tren (`hueco_sondeo`: el sondeo estuvo parado); dura hasta que vuelve la mayoría o 20 min | aviso · info |
+| `salto_posicion` (tren) | Dos posiciones a > 420 km/h y > 20 km; se mantiene 20 min tras el último salto | info |
+
+**Cierre**: una alerta que deja de detectarse se cierra tras **2 min** de gracia (desde su `ultima_vez`).
+
+### 6b · UmbralesAlerta y ReferenciaRetraso — configuración de la detección
+- `umbrales_alerta` (clave `segmento`): `aviso_min`, `grave_min` (grave > aviso, CHECK en la base), `actualizado`. Los
+  escribirá la API (fase 4) desde la UI; sin fila, valores por defecto del código. El detector los lee en cada vuelta.
+- `referencia_retraso` (clave `nivel` + `clave` + `estacion_codigo`): p95 del retraso de un tren (`nivel = tren`, clave =
+  código) o de un producto (`nivel = producto`, nombre de Trenalia) en una estación, con `n` (≥ 20) y el `mes` del CSV
+  `journeys` de Trenalia (CC BY 4.0). La sustituye entera `uv run ccf-referencia --mes AAAA-MM`; `ccf-sondeo` la carga al
+  arrancar. Solo LD (el CSV no trae Cercanías).
+
 ## Implementación
 - Modelos de fuente (cada API tal cual): `src/ccf/ingestion/modelos_fuente.py`.
 - Modelos de dominio (este esquema): `src/ccf/processing/modelos.py`. Validadores: horas → UTC (sin zona = error),
@@ -200,6 +237,9 @@ Una fila por endpoint, actualizada en cada sondeo. Tabla `estado_fuentes`.
   por `fecha_salida`. Al guardar se conserva la `primera_vez_vista` más antigua y el `tren_id` ya enlazado.
 - Ingesta: `ingestion/cliente.py` + `fuentes.py` (una función por endpoint); bucle `ingestion/bucle.py` (`ccf-sondeo`).
   Si la flota de Radar de un segmento no está disponible, la regla D no se evalúa para ese segmento.
+- Detección (`src/ccf/detection/`): `modelos.py` (Alerta, evidencias, umbrales, referencia), una regla por fichero
+  (`retraso.py`, `corredor.py`, `incidencia.py`, `seguimiento.py`, `salto.py`, funciones puras), `detector.py` (las aplica
+  todas), `ciclo.py` (abrir / actualizar / cerrar con gracia) y `referencia.py` (comando `ccf-referencia`).
 
 ## Pendiente
 - (resuelto 2026-12-02) Formato del `tripId` de Cercanías: sin fecha y sin código → unión por `trip_id`.

@@ -28,6 +28,8 @@ from pydantic import BaseModel
 from sqlalchemy import Connection, Table, delete, insert, or_, select
 from sqlalchemy.dialects import postgresql, sqlite
 
+from ccf.detection.modelos import UMBRALES_POR_DEFECTO, Alerta, ReferenciaRetraso, UmbralesAlerta
+from ccf.detection.referencia import Referencias
 from ccf.processing.eventos import PlanCambios
 from ccf.processing.modelos import Cancelacion, Incidencia, Tren
 from ccf.storage import tablas
@@ -157,3 +159,44 @@ def leer_incidencias_activas(con: Connection) -> dict[str, Incidencia]:
         select(tablas.incidencias).where(tablas.incidencias.c.activa.is_(True))
     )
     return {x.id: x for x in (de_fila(Incidencia, f) for f in filas)}
+
+
+# =====================================================================================
+# Detección: referencia de retrasos y umbrales (fase 3)
+# =====================================================================================
+
+
+def reemplazar_referencia(con: Connection, filas: Iterable[ReferenciaRetraso]) -> int:
+    """Sustituye la tabla de referencia entera (borra y vuelve a llenar). Devuelve las filas nuevas.
+
+    Va en la transacción de quien llama: si la inserción falla, el borrado se deshace y la tabla
+    anterior sigue intacta.
+    """
+    con.execute(delete(tablas.referencia_retraso))
+    return upsert(con, tablas.referencia_retraso, filas)
+
+
+def leer_referencias(con: Connection) -> Referencias:
+    filas = con.execute(select(tablas.referencia_retraso))
+    return Referencias(de_fila(ReferenciaRetraso, f) for f in filas)
+
+
+def leer_umbrales(con: Connection) -> dict[str, UmbralesAlerta]:
+    """Umbrales vigentes por segmento: los guardados y, para los que falten, los de por defecto."""
+    guardados = {
+        u.segmento: u
+        for u in (de_fila(UmbralesAlerta, f) for f in con.execute(select(tablas.umbrales_alerta)))
+    }
+    return {**UMBRALES_POR_DEFECTO, **guardados}  # lo guardado pisa a lo de por defecto
+
+
+def guardar_umbrales(con: Connection, umbrales: UmbralesAlerta) -> None:
+    """Lo usará la API (fase 4) cuando el operador cambie los umbrales en la UI."""
+    upsert(con, tablas.umbrales_alerta, [umbrales])
+
+
+def leer_alertas_activas(con: Connection) -> dict[tuple[str, str], Alerta]:
+    """Alertas activas por (tipo, clave): lo que el ciclo de vida necesita para fusionar."""
+    filas = con.execute(select(tablas.alertas).where(tablas.alertas.c.activa))
+    return {(a.tipo, a.clave): a for a in (de_fila(Alerta, f) for f in filas)}
+

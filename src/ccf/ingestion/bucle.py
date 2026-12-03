@@ -41,6 +41,9 @@ from alembic.script import ScriptDirectory
 from sqlalchemy import Engine, select
 
 from ccf.config import user_agent
+from ccf.detection.ciclo import ciclo_de_vida
+from ccf.detection.detector import detectar_alertas
+from ccf.detection.referencia import Referencias
 from ccf.ingestion import fuentes
 from ccf.ingestion.cliente import ClienteHTTP, Respuesta
 from ccf.ingestion.modelos_fuente import TrenRadar
@@ -73,9 +76,12 @@ from ccf.storage.conexion import crear_motor
 from ccf.storage.repositorio import (
     aplicar_plan,
     de_fila,
+    leer_alertas_activas,
     leer_cancelaciones,
     leer_incidencias_activas,
+    leer_referencias,
     leer_trenes,
+    leer_umbrales,
     upsert,
 )
 
@@ -110,6 +116,8 @@ class Memoria:
     fechas: dict[tuple[str, str], date] = field(default_factory=dict)  # (origen, código) -> fecha_salida
     ultimo_radar: dict[str, Tren] = field(default_factory=dict)  # id -> último Tren visto en Radar
     estaciones: list[Estacion] = field(default_factory=list)
+    # Referencia de retrasos LD (se carga al arrancar: tras `ccf-referencia`, reiniciar el sondeo).
+    referencias: Referencias = field(default_factory=lambda: Referencias([]))
 
     @property
     def nombres(self) -> dict[str, str]:
@@ -126,6 +134,9 @@ class Resumen:
     eventos: int = 0
     borrados: int = 0
     sin_fecha: int = 0  # trenes LD nuevos que esperan a conocer su fecha_salida
+    alertas_activas: int = 0
+    alertas_nuevas: int = 0
+    alertas_cerradas: int = 0
 
 
 # =====================================================================================
@@ -154,6 +165,7 @@ def recuperar_memoria(motor: Engine) -> Memoria:
         for t in leer_trenes(con).values():
             memoria.fechas[(t.segmento, t.codigo_tren)] = t.fecha_salida
         memoria.estaciones = [de_fila(Estacion, f) for f in con.execute(select(tablas.estaciones))]
+        memoria.referencias = leer_referencias(con)
     return memoria
 
 
@@ -302,8 +314,9 @@ def una_vuelta(motor: Engine, cliente: ClienteHTTP, memoria: Memoria, ahora: dat
 
     # --- Escritura: UNA transacción por vuelta ------------------------------------------------
     with motor.begin() as con:
+        anteriores = leer_trenes(con)  # estado ANTES de la vuelta (también lo usa la detección)
         plan = calcular_cambios(
-            leer_trenes(con),
+            anteriores,
             presentes,
             ahora=ahora,
             codigos_descartados=descartados,
@@ -359,6 +372,24 @@ def una_vuelta(motor: Engine, cliente: ClienteHTTP, memoria: Memoria, ahora: dat
         ]
         upsert(con, tablas.estado_fuentes, estados)
 
+        # --- Detección de alertas (fase 3): sobre el estado que se acaba de guardar ---------------
+        # Los umbrales se leen en cada vuelta: el operador puede cambiarlos desde la UI en cualquier momento.
+        activas = leer_alertas_activas(con)
+        detectadas = detectar_alertas(
+            plan.trenes,
+            leer_umbrales(con),
+            memoria.referencias,
+            activas,
+            ahora=ahora,
+            eventos=plan.eventos,
+            anteriores=anteriores,
+            # Posición anterior y actual de cada tren de Radar (memoria aún sin actualizar): saltos.
+            pares_radar=[(memoria.ultimo_radar[t.id], t) for t in radar_ahora if t.id in memoria.ultimo_radar],
+            incidencias=leer_incidencias_activas(con).values(),
+        )
+        alertas = ciclo_de_vida(activas, detectadas, ahora)
+        upsert(con, tablas.alertas, alertas.a_guardar)
+
     # --- Memoria para la próxima vuelta (solo si la transacción se confirmó) -------------------
     memoria.ultimo_radar = {t.id: t for t in base_radar if t.id in ids_en_trenes}
     vivos = {(t.segmento, t.codigo_tren) for t in plan.trenes} | {(t.segmento, t.codigo_tren) for t in radar_ahora}
@@ -371,6 +402,11 @@ def una_vuelta(motor: Engine, cliente: ClienteHTTP, memoria: Memoria, ahora: dat
         len(plan.trenes),
         len(plan.eventos),
         len(plan.ids_a_borrar),
+    )
+    resumen.alertas_activas, resumen.alertas_nuevas, resumen.alertas_cerradas = (
+        alertas.activas,
+        alertas.nuevas,
+        alertas.cerradas,
     )
     return resumen
 
@@ -390,9 +426,10 @@ def main(argv: list[str] | None = None) -> None:
     comprobar_esquema(motor)
     memoria = recuperar_memoria(motor)
     log.info(
-        "sondeo iniciado: %d fechas y %d estaciones recuperadas",
+        "sondeo iniciado: %d fechas, %d estaciones y %d referencias de retraso recuperadas",
         len(memoria.fechas),
         len(memoria.estaciones),
+        len(memoria.referencias),
         extra={"evento": "inicio"},
     )
 
@@ -403,16 +440,22 @@ def main(argv: list[str] | None = None) -> None:
                 try:
                     r = una_vuelta(motor, cliente, memoria, datetime.now(UTC), inicio)
                     log.info(
-                        "vuelta: %d trenes, %d eventos, %d desaparecidos",
+                        "vuelta: %d trenes, %d eventos, %d desaparecidos, %d alertas activas (+%d -%d)",
                         r.trenes,
                         r.eventos,
                         r.borrados,
+                        r.alertas_activas,
+                        r.alertas_nuevas,
+                        r.alertas_cerradas,
                         extra={
                             "evento": "vuelta",
                             "trenes": r.trenes,
                             "eventos": r.eventos,
                             "desaparecidos": r.borrados,
                             "sin_fecha": r.sin_fecha,
+                            "alertas_activas": r.alertas_activas,
+                            "alertas_nuevas": r.alertas_nuevas,
+                            "alertas_cerradas": r.alertas_cerradas,
                             "pedidos": r.pedidos,
                             "no_disponibles": r.no_disponibles,
                             "duracion_s": round(time.monotonic() - inicio, 2),

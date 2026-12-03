@@ -174,3 +174,23 @@ def test_al_reiniciar_recupera_las_fechas(motor):
     red = Red()
     una_vuelta(motor, cliente(red), memoria, AHORA + timedelta(seconds=10), reloj=0.0)
     assert not any(p.endswith("/stops") for p in red.pedidas)
+
+
+def test_la_vuelta_abre_alertas_de_retraso_y_la_siguiente_las_actualiza(motor):
+    red, memoria = Red(), Memoria()
+    r = una_vuelta(motor, cliente(red), memoria, AHORA, reloj=0.0)
+
+    # Cuántos trenes superan los umbrales por defecto (LD 30, Cercanías 15), contado aparte en la base.
+    t = tablas.trenes.c
+    esperadas = contar(
+        motor, tablas.trenes, t.obsoleto.is_(False),
+        ((t.segmento == "ld") & (t.retraso_min >= 30)) | ((t.segmento == "cercanias") & (t.retraso_min >= 15)),
+    )
+    assert esperadas > 0  # el fixture real tiene trenes retrasados: si no, el test no probaría nada
+    assert r.alertas_nuevas == r.alertas_activas == esperadas
+    assert contar(motor, tablas.alertas, tablas.alertas.c.activa.is_(True)) == esperadas
+
+    # Siguiente vuelta con los mismos datos: se actualizan las mismas, ninguna nueva ni cerrada.
+    r2 = una_vuelta(motor, cliente(red), memoria, AHORA + timedelta(seconds=10), reloj=10.0)
+    assert (r2.alertas_nuevas, r2.alertas_cerradas, r2.alertas_activas) == (0, 0, esperadas)
+    assert contar(motor, tablas.alertas) == esperadas

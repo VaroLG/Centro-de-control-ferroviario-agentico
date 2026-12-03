@@ -43,6 +43,7 @@ from sqlalchemy import (
     Text,
 )
 
+from ccf.detection import modelos as modelos_deteccion
 from ccf.processing import modelos
 from ccf.storage.tipos import HoraUTCSQL
 
@@ -322,6 +323,69 @@ estado_fuentes = Table(
     _obl("aviso_deprecacion", Boolean),
 )
 
+# =====================================================================================
+# 6 · referencia_retraso — "lo normal" de cada tren/producto en cada estación (fase 3)
+# =====================================================================================
+# La rellena `uv run ccf-referencia` (detection/referencia.py), que la SUSTITUYE entera con cada mes.
+referencia_retraso = Table(
+    "referencia_retraso",
+    metadata,
+    _obl("nivel", String, primary_key=True),  # "tren" | "producto"
+    _obl("clave", String, primary_key=True),  # código del tren o producto (nombre de Trenalia)
+    _obl("estacion_codigo", String, primary_key=True),
+    _obl("p95_min", Float),
+    _obl("n", Integer),
+    _obl("mes", String),
+    check_valores("nivel", _valores_campo(modelos_deteccion.ReferenciaRetraso, "nivel")),
+)
+
+# =====================================================================================
+# 7 · umbrales_alerta — minutos de aviso/grave por segmento, editables desde la UI (fase 3)
+# =====================================================================================
+# Sin fila para un segmento = se usan los valores por defecto del código (UMBRALES_POR_DEFECTO).
+umbrales_alerta = Table(
+    "umbrales_alerta",
+    metadata,
+    _obl("segmento", String, primary_key=True),
+    _obl("aviso_min", Integer),
+    _obl("grave_min", Integer),
+    _opc("actualizado", HoraUTCSQL),
+    check_valores("segmento", get_args(modelos.Segmento)),
+    # La base también garantiza el orden de los umbrales, aunque alguien escriba sin el modelo.
+    CheckConstraint("grave_min > aviso_min", name="grave_mayor_que_aviso"),
+)
+
+# =====================================================================================
+# 8 · alertas — una fila por alerta; mientras está activa se actualiza la misma (fase 3)
+# =====================================================================================
+# Las cerradas se quedan (histórico). `activa`, `tipo` y `clave` son campos calculados del modelo que se
+# guardan para poder filtrar en SQL (la detección lee solo las activas en cada vuelta).
+# `tipo` SIN CHECK a propósito: se añadirán tipos de alerta en esta fase y Alembic no detecta cambios
+# en un CHECK (habría que migrar a mano cada vez). Lo valida Pydantic al leer.
+alertas = Table(
+    "alertas",
+    metadata,
+    _obl("id", String, primary_key=True),  # calculado: "{tipo}-{clave}-{inicio}"
+    _obl("tipo", String),
+    _obl("clave", String),
+    _obl("activa", Boolean),
+    _obl("severidad", String),
+    _obl("severidad_max", String),
+    _obl("titulo", Text),
+    _opc("segmento", String),
+    _opc("nucleo", String),
+    _obl("trenes", JSON),
+    _obl("estaciones", JSON),
+    _obl("evidencia", JSON),  # la evidencia tipada, en JSON (el modelo la vuelca lista para esto)
+    _obl("primera_vez", HoraUTCSQL),
+    _obl("ultima_vez", HoraUTCSQL),
+    _opc("cerrada_en", HoraUTCSQL),
+    check_valores("severidad", get_args(modelos_deteccion.Severidad)),
+    check_valores("severidad_max", get_args(modelos_deteccion.Severidad)),
+    check_valores("segmento", get_args(modelos.Segmento)),
+    Index(None, "activa"),  # la consulta de cada vuelta: WHERE activa
+)
+
 # Qué tabla guarda cada modelo. La usan el test de sincronía y, más adelante, los upserts.
 TABLA_DE_MODELO: dict[type[BaseModel], Table] = {
     modelos.Tren: trenes,
@@ -331,4 +395,7 @@ TABLA_DE_MODELO: dict[type[BaseModel], Table] = {
     modelos.EventoRetraso: eventos_retraso,
     modelos.Cancelacion: cancelaciones,
     modelos.EstadoFuente: estado_fuentes,
+    modelos_deteccion.ReferenciaRetraso: referencia_retraso,
+    modelos_deteccion.UmbralesAlerta: umbrales_alerta,
+    modelos_deteccion.Alerta: alertas,
 }
