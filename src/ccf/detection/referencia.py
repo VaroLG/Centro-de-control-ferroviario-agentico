@@ -142,6 +142,7 @@ def obtener_csv(mes: str, carpeta: Path = CARPETA_OPENDATA) -> Path:
 
 def main(argv: list[str] | None = None) -> None:
     # Imports aquí dentro: el cálculo de arriba no necesita la base (y así sus tests no la cargan).
+    from ccf.config import cargar_env
     from ccf.observability.logs import configurar_logging
     from ccf.storage.conexion import crear_motor
     from ccf.storage.repositorio import reemplazar_referencia
@@ -150,6 +151,7 @@ def main(argv: list[str] | None = None) -> None:
         prog="ccf-referencia", description="Recalcula la referencia de retrasos LD con el CSV de Trenalia.")
     parser.add_argument("--mes", default=None, help="AAAA-MM de un mes cerrado (por defecto, el anterior)")
     args = parser.parse_args(argv)
+    cargar_env()  # .env -> variables de entorno
     configurar_logging()
 
     mes = args.mes or mes_anterior()

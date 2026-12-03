@@ -7,11 +7,15 @@ requires-python = ">=3.11"
 # Se irán añadiendo con `uv add <paquete>` según avance cada parte.
 dependencies = [
     "alembic>=1.13",  # migraciones del esquema de la base (ADR 0006)
+    "fastapi>=0.115", # API REST del centro de control (ADR 0004, ADR 0008)
     "httpx>=0.27",   # cliente HTTP (ingesta de las APIs)
     "pandas>=2.2",   # tablas para limpieza y análisis
+    "prometheus-client>=0.21", # métricas de la API en /metrics, que lee Prometheus (fase 8)
     "pydantic>=2.11", # modelos con validación de tipos (esquema de datos)
+    "python-dotenv>=1.0", # carga el fichero .env en las variables de entorno (ccf.config)
     "sqlalchemy>=2.0", # acceso a la base: SQLite ahora, PostgreSQL en la fase 9 (ADR 0006)
     "tzdata>=2024.1", # zonas horarias (Europe/Madrid) también en Windows
+    "uvicorn>=0.32", # servidor ASGI que ejecuta la app FastAPI (`uv run ccf-api`)
 ]
 
 [project.scripts]
@@ -19,6 +23,8 @@ dependencies = [
 ccf-sondeo = "ccf.ingestion.bucle:main"
 # `uv run ccf-referencia --mes AAAA-MM`: referencia de retrasos LD (src/ccf/detection/referencia.py)
 ccf-referencia = "ccf.detection.referencia:main"
+# `uv run ccf-api`: API FastAPI en http://127.0.0.1:8000 (documentación en /docs) (src/ccf/api/app.py)
+ccf-api = "ccf.api.app:main"
 
 [dependency-groups]
 # Solo para desarrollo: `uv sync` las instala por defecto, no entran en la imagen de producción.

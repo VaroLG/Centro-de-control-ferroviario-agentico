@@ -21,17 +21,26 @@ ven siempre un sondeo completo.
 
 from __future__ import annotations
 
+import unicodedata
 from collections.abc import Iterable, Sequence
-from typing import Any, TypeVar
+from datetime import datetime
+from typing import Any, Literal, TypeVar
 
 from pydantic import BaseModel
-from sqlalchemy import Connection, Table, delete, insert, or_, select
+from sqlalchemy import Connection, Table, delete, func, insert, or_, select
 from sqlalchemy.dialects import postgresql, sqlite
 
-from ccf.detection.modelos import UMBRALES_POR_DEFECTO, Alerta, ReferenciaRetraso, UmbralesAlerta
+from ccf.detection.modelos import (
+    ORDEN_SEVERIDAD,
+    UMBRALES_POR_DEFECTO,
+    Alerta,
+    ReferenciaRetraso,
+    Severidad,
+    UmbralesAlerta,
+)
 from ccf.detection.referencia import Referencias
 from ccf.processing.eventos import PlanCambios
-from ccf.processing.modelos import Cancelacion, Incidencia, Tren
+from ccf.processing.modelos import Cancelacion, Estacion, Incidencia, ObservacionFuente, Segmento, Tren
 from ccf.storage import tablas
 
 M = TypeVar("M", bound=BaseModel)
@@ -191,7 +200,7 @@ def leer_umbrales(con: Connection) -> dict[str, UmbralesAlerta]:
 
 
 def guardar_umbrales(con: Connection, umbrales: UmbralesAlerta) -> None:
-    """Lo usará la API (fase 4) cuando el operador cambie los umbrales en la UI."""
+    """Lo usa la API (`PUT /umbrales/{segmento}`) cuando el operador cambia los umbrales en la UI."""
     upsert(con, tablas.umbrales_alerta, [umbrales])
 
 
@@ -200,3 +209,174 @@ def leer_alertas_activas(con: Connection) -> dict[tuple[str, str], Alerta]:
     filas = con.execute(select(tablas.alertas).where(tablas.alertas.c.activa))
     return {(a.tipo, a.clave): a for a in (de_fila(Alerta, f) for f in filas)}
 
+
+
+# =====================================================================================
+# Consultas para la API (fase 4): solo LECTURA, con filtros
+# =====================================================================================
+# Patrón común: se parte de un `select(tabla)` y se le van añadiendo `.where(...)` SOLO para los
+# filtros que llegan. Cada `.where` encadenado se une con AND en el SQL. Así una sola función sirve
+# para "todos los trenes" y para "trenes LD del núcleo 10 con ≥ 15 min".
+
+# Estado por el que se filtran alertas e incidencias (mismo vocabulario en toda la API).
+EstadoFiltro = Literal["activas", "cerradas", "todas"]
+
+
+def buscar_trenes(
+    con: Connection,
+    *,
+    segmento: Segmento | None = None,
+    nucleo: str | None = None,
+    retraso_min: int | None = None,
+) -> list[Tren]:
+    """Trenes en circulación, ordenados por id. `retraso_min`: solo los que llevan AL MENOS ese retraso.
+
+    Es un filtro de VISTA (plan_fases §5): no tiene nada que ver con los umbrales de alerta.
+    """
+    c = tablas.trenes.c
+    consulta = select(tablas.trenes).order_by(c.id)
+    if segmento is not None:
+        consulta = consulta.where(c.segmento == segmento)
+    if nucleo is not None:
+        consulta = consulta.where(c.nucleo == nucleo)
+    if retraso_min is not None:
+        # Un tren sin dato de retraso (NULL) no cumple "≥ X": en SQL, NULL >= 15 no es verdadero.
+        consulta = consulta.where(c.retraso_min >= retraso_min)
+    return [de_fila(Tren, f) for f in con.execute(consulta)]
+
+
+def leer_tren(con: Connection, tren_id: str) -> Tren | None:
+    """Un tren por su id, o None si no está en circulación."""
+    fila = con.execute(select(tablas.trenes).where(tablas.trenes.c.id == tren_id)).first()
+    return de_fila(Tren, fila) if fila is not None else None
+
+
+def leer_observaciones(con: Connection, tren_id: str) -> list[ObservacionFuente]:
+    """Lo último que dijo cada fuente sobre un tren (para comparar fuentes en el detalle)."""
+    c = tablas.observaciones_fuente.c
+    filas = con.execute(select(tablas.observaciones_fuente).where(c.tren_id == tren_id).order_by(c.fuente))
+    return [de_fila(ObservacionFuente, f) for f in filas]
+
+
+def _sin_tildes(texto: str) -> str:
+    """'Zaragoza-Delicias' -> 'zaragoza-delicias'; 'Ávila' -> 'avila'.
+
+    NFD separa cada letra de su tilde ("á" = "a" + tilde combinable) y luego se descartan las marcas
+    (categoría Unicode "Mn"). casefold() es un lower() pensado para comparar (también "ß" -> "ss").
+    """
+    descompuesto = unicodedata.normalize("NFD", texto)
+    return "".join(ch for ch in descompuesto if unicodedata.category(ch) != "Mn").casefold()
+
+
+def leer_estaciones(con: Connection, *, cercanias: bool | None = None, q: str | None = None) -> list[Estacion]:
+    """Catálogo de estaciones ordenado por nombre.
+
+    `cercanias`: True/False filtra por `es_cercanias` (no por segmento: una estación puede servir a los dos).
+    `q`: búsqueda por nombre o ciudad SIN distinguir tildes ni mayúsculas ("avila" encuentra "Ávila").
+    La búsqueda se hace en Python y no en SQL porque el LOWER() de SQLite solo entiende ASCII (no pasa
+    "Á" a "á") y el catálogo es pequeño (unos miles de filas, ya leídas de todos modos).
+    """
+    c = tablas.estaciones.c
+    consulta = select(tablas.estaciones).order_by(c.nombre)
+    if cercanias is not None:
+        consulta = consulta.where(c.es_cercanias.is_(cercanias))
+    estaciones = [de_fila(Estacion, f) for f in con.execute(consulta)]
+    if q:
+        buscado = _sin_tildes(q.strip())
+        estaciones = [e for e in estaciones if buscado in _sin_tildes(f"{e.nombre} {e.ciudad or ''}")]
+    return estaciones
+
+
+def leer_incidencias(
+    con: Connection,
+    *,
+    estado: EstadoFiltro = "activas",
+    segmento: Segmento | None = None,
+    nucleo: str | None = None,
+) -> list[Incidencia]:
+    """Incidencias filtradas, las más recientes primero (por `primera_vez_vista`)."""
+    c = tablas.incidencias.c
+    consulta = select(tablas.incidencias).order_by(c.primera_vez_vista.desc(), c.id)
+    if estado != "todas":
+        consulta = consulta.where(c.activa.is_(estado == "activas"))
+    if segmento is not None:
+        consulta = consulta.where(c.segmento == segmento)
+    if nucleo is not None:
+        consulta = consulta.where(c.nucleo == nucleo)
+    return [de_fila(Incidencia, f) for f in con.execute(consulta)]
+
+
+def severidades_desde(minima: Severidad) -> list[str]:
+    """'aviso' -> ['aviso', 'grave']: las severidades iguales o peores que `minima`.
+
+    Se filtra con IN (...) porque en la base la severidad es texto: "grave" > "aviso" alfabéticamente
+    sería verdad por casualidad, pero "info" > "grave" también, así que no se puede comparar texto.
+    """
+    return [s for s, orden in ORDEN_SEVERIDAD.items() if orden >= ORDEN_SEVERIDAD[minima]]
+
+
+def buscar_alertas(
+    con: Connection,
+    *,
+    estado: EstadoFiltro = "activas",
+    segmento: Segmento | None = None,
+    nucleo: str | None = None,
+    tipo: str | None = None,
+    severidad_min: Severidad | None = None,
+    desde: datetime | None = None,
+    hasta: datetime | None = None,
+    limit: int = 50,
+    offset: int = 0,
+) -> tuple[int, list[Alerta]]:
+    """Alertas filtradas y paginadas, las más recientes primero. Devuelve (total, página).
+
+    - `total` cuenta TODAS las que cumplen los filtros (no solo las de la página): la UI lo necesita
+      para saber cuántas páginas hay (sobre de paginación, ADR 0008).
+    - `severidad_min` mira la severidad ACTUAL (la que se ve en la UI; en una cerrada, la que tenía al
+      cerrarse). `severidad_max` va en la respuesta para quien quiera "la peor que llegó a tener".
+    - `desde`/`hasta`: alertas que estuvieron activas en algún momento de ese intervalo (se SOLAPAN con
+      él), no solo las que empezaron dentro: [primera_vez, ultima_vez] ∩ [desde, hasta] no vacío.
+    - Orden: `primera_vez` descendente y, a igualdad, por id (orden total: sin él, dos páginas
+      seguidas podrían repetir o saltarse filas empatadas).
+    """
+    c = tablas.alertas.c
+    filtros = []
+    if estado != "todas":
+        filtros.append(c.activa.is_(estado == "activas"))
+    if segmento is not None:
+        filtros.append(c.segmento == segmento)
+    if nucleo is not None:
+        filtros.append(c.nucleo == nucleo)
+    if tipo is not None:
+        filtros.append(c.tipo == tipo)
+    if severidad_min is not None:
+        filtros.append(c.severidad.in_(severidades_desde(severidad_min)))
+    if desde is not None:
+        filtros.append(c.ultima_vez >= desde)
+    if hasta is not None:
+        filtros.append(c.primera_vez <= hasta)
+
+    # Dos consultas con los MISMOS filtros: una cuenta y otra trae la página. Van en la misma conexión;
+    # en modo WAL (y en PostgreSQL) ambas leen la misma foto si quien llama abre una transacción.
+    total = con.execute(select(func.count()).select_from(tablas.alertas).where(*filtros)).scalar_one()
+    pagina = con.execute(
+        select(tablas.alertas)
+        .where(*filtros)
+        .order_by(c.primera_vez.desc(), c.id)
+        .limit(limit)
+        .offset(offset)
+    )
+    return total, [de_fila(Alerta, f) for f in pagina]
+
+
+def leer_alerta(con: Connection, alerta_id: str) -> Alerta | None:
+    fila = con.execute(select(tablas.alertas).where(tablas.alertas.c.id == alerta_id)).first()
+    return de_fila(Alerta, fila) if fila is not None else None
+
+
+def ultima_actualizacion(con: Connection) -> datetime | None:
+    """Última vez que alguna fuente respondió bien (`estado_fuentes.ultimo_ok`): ¿está vivo el sondeo?
+
+    None si nunca ha respondido ninguna (base recién creada o `ccf-sondeo` sin arrancar).
+    """
+    return con.execute(select(func.max(tablas.estado_fuentes.c.ultimo_ok))).scalar_one()

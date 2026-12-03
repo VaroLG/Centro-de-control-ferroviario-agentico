@@ -15,6 +15,9 @@ from __future__ import annotations
 
 from typing import Any
 
+from alembic.config import Config
+from alembic.runtime.migration import MigrationContext
+from alembic.script import ScriptDirectory
 from sqlalchemy import Engine, create_engine, event
 
 from ccf.config import url_base_datos
@@ -38,3 +41,21 @@ def crear_motor(url: str | None = None, **opciones: Any) -> Engine:
         # event.listen(objeto, "evento", función): engancha la función al evento del motor.
         event.listen(motor, "connect", _activar_ajustes_sqlite)
     return motor
+
+
+def comprobar_esquema(motor: Engine) -> None:
+    """Falla con un mensaje claro si la base no está en la última migración (no migra por su cuenta).
+
+    La usan los comandos que abren la base al arrancar (`ccf-sondeo`, `ccf-api`): mejor un error claro
+    al principio que un "no such column" a mitad de una petición. Ejecutar desde la raíz del repo.
+    """
+    config = Config()
+    config.set_main_option("script_location", "migraciones")
+    cabeza = ScriptDirectory.from_config(config).get_current_head()
+    with motor.connect() as con:
+        actual = MigrationContext.configure(con).get_current_revision()
+    if actual != cabeza:
+        raise SystemExit(
+            f"La base está en la migración {actual!r} y el código espera {cabeza!r}. "
+            "Ejecuta primero: uv run alembic upgrade head"
+        )

@@ -19,7 +19,7 @@ Plan de desarrollo por fases: [docs/plan_fases.md](docs/plan_fases.md)
 | Detección de anomalías | `src/ccf/detection` | ✅ fase 3 (`ccf-referencia`; alertas en `ccf-sondeo`) |
 | Agentes + guardrails | `src/ccf/agents` | ⏳ pendiente |
 | RAG | `src/ccf/rag`, `data/knowledge_base` | ⏳ pendiente |
-| API (FastAPI) | `src/ccf/api` | ⏳ pendiente |
+| API (FastAPI) | `src/ccf/api` | ✅ fase 4 (`ccf-api`; documentación en `/docs`, métricas en `/metrics`) |
 | UI Streamlit (panel + consulta) | `src/ccf/ui` | ⏳ pendiente |
 | Monitorización | `src/ccf/observability`, `monitoring/` | ⏳ pendiente |
 | Contenedores (opcional) | `docker/` | ⏳ pendiente |
@@ -69,6 +69,7 @@ uv run alembic upgrade head    # crea o actualiza las tablas (por defecto, SQLit
 uv run ccf-referencia --mes 2026-11   # referencia de retrasos LD (CSV de Trenalia; una vez por mes cerrado)
 uv run ccf-sondeo --una-vez    # una vuelta: pide las fuentes, procesa y guarda
 uv run ccf-sondeo              # una vuelta cada 10 s hasta Ctrl+C (logs JSON; LOG_FORMATO=texto para leerlos)
+uv run ccf-api                 # API en http://127.0.0.1:8000 (documentación interactiva en /docs)
 ```
 
 ## Atribución de datos

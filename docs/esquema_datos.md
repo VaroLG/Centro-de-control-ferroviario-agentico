@@ -211,7 +211,7 @@ de cada decisión: notebook 03. Tabla `alertas`.
 
 ### 6b · UmbralesAlerta y ReferenciaRetraso — configuración de la detección
 - `umbrales_alerta` (clave `segmento`): `aviso_min`, `grave_min` (grave > aviso, CHECK en la base), `actualizado`. Los
-  escribirá la API (fase 4) desde la UI; sin fila, valores por defecto del código. El detector los lee en cada vuelta.
+  escribe la API (`PUT /umbrales/{segmento}`, ADR 0008) desde la UI; sin fila, valores por defecto del código. El detector los lee en cada vuelta.
 - `referencia_retraso` (clave `nivel` + `clave` + `estacion_codigo`): p95 del retraso de un tren (`nivel = tren`, clave =
   código) o de un producto (`nivel = producto`, nombre de Trenalia) en una estación, con `n` (≥ 20) y el `mes` del CSV
   `journeys` de Trenalia (CC BY 4.0). La sustituye entera `uv run ccf-referencia --mes AAAA-MM`; `ccf-sondeo` la carga al

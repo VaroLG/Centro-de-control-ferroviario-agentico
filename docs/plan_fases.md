@@ -10,7 +10,7 @@ Estado: ✅ hecha · 🔄 en curso · ⏳ pendiente
 | 1 | Exploración de datos | ✅ |
 | 2 | Capa de datos | ✅ |
 | 3 | Detección de anomalías | ✅ |
-| 4 | API (FastAPI) | ⏳ |
+| 4 | API (FastAPI) | ✅ |
 | 5 | UI v1: panel de estado | ⏳ |
 | 6 | RAG | ⏳ |
 | 7 | Agentes (LangGraph) + chat | ⏳ |
@@ -83,10 +83,10 @@ Estructura modular, GitHub, uv + uv.lock, decisiones de stack (ADR 0001–0004).
     de ADIF (ideadif.adif.es) responde 403 a todo el dominio y el BOE no da estaciones intermedias. Mejora posible: BOE + red
     de tramos del IDEE (api-features.idee.es).
 
-## 4 · API (FastAPI)
-- Endpoints: `/trenes?segmento=`, `/estaciones`, `/incidencias`, `/alertas`, `/health`.
-- Umbrales de alerta configurables (fase 3): leer y cambiar `umbrales_alerta` (`repositorio.leer_umbrales` / `guardar_umbrales`).
-- Middleware de métricas (peticiones, latencias, errores): primer paso de la monitorización.
+## 4 · API (FastAPI) ✅
+- Endpoints: `/trenes?segmento=`, `/estaciones`, `/incidencias`, `/alertas`, `/health`. ✅ (diseño: ADR 0008)
+- Umbrales de alerta configurables (fase 3): leer y cambiar `umbrales_alerta` (`repositorio.leer_umbrales` / `guardar_umbrales`). ✅ PUT con `X-API-Key`
+- Middleware de métricas (peticiones, latencias, errores): primer paso de la monitorización. ✅ Prometheus en `/metrics`
 - Hecho cuando: la documentación OpenAPI (`/docs`) funciona y hay tests de los endpoints.
 
 ## 5 · UI v1: panel de estado (Streamlit)

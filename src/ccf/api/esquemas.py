@@ -1,0 +1,253 @@
+"""Esquemas de la API: lo que ENTRA y lo que SALE por HTTP (ADR 0008, decisión 1-B).
+
+¿Por qué no devolver los modelos de dominio (`Tren`, `Alerta`...) tal cual?
+- Contrato estable: el dominio puede cambiar (un campo interno nuevo, un renombrado) sin romper a la UI
+  ni a los agentes. Si algo cambia aquí, es un cambio de la API y se ve en el diff de este archivo.
+- Se elige qué se publica: `Tren.retraso_registrado_min` es contabilidad interna de la histéresis y no sale.
+- La evidencia de una `Alerta` sale COMPLETA (con `distancia_km`, `velocidad_aparente_kmh`...): el modelo
+  de dominio la guarda sin esos campos calculados para poder volver a leer la fila de la base.
+- La documentación OpenAPI (/docs) describe exactamente lo que devuelve la API, no la tabla.
+
+Cómo se construyen: `TrenSalida.model_validate(tren)` lee los ATRIBUTOS del objeto de dominio
+(`from_attributes=True`) e ignora los que el esquema no declara. Así no hay que copiar campo a campo.
+
+Convenciones:
+- Salida (`...Salida`): `extra="ignore"` (lo de por defecto) y `from_attributes=True`.
+- Entrada (`...Entrada`): `extra="forbid"`: un campo desconocido en el JSON (p. ej. una errata
+  "avisomin") es un error 422, no algo que se ignora en silencio.
+"""
+
+from __future__ import annotations
+
+from datetime import date, datetime
+from typing import Generic, Literal, TypeVar
+
+from pydantic import BaseModel, ConfigDict, Field, computed_field, model_validator
+
+# La evidencia se REUTILIZA del dominio: es justo el "por qué" estructurado de cada alerta, pensado
+# para la UI y para el agente (fase 7). Duplicar sus seis modelos aquí no aportaría nada.
+from ccf.detection.modelos import Evidencia, Severidad
+from ccf.processing.modelos import Fuente, Segmento
+
+# Mismos valores que el campo `tipo` de las evidencias (test: test_api_esquemas.py lo comprueba).
+# Se declaran aquí como Literal para que /docs muestre un desplegable con los tipos válidos.
+TipoAlerta = Literal["retraso", "corredor", "incidencia", "perdida_seguimiento", "fallo_fuente", "salto_posicion"]
+
+
+class EsquemaSalida(BaseModel):
+    """Base de todo lo que devuelve la API."""
+
+    model_config = ConfigDict(from_attributes=True)
+
+
+# =====================================================================================
+# Trenes
+# =====================================================================================
+
+
+class TrenSalida(EsquemaSalida):
+    """Estado actual de un tren en circulación (una fila de `trenes`, sin campos internos)."""
+
+    id: str = Field(description="'{segmento}-{codigo_tren}-{fecha_salida}', p. ej. 'ld-13946-2026-12-02'")
+    codigo_tren: str
+    segmento: Segmento
+    fecha_salida: date = Field(description="Día (hora de Madrid) de salida desde el origen")
+    trip_id: str | None = None
+    operador: str | None = None
+    producto: str
+    categoria: str | None = None
+    linea: str | None = None
+    nucleo: str | None = None
+    origen_codigo: str
+    origen_nombre: str | None = None
+    destino_codigo: str | None = None
+    destino_nombre: str | None = None
+    ultima_estacion_codigo: str | None = None
+    proxima_estacion_codigo: str | None = None
+    proxima_estacion_nombre: str | None = None
+    proxima_llegada: datetime | None = None
+    anden_proximo: str | None = None
+    lat: float
+    lon: float
+    velocidad_kmh: int | None = None
+    rumbo: int | None = None
+    posicion_estimada: bool
+    posicion_horario: bool = Field(description="True = posición sacada del horario, no de tiempo real")
+    precision_m: int | None = None
+    retraso_min: int | None = Field(None, description="Minutos de retraso; negativo = adelanto")
+    retraso_proyectado_min: int | None = None
+    accesible: bool | None = None
+    material: list[str]
+    obsoleto: bool
+    dato_incompleto: bool
+    visto_por_ultima_vez: datetime | None = None
+    en_marcha: bool | None = None
+    ts_posicion: datetime
+    ts_fuente: datetime
+    ts_ingesta: datetime
+    fuente: Fuente = Field(description="Fuente elegida en la consolidación")
+
+
+class ObservacionSalida(EsquemaSalida):
+    """Lo último que dijo UNA fuente sobre el tren (para comparar fuentes)."""
+
+    fuente: Fuente
+    retraso_min: int | None = None
+    lat: float | None = None
+    lon: float | None = None
+    posicion_estimada: bool | None = None
+    ts_fuente: datetime
+    ts_ingesta: datetime
+
+
+class TrenDetalle(TrenSalida):
+    """Un tren con lo que dice cada fuente por separado."""
+
+    observaciones: list[ObservacionSalida]
+
+
+# =====================================================================================
+# Estaciones e incidencias
+# =====================================================================================
+
+
+class EstacionSalida(EsquemaSalida):
+    codigo: str = Field(description="Código de 5 dígitos, p. ej. '04040'")
+    nombre: str
+    lat: float
+    lon: float
+    ciudad: str | None = None
+    provincia: str | None = None
+    es_cercanias: bool
+    tipo: str | None = None
+    nivel_servicio: int | None = None
+    accesibilidad: int | None = Field(None, description="Escala de la fuente: 0-2")
+
+
+class EstacionAfectadaSalida(EsquemaSalida):
+    nombre: str
+    lat: float | None = None
+    lon: float | None = None
+    codigo: str | None = Field(None, description="None si no se encontró en el catálogo")
+
+
+class IncidenciaSalida(EsquemaSalida):
+    id: str
+    fuente_original: str = Field(description="Atribución: 'ADIF', 'Renfe Cercanías'...")
+    titulo: str
+    texto: str
+    nivel: Literal["info", "aviso", "afecta"]
+    severidad: int | None = None
+    es_obra: bool | None = None
+    segmento: Segmento
+    nucleo: str | None = None
+    lineas: list[str]
+    estaciones: list[EstacionAfectadaSalida]
+    trenes: list[str] = Field(description="Códigos de tren afectados")
+    inicio: datetime | None = None
+    fin: datetime | None = None
+    primera_vez_vista: datetime
+    activa: bool
+    causa: str | None = None
+    efecto: str | None = None
+    url: str | None = None
+    ts_fuente: datetime
+    ts_ingesta: datetime
+
+
+# =====================================================================================
+# Alertas
+# =====================================================================================
+
+
+class AlertaSalida(EsquemaSalida):
+    """Una anomalía detectada (fase 3) con su evidencia completa."""
+
+    id: str
+    tipo: TipoAlerta
+    clave: str = Field(description="Qué afecta: un tren, un corredor, una incidencia...")
+    activa: bool
+    severidad: Severidad = Field(description="La de ahora (o la que tenía al cerrarse)")
+    severidad_max: Severidad = Field(description="La peor que llegó a tener")
+    titulo: str
+    segmento: Segmento | None = Field(None, description="None si afecta a los dos segmentos")
+    nucleo: str | None = None
+    trenes: list[str] = Field(description="Ids de tren afectados")
+    estaciones: list[str]
+    # Unión discriminada por `tipo`: en /docs aparece cada variante con sus campos.
+    evidencia: Evidencia
+    primera_vez: datetime
+    ultima_vez: datetime
+    cerrada_en: datetime | None = None
+
+
+# TypeVar: "un tipo cualquiera, que se fija al usarlo". Pagina[AlertaSalida] es una página de alertas.
+T = TypeVar("T")
+
+
+class Pagina(BaseModel, Generic[T]):
+    """Sobre de paginación (ADR 0008, decisión 4-B): la página pedida + cuántas hay en total."""
+
+    total: int = Field(description="Cuántos elementos cumplen los filtros (todas las páginas)")
+    limit: int
+    offset: int
+    items: list[T]
+
+
+# =====================================================================================
+# Umbrales de alerta
+# =====================================================================================
+
+LIMITE_UMBRAL_MIN = 1440  # 24 h: un umbral mayor no tiene sentido y casi seguro es una errata
+
+
+class UmbralesSalida(EsquemaSalida):
+    segmento: Segmento
+    aviso_min: int
+    grave_min: int
+    actualizado: datetime | None = Field(None, description="Cuándo se cambió; None = valores por defecto")
+
+    # @computed_field: sale en el JSON y en /docs, pero se deduce de `actualizado` (no puede contradecirlo).
+    @computed_field
+    @property
+    def por_defecto(self) -> bool:
+        return self.actualizado is None
+
+
+class UmbralesEntrada(BaseModel):
+    """Cuerpo de PUT /umbrales/{segmento}. `actualizado` no se pide: lo pone el servidor."""
+
+    model_config = ConfigDict(
+        extra="forbid",
+        # Ejemplo que /docs rellena al pulsar "Try it out".
+        json_schema_extra={"examples": [{"aviso_min": 30, "grave_min": 60}]},
+    )
+
+    aviso_min: int = Field(ge=1, le=LIMITE_UMBRAL_MIN, description="Minutos a partir de los que se avisa")
+    grave_min: int = Field(ge=1, le=LIMITE_UMBRAL_MIN, description="Minutos a partir de los que es grave")
+
+    @model_validator(mode="after")
+    def _grave_por_encima_de_aviso(self) -> UmbralesEntrada:
+        # La misma regla que UmbralesAlerta y que el CHECK de la tabla, comprobada ANTES de tocar la base:
+        # así el cliente recibe un 422 claro en vez de un 500 por la restricción de la base.
+        if self.grave_min <= self.aviso_min:
+            raise ValueError("grave_min debe ser mayor que aviso_min")
+        return self
+
+
+# =====================================================================================
+# Salud
+# =====================================================================================
+
+
+class Salud(BaseModel):
+    """Respuesta de /health."""
+
+    estado: Literal["ok", "sin_datos", "datos_antiguos", "error"] = Field(
+        description=(
+            "ok: base accesible y datos recientes · sin_datos: el sondeo nunca ha escrito · "
+            "datos_antiguos: hace demasiado que no llega nada · error: la base no responde (HTTP 503)"
+        )
+    )
+    ultima_actualizacion: datetime | None = Field(None, description="Último dato bueno de alguna fuente")
+    antiguedad_s: float | None = Field(None, description="Segundos desde la última actualización")

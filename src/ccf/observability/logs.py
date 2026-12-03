@@ -23,7 +23,9 @@ from typing import Any
 from ccf.config import log_formato, log_nivel
 
 # Atributos que todo LogRecord trae de serie. Lo que NO esté aquí vino en `extra=` y se añade al JSON.
-_ESTANDAR = set(vars(logging.LogRecord("", 0, "", 0, "", None, None))) | {"message", "asctime", "taskName"}
+# `color_message`: copia con códigos de color ANSI que uvicorn (la API, fase 4) añade a sus mensajes; en un
+# JSON solo sería ruido, así que se trata como atributo estándar y no sale.
+_ESTANDAR = set(vars(logging.LogRecord("", 0, "", 0, "", None, None))) | {"message", "asctime", "taskName", "color_message"}
 
 
 class FormatoJSON(logging.Formatter):

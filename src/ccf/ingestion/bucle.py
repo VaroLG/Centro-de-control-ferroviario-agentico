@@ -35,12 +35,9 @@ from collections.abc import Callable
 from dataclasses import dataclass, field
 from datetime import UTC, date, datetime, timedelta
 
-from alembic.config import Config
-from alembic.runtime.migration import MigrationContext
-from alembic.script import ScriptDirectory
 from sqlalchemy import Engine, select
 
-from ccf.config import user_agent
+from ccf.config import cargar_env, user_agent
 from ccf.detection.ciclo import ciclo_de_vida
 from ccf.detection.detector import detectar_alertas
 from ccf.detection.referencia import Referencias
@@ -72,7 +69,7 @@ from ccf.processing.normalizacion import (
 )
 from ccf.processing.vigencia import plan_cancelaciones, plan_incidencias
 from ccf.storage import tablas
-from ccf.storage.conexion import crear_motor
+from ccf.storage.conexion import comprobar_esquema, crear_motor
 from ccf.storage.repositorio import (
     aplicar_plan,
     de_fila,
@@ -142,20 +139,6 @@ class Resumen:
 # =====================================================================================
 # Preparación
 # =====================================================================================
-
-
-def comprobar_esquema(motor: Engine) -> None:
-    """Falla con un mensaje claro si la base no está en la última migración (no migra por su cuenta)."""
-    config = Config()
-    config.set_main_option("script_location", "migraciones")
-    cabeza = ScriptDirectory.from_config(config).get_current_head()
-    with motor.connect() as con:
-        actual = MigrationContext.configure(con).get_current_revision()
-    if actual != cabeza:
-        raise SystemExit(
-            f"La base está en la migración {actual!r} y el código espera {cabeza!r}. "
-            "Ejecuta primero: uv run alembic upgrade head"
-        )
 
 
 def recuperar_memoria(motor: Engine) -> Memoria:
@@ -420,6 +403,7 @@ def main(argv: list[str] | None = None) -> None:
     parser = argparse.ArgumentParser(prog="ccf-sondeo", description="Sondea las fuentes y actualiza la base.")
     parser.add_argument("--una-vez", action="store_true", help="hace una sola vuelta y termina")
     args = parser.parse_args(argv)
+    cargar_env()  # .env -> variables de entorno (antes de leer cualquier ajuste)
     configurar_logging()
 
     motor = crear_motor()
