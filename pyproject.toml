@@ -25,6 +25,13 @@ ccf-sondeo = "ccf.ingestion.bucle:main"
 ccf-referencia = "ccf.detection.referencia:main"
 # `uv run ccf-api`: API FastAPI en http://127.0.0.1:8000 (documentación en /docs) (src/ccf/api/app.py)
 ccf-api = "ccf.api.app:main"
+# `uv run ccf-ui`: panel Streamlit en http://localhost:8501; necesita el extra `ui` (src/ccf/ui/lanzador.py)
+ccf-ui = "ccf.ui.lanzador:main"
+
+[project.optional-dependencies]
+ui = [
+    "streamlit>=1.68", # panel web de la UI (fase 5): `uv sync --extra ui` y `uv run ccf-ui` (ADR 0009)
+]
 
 [dependency-groups]
 # Solo para desarrollo: `uv sync` las instala por defecto, no entran en la imagen de producción.

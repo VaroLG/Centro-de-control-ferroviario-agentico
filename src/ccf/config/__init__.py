@@ -84,3 +84,17 @@ def api_host() -> str:
 
 def api_puerto() -> int:
     return int(os.environ.get("CCF_API_PUERTO") or 8000)
+
+
+# --- UI (ccf/ui, fase 5) ------------------------------------------------------------------------
+def api_url() -> str:
+    """Dirección base de la API a la que habla la UI (la UI es solo cliente, ADR 0004).
+
+    Se quita la barra final para poder concatenar rutas ("/estado") sin que salga "//estado".
+    """
+    return (os.environ.get("CCF_API_URL") or "http://127.0.0.1:8000").rstrip("/")
+
+
+def ui_refresco_s() -> float:
+    """Cada cuántos segundos se vuelve a pedir el estado a la API (refresco automático del panel)."""
+    return float(os.environ.get("CCF_UI_REFRESCO_S") or 10)

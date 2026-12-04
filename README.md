@@ -20,7 +20,7 @@ Plan de desarrollo por fases: [docs/plan_fases.md](docs/plan_fases.md)
 | Agentes + guardrails | `src/ccf/agents` | ⏳ pendiente |
 | RAG | `src/ccf/rag`, `data/knowledge_base` | ⏳ pendiente |
 | API (FastAPI) | `src/ccf/api` | ✅ fase 4 (`ccf-api`; documentación en `/docs`, métricas en `/metrics`) |
-| UI Streamlit (panel + consulta) | `src/ccf/ui` | ⏳ pendiente |
+| UI Streamlit (panel + consulta) | `src/ccf/ui` | ✅ fase 5: panel (`ccf-ui`, http://localhost:8501) |
 | Monitorización | `src/ccf/observability`, `monitoring/` | ⏳ pendiente |
 | Contenedores (opcional) | `docker/` | ⏳ pendiente |
 | CI/CD e IaC (opcional) | `.github/workflows`, `infra/terraform` | ⏳ pendiente |
@@ -70,6 +70,13 @@ uv run ccf-referencia --mes 2026-11   # referencia de retrasos LD (CSV de Trenal
 uv run ccf-sondeo --una-vez    # una vuelta: pide las fuentes, procesa y guarda
 uv run ccf-sondeo              # una vuelta cada 10 s hasta Ctrl+C (logs JSON; LOG_FORMATO=texto para leerlos)
 uv run ccf-api                 # API en http://127.0.0.1:8000 (documentación interactiva en /docs)
+```
+
+Panel (fase 5, ADR 0009). Necesita el extra `ui` (Streamlit) y, en otras dos terminales, `ccf-sondeo` y `ccf-api`:
+
+```bash
+uv sync --extra ui             # instala Streamlit (un `uv sync` normal lo vuelve a quitar)
+uv run ccf-ui                  # panel en http://localhost:8501 (CCF_API_URL y CCF_UI_REFRESCO_S en .env)
 ```
 
 ## Atribución de datos

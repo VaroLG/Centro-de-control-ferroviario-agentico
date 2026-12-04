@@ -11,7 +11,7 @@ Estado: ✅ hecha · 🔄 en curso · ⏳ pendiente
 | 2 | Capa de datos | ✅ |
 | 3 | Detección de anomalías | ✅ |
 | 4 | API (FastAPI) | ✅ |
-| 5 | UI v1: panel de estado | ⏳ |
+| 5 | UI v1: panel de estado | ✅ |
 | 6 | RAG | ⏳ |
 | 7 | Agentes (LangGraph) + chat | ⏳ |
 | 8 | Monitorización | ⏳ |
@@ -89,7 +89,7 @@ Estructura modular, GitHub, uv + uv.lock, decisiones de stack (ADR 0001–0004).
 - Middleware de métricas (peticiones, latencias, errores): primer paso de la monitorización. ✅ Prometheus en `/metrics`
 - Hecho cuando: la documentación OpenAPI (`/docs`) funciona y hay tests de los endpoints.
 
-## 5 · UI v1: panel de estado (Streamlit)
+## 5 · UI v1: panel de estado (Streamlit) ✅ (cerrada 2026-12-04; diseño: docs/diseno_ui.md, ADR 0009)
 - Pestañas LD/MD y Cercanías: mapa, retrasos, incidencias. Zona común: alertas.
 - De la fase 3: editar los umbrales de aviso/grave por segmento; filtro de vista "retraso ≥ X min" (no crea alertas);
   poder ocultar las alertas info.

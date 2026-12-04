@@ -1,5 +1,5 @@
 # Centro de Control Ferroviario — ESTADO
-Actualizado: 2026-12-03
+Actualizado: 2026-12-03 (fase 5)
 
 ## Cómo trabajamos
 - Una conversación por fase. Al cerrar una fase, Claude recuerda cambiar de conversación y da el mensaje de arranque (plantilla en docs/plan_fases.md).
@@ -11,7 +11,7 @@ Práctica del Máster IA (Programación avanzada y entornos de IA). Centro de co
 con IA agéntica: datos en tiempo real + detección de anomalías + agentes con RAG + UI + monitorización.
 
 ## Objetivo actual
-Fases 0-4 ✅ (fase 4 cerrada el 2026-12-03). Siguiente: fase 5 (UI v1 en Streamlit), en conversación nueva.
+Fases 0-5 ✅ (fase 5 cerrada el 2026-12-04, probada por Álvaro con datos reales). Siguiente: fase 6 (RAG), en conversación nueva.
 
 ## Decisiones tomadas (detalle: docs/esquema_datos.md "Implementación" y §6, plan_fases §3, notebooks 02 y 03)
 - 2026-12-01 · Python, src layout, paquete `ccf`; detección determinista separada de los agentes; agentes solo lectura
@@ -23,17 +23,23 @@ Fases 0-4 ✅ (fase 4 cerrada el 2026-12-03). Siguiente: fase 5 (UI v1 en Stream
   severidad + severidad_max, gracia 2 min; umbrales de retraso por segmento en tabla (LD 30/60, Cercanías 15/30) + "inusual"
 - 2026-12-03 · API (ADR 0008): esquemas propios · `/alertas` con estado/filtros y sobre {total, limit, offset, items} ·
   PUT umbrales con `X-API-Key` (CCF_API_KEY; sin ella, 503) · monitorización Prometheus + Grafana: /metrics (ruta = plantilla)
+- 2026-12-03 · UI (ADR 0009, docs/diseno_ui.md D1-D24): paquete ccf/ui por capas + cliente tipado ccf/cliente_api.py (lo
+  reutilizarán los agentes) · Streamlit ≥1.68 en extra `ui` · refresco por fragmentos 10 s · pestañas perezosas · mapa
+  en directo con zoom (key + vista fija) · Cercanías por núcleo · panel lateral del tren · alertas con salto al tren
+  (seleccionar_tren + st.rerun(scope="app"); lo usará el chat) · clave del PUT pedida en el panel, solo en la sesión
 
 ## Estado
 - Real 2026-12-03: 36 min → 161 alertas; `ccf-api` probada con una copia de esa base (endpoints, PUT 401/200, /metrics).
-- 394 tests, ruff limpio. 4 migraciones. CI en verde (fase 2; fases 3-4 se comprueban al subirlas). `.env` ya se carga.
+- 503 tests, ruff limpio. 4 migraciones. CI instala el extra `ui`. Panel probado en Chrome sin pantalla con datos inventados
+  (clic en tren, salto desde alerta, núcleo persistente); probado también con datos reales (2026-12-04).
 - Pendientes menores: /stops rechazados (diagnosticar con `error=` si reaparecen);
-  núcleo "45" sin traducir en NUCLEOS; corredor por línea oficial RFIG (BOE + red del IDEE) si hace falta.
+  núcleo "45" sin traducir en NUCLEOS; corredor por línea oficial RFIG (BOE + red del IDEE) si hace falta;
+  núcleo con dos nombres (Tren "Madrid" / Incidencia "madrid"): unificar en la normalización; menores de la UI en
+  docs/diseno_ui.md §7b (encuadre no se recalcula al quitar el filtro; PUT con respuesta rara dice "error (200)").
 
 ## Próximo paso concreto
-Fase 5 (UI v1 Streamlit): pestañas LD/MD y Cercanías (mapa, retrasos, incidencias) + alertas comunes; editar umbrales
-(PUT con X-API-Key); filtro "retraso ≥ X"; ocultar alertas info (severidad_min=aviso). Solo consume la API.
-Leer: plan_fases §5, ADR 0004 y 0008, src/ccf/api/esquemas.py (lo que devuelve la API).
+Fase 6 (RAG) en conversación nueva: diseñar el RAG sobre la documentación de procedimientos. La UI se irá
+retocando hacia la versión final en fases posteriores (el chat entra en la fase 7).
 
 ## Mapa de archivos
 - Repo: https://github.com/VaroLG/Centro-de-control-ferroviario-agentico · README.md → visión general y puesta en marcha
@@ -45,6 +51,8 @@ Leer: plan_fases §5, ADR 0004 y 0008, src/ccf/api/esquemas.py (lo que devuelve 
   incidencia, seguimiento, salto, ciclo (abrir/actualizar/cerrar), referencia (ccf-referencia)
 - src/ccf/storage/ → tablas, tipos, conexion (+ comprobar_esquema), repositorio · alembic.ini + migraciones/ · observability/logs.py
 - src/ccf/api/ → app (crear_app, ccf-api), dependencias (conexión, reloj, clave), esquemas, metricas (/metrics), rutas/
+- src/ccf/cliente_api.py → cliente HTTP tipado de la API · src/ccf/ui/ → app, conexion, estado (selección), mapa_logica,
+  lanzador (ccf-ui), vistas/ (salud, barra_lateral, pestana, mapa, tablas, panel_tren, alertas) · docs/plan_ui.md
 - notebooks/02 → decisiones fase 2 · notebooks/03 → decisiones fase 3 (§1-7) · tests/fixtures/ → respuestas reales recortadas
 
 ## Datos y recursos
@@ -63,3 +71,7 @@ Leer: plan_fases §5, ADR 0004 y 0008, src/ccf/api/esquemas.py (lo que devuelve 
 - El documento explicativo lo redacta Álvaro, no la IA (requisito de la entrega).
 - Tests de la API: SQLite en memoria con StaticPool + check_same_thread=False (las rutas def corren en otro hilo).
 - En la VM, `pkill -f ccf-api` mata también el propio shell: parar el servidor por PID.
+- Streamlit: un `uv sync` sin `--extra ui` desinstala Streamlit. Mapa pydeck SIN key o con vista inicial que cambia =
+  el zoom salta en cada refresco. Una key de widget dentro de una pestaña perezosa se BORRA si la pestaña no se dibuja
+  (por eso el núcleo usa clave espejo). Un callback dentro de un fragmento solo re-ejecuta el fragmento: para cambiar
+  de pestaña hace falta st.rerun(scope="app"). AppTest no simula clics en pydeck ni filas de st.dataframe.
