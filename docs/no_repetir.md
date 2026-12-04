@@ -1,0 +1,30 @@
+# No repetir — trampas ya resueltas, por área
+Se lee cuando se toca el área correspondiente (ESTADO.md solo guarda las que afectan a todo el trabajo).
+
+## Fuentes de datos (ingesta)
+- updatedAt de Radar se renueva aunque el tren esté congelado: mirar `stale` + detector. El mismo número puede ser Cercanías y MD.
+- La fecha del tripId LD de Renfe y el launchingDate de Radar no son la del tren. Radar manda códigos vacíos (""): vacio_a_none.
+- Ninguna fuente da trenes de Iryo (Trenalia no tiene su horario, confirmado 2026-12-04); los de Ouigo son posición por horario.
+
+## Detección
+- Los `aparece` de la 1.ª vuelta incluyen todos los trenes: no contar alertas/h con ellos.
+
+## Base de datos
+- Alembic NO detecta cambios en CHECK (migración a mano; por eso `alertas.tipo` no lleva CHECK). Ejecutar desde la raíz.
+
+## API
+- Tests: SQLite en memoria con StaticPool + check_same_thread=False (las rutas def corren en otro hilo).
+- En la VM, `pkill -f ccf-api` mata también el propio shell: parar el servidor por PID.
+
+## UI (Streamlit)
+- Un `uv sync` sin `--extra ui` desinstala Streamlit.
+- Mapa pydeck SIN key o con vista inicial que cambia = el zoom salta en cada refresco.
+- Una key de widget dentro de una pestaña perezosa se BORRA si la pestaña no se dibuja (por eso el núcleo usa clave espejo).
+- Un callback dentro de un fragmento solo re-ejecuta el fragmento: para cambiar de pestaña hace falta st.rerun(scope="app").
+- AppTest no simula clics en pydeck ni filas de st.dataframe.
+
+## RAG
+- XML del BOE: hay artículos con dos redacciones en la versión vigente (2.1.2.7) y artículos derogados (LSF art. 72); ver diseno_rag R3.
+- La web de Ouigo redirige todo a su web de venta: usar la copia de archive.org (README de knowledge_base).
+- Iryo (condiciones) y Renfe (puntualidad) esconden texto en desplegables: Ctrl+P no basta; guardar HTML o abrirlos antes.
+- Las webs de Ouigo e Iryo se montan con JavaScript: Invoke-WebRequest descarga la página vacía.
