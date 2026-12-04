@@ -15,6 +15,10 @@ htmlcov/
 data/raw/*
 data/processed/*
 data/vectorstore/*
+# Textos de operadores que no permiten redistribución (solo en local; ver data/knowledge_base/README.md)
+data/knowledge_base/renfe/
+data/knowledge_base/ouigo/
+data/knowledge_base/iryo/
 # Base de datos local por defecto (sqlite:///data/ccf.db) y sus ficheros de WAL
 data/*.db
 data/*.db-wal

@@ -12,7 +12,7 @@ Estado: ✅ hecha · 🔄 en curso · ⏳ pendiente
 | 3 | Detección de anomalías | ✅ |
 | 4 | API (FastAPI) | ✅ |
 | 5 | UI v1: panel de estado | ✅ |
-| 6 | RAG | ⏳ |
+| 6 | RAG | 🔄 |
 | 7 | Agentes (LangGraph) + chat | ⏳ |
 | 8 | Monitorización | ⏳ |
 | 9 | Contenedores (opcional) | ⏳ |
@@ -96,7 +96,7 @@ Estructura modular, GitHub, uv + uv.lock, decisiones de stack (ADR 0001–0004).
 - Solo consume la API.
 - Hecho cuando: el panel se refresca solo y muestra datos reales.
 
-## 6 · RAG
+## 6 · RAG 🔄 (diseño aprobado 2026-12-04: docs/diseno_rag.md, ADR 0010)
 - Elegir documentos (procedimientos y protocolos públicos de Adif/Renfe; anotar fuente y licencia).
 - Troceado, embeddings, base vectorial, recuperación con cita (documento + sección/página).
 - Evaluación mínima: preguntas de prueba con la respuesta esperada.

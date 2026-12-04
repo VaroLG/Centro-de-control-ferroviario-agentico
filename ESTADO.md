@@ -1,5 +1,5 @@
 # Centro de Control Ferroviario — ESTADO
-Actualizado: 2026-12-03 (fase 5)
+Actualizado: 2026-12-04 (fase 6, diseño)
 
 ## Cómo trabajamos
 - Una conversación por fase. Al cerrar una fase, Claude recuerda cambiar de conversación y da el mensaje de arranque (plantilla en docs/plan_fases.md).
@@ -11,7 +11,7 @@ Práctica del Máster IA (Programación avanzada y entornos de IA). Centro de co
 con IA agéntica: datos en tiempo real + detección de anomalías + agentes con RAG + UI + monitorización.
 
 ## Objetivo actual
-Fases 0-5 ✅ (fase 5 cerrada el 2026-12-04, probada por Álvaro con datos reales). Siguiente: fase 6 (RAG), en conversación nueva.
+Fases 0-5 ✅. Fase 6 (RAG) 🔄: diseño aprobado (docs/diseno_rag.md R1-R13, ADR 0010). Falta implementarla.
 
 ## Decisiones tomadas (detalle: docs/esquema_datos.md "Implementación" y §6, plan_fases §3, notebooks 02 y 03)
 - 2026-12-01 · Python, src layout, paquete `ccf`; detección determinista separada de los agentes; agentes solo lectura
@@ -27,6 +27,9 @@ Fases 0-5 ✅ (fase 5 cerrada el 2026-12-04, probada por Álvaro con datos reale
   reutilizarán los agentes) · Streamlit ≥1.68 en extra `ui` · refresco por fragmentos 10 s · pestañas perezosas · mapa
   en directo con zoom (key + vista fija) · Cercanías por núcleo · panel lateral del tren · alertas con salto al tren
   (seleccionar_tren + st.rerun(scope="app"); lo usará el chat) · clave del PUT pedida en el panel, solo en la sesión
+- 2026-12-04 · RAG (ADR 0010, diseno_rag R1-R13): un chatbot para técnicos y viajeros · 7 documentos (RCF, LSF, UE 2021/782,
+  Renfe CCGT + puntualidad, Ouigo, Iryo) · troceado por estructura · bge-m3 local tras interfaz · BM25 vs disperso en
+  notebook 06 · Qdrant embebido · 20+20 → RRF → bge-reranker-v2-m3 → 5, umbral de rechazo · 76 preguntas de evaluación
 
 ## Estado
 - Real 2026-12-03: 36 min → 161 alertas; `ccf-api` probada con una copia de esa base (endpoints, PUT 401/200, /metrics).
@@ -36,10 +39,13 @@ Fases 0-5 ✅ (fase 5 cerrada el 2026-12-04, probada por Álvaro con datos reale
   núcleo "45" sin traducir en NUCLEOS; corredor por línea oficial RFIG (BOE + red del IDEE) si hace falta;
   núcleo con dos nombres (Tren "Madrid" / Incidencia "madrid"): unificar en la normalización; menores de la UI en
   docs/diseno_ui.md §7b (encuadre no se recalcula al quitar el filtro; PUT con respuesta rara dice "error (200)").
+- Fase 7: ninguna fuente da trenes de Iryo (Trenalia sin horario de Iryo, confirmado 2026-12-04); Ouigo solo con posición
+  por horario. Meter horarios GTFS de Iryo/Ouigo (¿NAP?) y de Renfe (frecuencias, cadencias).
 
 ## Próximo paso concreto
-Fase 6 (RAG) en conversación nueva: diseñar el RAG sobre la documentación de procedimientos. La UI se irá
-retocando hacia la versión final en fases posteriores (el chat entra en la fase 7).
+Fase 6 en conversación nueva: plan de implementación desde docs/diseno_rag.md (cargadores → troceado → índice →
+búsqueda → notebook 06 → tests). Commit del diseño pendiente si no se hizo (lo hace Álvaro).
+La UI se irá retocando en fases posteriores (el chat entra en la fase 7).
 
 ## Mapa de archivos
 - Repo: https://github.com/VaroLG/Centro-de-control-ferroviario-agentico · README.md → visión general y puesta en marcha
@@ -53,6 +59,7 @@ retocando hacia la versión final en fases posteriores (el chat entra en la fase
 - src/ccf/api/ → app (crear_app, ccf-api), dependencias (conexión, reloj, clave), esquemas, metricas (/metrics), rutas/
 - src/ccf/cliente_api.py → cliente HTTP tipado de la API · src/ccf/ui/ → app, conexion, estado (selección), mapa_logica,
   lanzador (ccf-ui), vistas/ (salud, barra_lateral, pestana, mapa, tablas, panel_tren, alertas) · docs/plan_ui.md
+- docs/diseno_rag.md + ADR 0010 → diseño del RAG · data/knowledge_base/ (README: origen y licencia) · data/evaluacion/preguntas_rag.yaml
 - notebooks/02 → decisiones fase 2 · notebooks/03 → decisiones fase 3 (§1-7) · tests/fixtures/ → respuestas reales recortadas
 
 ## Datos y recursos
@@ -75,3 +82,7 @@ retocando hacia la versión final en fases posteriores (el chat entra en la fase
   el zoom salta en cada refresco. Una key de widget dentro de una pestaña perezosa se BORRA si la pestaña no se dibuja
   (por eso el núcleo usa clave espejo). Un callback dentro de un fragmento solo re-ejecuta el fragmento: para cambiar
   de pestaña hace falta st.rerun(scope="app"). AppTest no simula clics en pydeck ni filas de st.dataframe.
+- RAG: la web de Ouigo redirige todo a su web de venta (usar copia de archive.org); Iryo y Renfe puntualidad esconden
+  texto en desplegables (Ctrl+P no basta: HTML o abrir desplegables). La VM no llega a Hugging Face (modelos en el
+  equipo de Álvaro). XML del BOE: artículos duplicados y derogados (ver diseno_rag R3).
+- git commit desde la VM deja .lock (sin permiso de borrado): los commits los hace Álvaro o se pide permiso.
