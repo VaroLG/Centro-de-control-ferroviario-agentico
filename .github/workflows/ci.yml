@@ -18,11 +18,12 @@ jobs:
         with:
           enable-cache: true
 
+      # Extra `rag`: lectores de PDF y HTML (pequeños). Los modelos no se instalan ni se descargan en CI.
       - name: Instalar dependencias (exactas, de uv.lock)
-        run: uv sync --frozen
+        run: uv sync --frozen --extra rag
 
       - name: Linter (ruff, versión fijada en pyproject)
         run: uv run ruff check .
 
       - name: Tests
-        run: uv run pytest -q
+        run: uv run pytest -q -m "not lento"

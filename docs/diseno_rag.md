@@ -74,8 +74,10 @@ y disperso con nombre en la misma colección, filtros por campos. En la fase 9 s
 
 **R8 · Búsqueda [Á].** 20 candidatos por la vía densa + 20 por la léxica → fusión **RRF** en Qdrant → reordenación
 con **`BAAI/bge-reranker-v2-m3`** (local) → **5** fragmentos. Rechazo si la mejor puntuación de la reordenación
-queda bajo un umbral calibrado en el notebook. Filtros: solo vigentes por defecto (se puede incluir lo
-derogado); operador opcional (lo usará el agente).
+queda bajo un umbral calibrado en el notebook. Filtros: ~~solo vigentes por defecto~~ → **los derogados salen por
+defecto, marcados con vigente = false** (cambio del 2026-12-04 al evaluar T11: no hay texto antiguo en el índice,
+los caducados no se indexan y de un derogado solo queda "(Derogado)"); `solo_vigentes` los excluye. Operador
+opcional (lo usará el agente): sus condiciones + las normas generales (BOE, UE).
 
 **R9 · Evaluación [Á].** `data/evaluacion/preguntas_rag.yaml`: 76 preguntas (32 viajero, 32 técnicas, 12 fuera del
 corpus), cada una con sus secciones de referencia. Métricas: **Recall@5** (principal), MRR, nDCG@5 y tasa de

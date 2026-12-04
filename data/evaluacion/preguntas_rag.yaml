@@ -10,7 +10,7 @@
 #   tipo:    viajero | tecnico | fuera_de_corpus
 #   estilo:  coloquial (prueba la parte semántica) | terminos_exactos (siglas, números: prueba la parte léxica) | directa
 #   referencias: [{doc, seccion}] → doc = clave de `documentos`; seccion = artículo / apartado / título del desplegable.
-#                Los identificadores se alinearán con los que genere el troceado.
+#                Alineados con los ids del troceado el 2026-12-04 (formato en src/ccf/rag/modelos.py).
 #   respuesta_esperada: resumen propio de lo que dice el texto (comprobado leyéndolo, no de memoria).
 
 documentos:
@@ -41,7 +41,7 @@ preguntas:
     tipo: viajero
     estilo: directa
     referencias:
-      - {doc: renfe_ccgt, seccion: "Título IX · 2.1 Cancelación del viaje"}
+      - {doc: renfe_ccgt, seccion: "Título IX · 2.1"}
       - {doc: ue, seccion: "art. 18"}
     respuesta_esperada: >
       Sí: puede elegir reintegro o viajar en otro tren/otro modo en condiciones equivalentes (o en otra fecha).
@@ -52,7 +52,7 @@ preguntas:
     tipo: viajero
     estilo: directa
     referencias:
-      - {doc: renfe_ccgt, seccion: "Título IX · 2.4 Garantía de enlace"}
+      - {doc: renfe_ccgt, seccion: "Título IX · 2.4"}
       - {doc: renfe_puntualidad, seccion: "Billetes integrados"}
       - {doc: ue, seccion: "art. 18"}
     respuesta_esperada: >
@@ -65,7 +65,7 @@ preguntas:
     estilo: coloquial
     referencias:
       - {doc: ue, seccion: "art. 20"}
-      - {doc: renfe_ccgt, seccion: "Título IX · 2 (asistencia con retraso > 60 min)"}
+      - {doc: renfe_ccgt, seccion: "Título IX · 2"}
     respuesta_esperada: >
       Con retraso de al menos 60 min la empresa debe ofrecer gratis comidas y refrigerios adecuados a la espera,
       alojamiento si hace falta pasar la noche y, si el tren queda bloqueado, transporte a una estación.
@@ -110,7 +110,7 @@ preguntas:
     tipo: viajero
     estilo: coloquial
     referencias:
-      - {doc: renfe_ccgt, seccion: "Título VII · Capítulo 1 Viaje con animales de compañía"}
+      - {doc: renfe_ccgt, seccion: "Título VII · 1"}
     respuesta_esperada: >
       Sí, según las condiciones comerciales de cada servicio (Renfe puede limitarlo avisando antes de la compra);
       el animal va siempre bajo control y responsabilidad de su dueño. Hay casos con perros de hasta 40 kg.
@@ -120,7 +120,7 @@ preguntas:
     tipo: viajero
     estilo: coloquial
     referencias:
-      - {doc: renfe_ccgt, seccion: "Título VII · 2.1 Bicicletas y otros elementos de movilidad individual"}
+      - {doc: renfe_ccgt, seccion: "Título VII · 2.1"}
       - {doc: ue, seccion: "art. 6"}
     respuesta_esperada: >
       Solo donde se permita expresamente para ciertos servicios o trenes (a veces con pago), si es fácil de manejar
@@ -131,7 +131,7 @@ preguntas:
     tipo: viajero
     estilo: directa
     referencias:
-      - {doc: renfe_ccgt, seccion: "Título V Condiciones de viaje para menores"}
+      - {doc: renfe_ccgt, seccion: "Título V"}
     respuesta_esperada: >
       En AV-LD, LD y AV-MD los menores de 14 años deben ir acompañados de un adulto; hay un servicio de menores
       que viajan solos bajo supervisión del personal en determinados trenes.
@@ -141,7 +141,7 @@ preguntas:
     tipo: viajero
     estilo: coloquial
     referencias:
-      - {doc: renfe_ccgt, seccion: "Título VI Condiciones de viaje para personas con discapacidad o movilidad reducida"}
+      - {doc: renfe_ccgt, seccion: "Título VI"}
       - {doc: ue, seccion: "art. 23"}
       - {doc: ue, seccion: "art. 24"}
     respuesta_esperada: "Hay asistencia en estaciones y a bordo; debe notificarse con antelación (condiciones del art. 24 UE y Título VI de Renfe)."
@@ -151,7 +151,7 @@ preguntas:
     tipo: viajero
     estilo: coloquial
     referencias:
-      - {doc: renfe_ccgt, seccion: "Título VIII · 3.2 Penalizaciones por viajar sin título de transporte válido"}
+      - {doc: renfe_ccgt, seccion: "Título VIII · 3.2"}
     respuesta_esperada: "Pagar el billete a tarifa general más gastos de gestión y una penalización de 100 € en Cercanías (300 € AV-LD/LD, 200 € AV-MD y MD)."
 
   - id: V14
@@ -167,7 +167,7 @@ preguntas:
     tipo: viajero
     estilo: directa
     referencias:
-      - {doc: renfe_ccgt, seccion: "Título IX · 2.1 Cancelación del viaje"}
+      - {doc: renfe_ccgt, seccion: "Título IX · 2.1"}
     respuesta_esperada: >
       Si el servicio se suprime o paraliza al menos una hora: cobrar el importe íntegro, usar el billete cuando se
       pueda hacer el viaje, o viajar en otros modos que habilite Renfe.
@@ -203,7 +203,7 @@ preguntas:
     tipo: viajero
     estilo: directa
     referencias:
-      - {doc: renfe_ccgt, seccion: "Título IX · 2 (cancelación, interrupción y retrasos)"}
+      - {doc: renfe_ccgt, seccion: "Título IX · 2"}
     respuesta_esperada: "No: no hay derecho a indemnización si Renfe informó del retraso antes de la compra (ni si dura menos de 60 min)."
 
   - id: V20
@@ -211,7 +211,7 @@ preguntas:
     tipo: viajero
     estilo: coloquial
     referencias:
-      - {doc: renfe_ccgt, seccion: "Título IX · 2.2 Interrupción del viaje"}
+      - {doc: renfe_ccgt, seccion: "Título IX · 2.2"}
       - {doc: ue, seccion: "art. 20"}
     respuesta_esperada: >
       Sí, si es físicamente posible: Renfe debe llevar a los viajeros a la estación de origen, a otra alternativa o
@@ -222,7 +222,7 @@ preguntas:
     tipo: viajero
     estilo: directa
     referencias:
-      - {doc: renfe_ccgt, seccion: "Título IX · 2.3 Retrasos"}
+      - {doc: renfe_ccgt, seccion: "Título IX · 2.3"}
     respuesta_esperada: "Sí: cambio sin gastos a otro tren u otra fecha, reintegro del viaje no realizado, o seguir en el mismo tren."
 
   - id: V22
@@ -260,7 +260,7 @@ preguntas:
     tipo: viajero
     estilo: directa
     referencias:
-      - {doc: renfe_ccgt, seccion: "Título III · 4.1 Formas y medios de pago"}
+      - {doc: renfe_ccgt, seccion: "Título III · 4.1"}
     respuesta_esperada: "Sí: se admiten metálico, tarjetas, puntos del programa de fidelización de Renfe y otras formas reguladas."
 
   - id: V26
@@ -268,7 +268,7 @@ preguntas:
     tipo: viajero
     estilo: coloquial
     referencias:
-      - {doc: renfe_ccgt, seccion: "Título VII · Equipaje"}
+      - {doc: renfe_ccgt, seccion: "Título VII · 2"}
     respuesta_esperada: "No: está prohibido llevar materiales que puedan explotar o inflamarse, o bultos peligrosos."
 
   - id: V27
@@ -276,8 +276,8 @@ preguntas:
     tipo: viajero
     estilo: coloquial
     referencias:
-      - {doc: renfe_ccgt, seccion: "Título VIII · 3.3 Inadmisión de viajeros"}
-      - {doc: renfe_ccgt, seccion: "Título VII · 2.1 Bicicletas y otros elementos de movilidad individual"}
+      - {doc: renfe_ccgt, seccion: "Título VIII · 3.3"}
+      - {doc: renfe_ccgt, seccion: "Título VII · 2.1"}
     respuesta_esperada: >
       Los vehículos a motor están prohibidos; los patinetes y otros vehículos de movilidad personal se admiten si tienen
       etiqueta identificativa, marcaje de fábrica y seguro exigidos, en los términos de las condiciones comerciales.
@@ -287,7 +287,7 @@ preguntas:
     tipo: viajero
     estilo: coloquial
     referencias:
-      - {doc: renfe_ccgt, seccion: "Título VIII · 3.1 Personas que viajan sin título de transporte válido"}
+      - {doc: renfe_ccgt, seccion: "Título VIII · 3.1"}
     respuesta_esperada: >
       No hay penalización: si viene de una estación sin venta de billetes paga el billete del trayecto en el tren
       (a tarifa general si no acredita su descuento).
@@ -305,7 +305,7 @@ preguntas:
     tipo: viajero
     estilo: coloquial
     referencias:
-      - {doc: renfe_ccgt, seccion: "Título VIII · 3.3 Inadmisión de viajeros"}
+      - {doc: renfe_ccgt, seccion: "Título VIII · 3.3"}
     respuesta_esperada: >
       Sí: si viaja sin billete válido y se niega a regularizarlo, o si su conducta, objetos o equipaje alteran el orden,
       ponen en peligro la seguridad o incomodan gravemente a otros viajeros.
@@ -612,7 +612,7 @@ preguntas:
     tipo: viajero
     estilo: directa
     referencias:
-      - {doc: iryo_cgt, seccion: "13.3 Retrasos"}
+      - {doc: iryo_cgt, seccion: "13.3"}
       - {doc: ue, seccion: "art. 19"}
     respuesta_esperada: >
       Iryo indemniza el 50 % del billete con retraso en la llegada superior a 60 min, salvo circunstancias
@@ -644,7 +644,7 @@ preguntas:
     tipo: viajero
     estilo: directa
     referencias:
-      - {doc: ouigo_cgt, seccion: "3.2.4.1 Derechos en caso de cancelación"}
+      - {doc: ouigo_cgt, seccion: "3.2.4.1"}
       - {doc: ue, seccion: "art. 18"}
     respuesta_esperada: >
       Según la antelación: desde un 50 % (aviso con 5-30 días) hasta el doble del importe del viaje (aviso tras

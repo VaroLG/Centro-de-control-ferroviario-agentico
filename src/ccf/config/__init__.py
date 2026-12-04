@@ -98,3 +98,54 @@ def api_url() -> str:
 def ui_refresco_s() -> float:
     """Cada cuántos segundos se vuelve a pedir el estado a la API (refresco automático del panel)."""
     return float(os.environ.get("CCF_UI_REFRESCO_S") or 10)
+
+
+# --- RAG: embeddings (ccf/rag/embeddings.py, fase 6, diseno_rag R5) ------------------------------
+def embeddings_proveedor() -> str:
+    """'local' (por defecto: modelo en el portátil, sin red al buscar), 'api' (endpoint compatible con
+    OpenAI) o 'falso' (determinista, para tests y CI). Mismo patrón que LLM_PROVIDER (ADR 0001)."""
+    return (os.environ.get("EMBEDDINGS_PROVIDER") or "local").lower()
+
+
+def embeddings_modelo() -> str | None:
+    """Nombre del modelo. Vacío = el de partida del proveedor (local: BAAI/bge-m3)."""
+    return os.environ.get("EMBEDDINGS_MODEL") or None
+
+
+def embeddings_api_url() -> str:
+    """URL base del endpoint compatible con OpenAI, sin barra final (se le añade "/embeddings")."""
+    return (os.environ.get("EMBEDDINGS_API_BASE_URL") or "https://api.openai.com/v1").rstrip("/")
+
+
+def embeddings_api_clave() -> str | None:
+    """Clave del endpoint. None vale para servidores locales (LM Studio, Ollama) que no la piden."""
+    return os.environ.get("EMBEDDINGS_API_KEY") or None
+
+
+def lexico_tipo() -> str:
+    """Parte léxica de la búsqueda híbrida (diseno_rag R6): 'bm25' (por defecto hasta que el notebook 06
+    decida) o 'disperso' (vector disperso de bge-m3)."""
+    return (os.environ.get("LEXICO_TIPO") or "bm25").lower()
+
+
+def qdrant_url() -> str | None:
+    """URL de un servidor Qdrant (fase 9, contenedor). Vacía = Qdrant embebido en `vectorstore_ruta()` (R7)."""
+    return os.environ.get("QDRANT_URL") or None
+
+
+def vectorstore_ruta() -> str:
+    """Carpeta del Qdrant embebido y de la ficha del índice (indice.json). Ignorada por git."""
+    return os.environ.get("VECTORSTORE_RUTA") or "data/vectorstore"
+
+
+def rag_umbral_rechazo() -> float | None:
+    """Puntuación mínima de la reordenación para no rechazar (diseno_rag R8). Vacío = sin rechazo
+    (hasta que el notebook 06 §5 la calibre)."""
+    valor = os.environ.get("RAG_UMBRAL_RECHAZO")
+    return float(valor) if valor else None
+
+
+def rag_reordenador() -> str:
+    """Modelo de reordenación (por defecto BAAI/bge-reranker-v2-m3), 'ninguno' para no reordenar o
+    'falso' (tests y CI)."""
+    return os.environ.get("RAG_REORDENADOR") or "BAAI/bge-reranker-v2-m3"

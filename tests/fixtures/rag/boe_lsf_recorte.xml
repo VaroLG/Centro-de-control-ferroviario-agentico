@@ -1,0 +1,116 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Recorte REAL del XML consolidado del BOE (BOE-A-2015-10440, Ley 38/2015 del Sector Ferroviario), descargado el 2026-12-04 de la API de datos abiertos del BOE. Legislación: reutilizable citando la fuente (BOE). Casos: artículo con dos versiones (art. 19), derogado (art. 72), disposición adicional (cierra la ruta) y anexo sin artículos. -->
+<response>
+  <status>
+    <code>200</code>
+    <text>ok</text>
+  </status>
+  <data>
+    <texto>
+      <bloque id="preambulo-2" tipo="preambulo">
+        <version id_norma="BOE-A-2015-10440" fecha_publicacion="20150930" fecha_vigencia="20151001">
+          <p class="centro_redonda">FELIPE VI</p>
+          <p class="centro_redonda">REY DE ESPAÑA</p>
+          <p class="parrafo_2">A todos los que la presente vieren y entendieren.</p>
+          <p class="parrafo">Sabed: Que las Cortes Generales han aprobado y Yo vengo en sancionar la siguiente ley:</p>
+          <p class="centro_redonda">PREÁMBULO</p>
+        </version>
+      </bloque>
+      <bloque id="tii" tipo="encabezado" titulo="TÍTULO II">
+        <version id_norma="BOE-A-2015-10440" fecha_publicacion="20150930" fecha_vigencia="20151001">
+          <p class="titulo_num">TÍTULO II</p>
+          <p class="titulo_tit">La infraestructura ferroviaria</p>
+        </version>
+      </bloque>
+      <bloque id="civ" tipo="encabezado" titulo="CAPÍTULO IV">
+        <version id_norma="BOE-A-2015-10440" fecha_publicacion="20150930" fecha_vigencia="20151001">
+          <p class="capitulo_num">CAPÍTULO IV</p>
+          <p class="capitulo_tit">La administración de las infraestructuras ferroviarias</p>
+        </version>
+      </bloque>
+      <bloque id="a19" tipo="precepto" titulo="Artículo 19">
+        <version id_norma="BOE-A-2015-10440" fecha_publicacion="20150930" fecha_vigencia="20151001">
+          <p class="articulo">Artículo 19. Contenido y alcance de la administración de las infraestructuras ferroviarias.</p>
+          <p class="parrafo">1. La administración de las infraestructuras ferroviarias integradas en la Red Ferroviaria de Interés General tiene por objeto el mantenimiento y la explotación de aquéllas, así como también la gestión de su sistema de control, de circulación y de seguridad. No podrá encomendarse a terceros la realización de funciones inherentes a la gestión del sistema de control, de circulación y de seguridad.</p>
+          <p class="parrafo">2. La administración de las infraestructuras ferroviarias es un servicio de interés general y esencial para la comunidad que se prestará en la forma prevista en esta ley.</p>
+          <p class="parrafo">3. Tendrán la consideración de administradores de infraestructuras ferroviarias las entidades públicas empresariales a las que se refiere el artículo 22, a las que se aplicarán las normas incluidas en el capítulo V del título II de la presente ley.</p>
+        </version>
+        <version id_norma="BOE-A-2018-17769" fecha_publicacion="20181227" fecha_vigencia="20181228">
+          <p class="articulo">Artículo 19. Contenido y alcance de la administración de las infraestructuras ferroviarias.</p>
+          <p class="parrafo">1. La administración de las infraestructuras ferroviarias integradas en la Red Ferroviaria de Interés General tiene por objeto el mantenimiento, la explotación y renovación de aquellas, así como también la gestión de su sistema de control, de circulación y de seguridad.</p>
+          <p class="parrafo">En todo caso, el administrador de infraestructuras es responsable de la explotación, el mantenimiento y la renovación de una red y le corresponde el desarrollo de las infraestructuras ferroviarias de dicha red, de conformidad con la normativa aplicable.</p>
+          <p class="parrafo">2. La administración de las infraestructuras ferroviarias es un servicio de interés general y esencial para la comunidad que se prestará en la forma prevista en esta ley.</p>
+          <blockquote>
+            <p class="nota_pie">Se modifican los apartados 1 y 4 por el art. 2.2 y 3 del Real Decreto-ley 23/2018, de 21 de diciembre. <a class="refPost">Ref. BOE-A-2018-17769</a>
+            </p>
+          </blockquote>
+        </version>
+      </bloque>
+      <bloque id="civ-2" tipo="encabezado" titulo="CAPÍTULO IV">
+        <version id_norma="BOE-A-2015-10440" fecha_publicacion="20150930" fecha_vigencia="20151001">
+          <p class="capitulo_num">CAPÍTULO IV</p>
+          <p class="capitulo_tit">Registro Especial Ferroviario</p>
+        </version>
+      </bloque>
+      <bloque id="tv" tipo="encabezado" titulo="TÍTULO V">
+        <version id_norma="BOE-A-2015-10440" fecha_publicacion="20150930" fecha_vigencia="20151001">
+          <p class="titulo_num">TÍTULO V</p>
+          <p class="titulo_tit">La seguridad ferroviaria</p>
+        </version>
+      </bloque>
+      <bloque id="a72" tipo="precepto" titulo="Artículo 72">
+        <version id_norma="BOE-A-2015-10440" fecha_publicacion="20150930" fecha_vigencia="20151001">
+          <p class="articulo">Artículo 72. La Comisión de investigación de accidentes ferroviarios.</p>
+          <p class="parrafo">1. La Comisión de investigación de accidentes ferroviarios es un órgano colegiado especializado, adscrito al Ministerio de Fomento, que tiene la competencia para realizar la investigación técnica de los accidentes e incidentes ferroviarios.</p>
+          <p class="parrafo">2. La Comisión goza de plena independencia funcional respecto de la autoridad responsable de la seguridad ferroviaria, de los administradores de las infraestructuras, de las empresas ferroviarias, de los organismos de tarificación, de los organismos de certificación o notificados o de cualquier otro organismo o entidad cuyos intereses pudieran entrar en conflicto con sus funciones.</p>
+        </version>
+        <version id_norma="BOE-A-2024-15937" fecha_publicacion="20240802" fecha_vigencia="20240822">
+          <p class="articulo">Artículo 72. La Comisión de investigación de accidentes ferroviarios.</p>
+          <p class="parrafo">
+            <strong>(Derogado)</strong>
+          </p>
+          <blockquote>
+            <p class="nota_pie">Se deroga por la disposición derogatoria única.c de la Ley 2/2024, de 1 de agosto. <a class="refPost">Ref. BOE-A-2024-15937#dd</a>
+            </p>
+          </blockquote>
+        </version>
+      </bloque>
+      <bloque id="daprimera" tipo="precepto" titulo="Disposición adicional primera">
+        <version id_norma="BOE-A-2015-10440" fecha_publicacion="20150930" fecha_vigencia="20151001">
+          <p class="articulo">Disposición adicional primera. Administración general de las infraestructuras ferroviarias.</p>
+          <p class="parrafo">1. La titularidad y la administración de las infraestructuras ferroviarias integradas en la Red Ferroviaria de Interés General, fuera de las zonas de servicios de los puertos de interés general o de las líneas o tramos gestionadas en régimen de concesión, corresponden a las entidades públicas empresariales Administrador de Infraestructuras Ferroviarias (ADIF) y Administrador de Infraestructuras Ferroviarias de Alta Velocidad (ADIF-Alta Velocidad), conforme a lo establecido en el Real Decreto-ley 15/2013 y en la Orden PRE/2443/2013.</p>
+        </version>
+      </bloque>
+      <bloque id="firma-2" tipo="firma">
+        <version id_norma="BOE-A-2015-10440" fecha_publicacion="20150930" fecha_vigencia="20151001">
+          <p class="parrafo_2">Por tanto,</p>
+          <p class="parrafo">Mando a todos los españoles, particulares y autoridades, que guarden y hagan guardar esta ley.</p>
+          <p class="parrafo_2">Madrid, 29 de septiembre de 2015.</p>
+          <p class="firma_rey">FELIPE R.</p>
+          <p class="firma_ministro">El Presidente del Gobierno,</p>
+          <p class="firma_ministro">MARIANO RAJOY BREY</p>
+        </version>
+      </bloque>
+      <bloque id="ani" tipo="encabezado" titulo="ANEXO I">
+        <version id_norma="BOE-A-2015-10440" fecha_publicacion="20150930" fecha_vigencia="20151001">
+          <p class="anexo_num">ANEXO I</p>
+          <p class="anexo_tit">Definiciones</p>
+          <p class="parrafo_2">1. Adjudicación: otorgamiento, por el administrador de infraestructuras ferroviarias, del derecho a servirse de capacidad de infraestructura ferroviaria.</p>
+          <p class="parrafo">2. Agrupación empresarial internacional: cualquier asociación de, al menos, dos empresas ferroviarias establecidas en Estados miembros de la Unión Europea distintos, con el fin de prestar servicios de transportes internacionales entre Estados miembros.</p>
+          <p class="parrafo">3. Cargadero: infraestructura ferroviaria de titularidad pública o privada, consistente en una instalación de vías para la carga, descarga y estacionamiento de vagones con enlace a una línea mediante una o más agujas de plena vía (o a una terminal de transporte de mercancías), que sirve para complementar la Red Ferroviaria de Interés General.</p>
+        </version>
+        <version id_norma="BOE-A-2018-17769" fecha_publicacion="20181227" fecha_vigencia="20181228">
+          <p class="anexo_num">ANEXO I</p>
+          <p class="anexo_tit">Definiciones</p>
+          <p class="parrafo_2">1. Adjudicación: otorgamiento, por el administrador de infraestructuras ferroviarias, del derecho a servirse de capacidad de infraestructura ferroviaria.</p>
+          <p class="parrafo">2. Agrupación empresarial internacional: cualquier asociación de, al menos, dos empresas ferroviarias establecidas en Estados miembros de la Unión Europea distintos, con el fin de prestar servicios de transportes internacionales entre Estados miembros.</p>
+          <p class="parrafo">3. Cargadero: infraestructura ferroviaria de titularidad pública o privada, consistente en una instalación de vías para la carga, descarga y estacionamiento de vagones con enlace a una línea mediante una o más agujas de plena vía (o a una terminal de transporte de mercancías), que sirve para complementar la Red Ferroviaria de Interés General.</p>
+          <blockquote>
+            <p class="nota_pie">Se modifica por el art. 2.54 a 57 del Real Decreto-ley 23/2018, de 21 de diciembre. <a class="refPost">Ref. BOE-A-2018-17769</a>
+            </p>
+          </blockquote>
+        </version>
+      </bloque>
+    </texto>
+  </data>
+</response>

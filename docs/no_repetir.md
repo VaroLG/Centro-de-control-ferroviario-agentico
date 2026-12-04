@@ -28,3 +28,7 @@ Se lee cuando se toca el área correspondiente (ESTADO.md solo guarda las que af
 - La web de Ouigo redirige todo a su web de venta: usar la copia de archive.org (README de knowledge_base).
 - Iryo (condiciones) y Renfe (puntualidad) esconden texto en desplegables: Ctrl+P no basta; guardar HTML o abrirlos antes.
 - Las webs de Ouigo e Iryo se montan con JavaScript: Invoke-WebRequest descarga la página vacía.
+- XML del BOE: hay bloques con `fecha_caducidad` (RCF: ET1 y ET2 antiguas del Libro 4, caducadas en 2018, que reutilizan la numeración "4ET1"). No se indexan; no es una errata.
+- PDF: ninguna librería sirve para los 4 (comparado con pdftotext el 2026-12-04). pdfplumber no lee la UE y estropea Ouigo; pypdfium2 pega palabras en Renfe; pypdf y pypdfium2 desordenan los títulos de Iryo → pypdf (UE, Renfe, Ouigo) + pdfplumber (Iryo).
+- Primera ejecución con bge-m3 en el portátil: ~23 min (descarga de 2,27 GB a la caché de Hugging Face); después, segundos. El aviso de symlinks en Windows es inofensivo (HF_HUB_DISABLE_SYMLINKS_WARNING=1 lo calla).
+- La copia de Ouigo de archive.org lleva el aviso de cookies impreso en cada página y la de Iryo corta títulos con "…": ver reglas en cargadores/pdf_numerado.py.

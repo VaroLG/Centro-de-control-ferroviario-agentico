@@ -1,0 +1,287 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Recorte REAL del XML consolidado del BOE (BOE-A-2015-8042, RCF), descargado el 2026-12-04 de la API de datos abiertos del BOE. Legislación: reutilizable citando la fuente (BOE). Contiene los casos de diseno_rag R11: 2.1.2.7 con su redacción anterior dentro de una nota, artículo solo con figuras (2.1.3.14), numeración 4ET1 repetida por errata del BOE. -->
+<response>
+  <status>
+    <code>200</code>
+    <text>ok</text>
+  </status>
+  <data>
+    <texto>
+      <bloque id="dfseptima" tipo="precepto" titulo="Disposición final séptima">
+        <version id_norma="BOE-A-2015-8042" fecha_publicacion="20150718" fecha_vigencia="20150719">
+          <p class="articulo">Disposición final séptima. Entrada en vigor.</p>
+          <p class="parrafo">Este real decreto entrará en vigor el día siguiente al de su publicación en el <strong>«</strong>Boletín Oficial del Estado».</p>
+        </version>
+      </bloque>
+      <bloque id="firma" tipo="firma">
+        <version id_norma="BOE-A-2015-8042" fecha_publicacion="20150718" fecha_vigencia="20150719">
+          <p class="parrafo_2">Dado en Madrid, el 17 de julio de 2015.</p>
+          <p class="firma_rey">FELIPE R.</p>
+          <p class="firma_ministro">La Ministra de Fomento,</p>
+          <p class="firma_ministro">ANA MARÍA PASTOR JULIÁN</p>
+        </version>
+      </bloque>
+      <bloque id="ani" tipo="encabezado" titulo="ANEXO I">
+        <version id_norma="BOE-A-2015-8042" fecha_publicacion="20150718" fecha_vigencia="20150719">
+          <p class="anexo_num">ANEXO I</p>
+          <p class="anexo_tit">REGLAMENTO DE CIRCULACIÓN FERROVIARIA</p>
+        </version>
+      </bloque>
+      <bloque id="lsegundo" tipo="encabezado" titulo="LIBRO SEGUNDO">
+        <version id_norma="BOE-A-2015-8042" fecha_publicacion="20150718" fecha_vigencia="20150719">
+          <p class="libro_num">LIBRO SEGUNDO</p>
+          <p class="libro_tit">SEÑALES FERROVIARIAS</p>
+        </version>
+      </bloque>
+      <bloque id="c1-2" tipo="encabezado" titulo="CAPÍTULO 1">
+        <version id_norma="BOE-A-2015-8042" fecha_publicacion="20150718" fecha_vigencia="20150719">
+          <p class="capitulo_num">CAPÍTULO 1</p>
+          <p class="capitulo_tit">SEÑALES FERROVIARIAS COMUNES PARA LA RFIG</p>
+        </version>
+      </bloque>
+      <bloque id="s2" tipo="encabezado" titulo="Sección 2">
+        <version id_norma="BOE-A-2015-8042" fecha_publicacion="20150718" fecha_vigencia="20150719">
+          <p class="seccion">Sección 2. Señales fijas fundamentales.</p>
+          <p class="parrafo_2">2.1.2.6. Anuncio de parada inmediata.</p>
+          <p class="imagen">
+            <img src="/datos/imagenes/disp/2015/171/08042_007.png" alt="" />
+          </p>
+          <p class="parrafo_2">1. Ordena: Ponerse en condiciones de parar ante: 1) la señal siguiente o 2) un final de vía, situados a corta distancia.</p>
+          <p class="parrafo">2. Cuando se presenten:</p>
+          <p class="parrafo_2">a. Dos señales sucesivas en anuncio de parada inmediata, o</p>
+          <p class="parrafo">b. Una de anuncio de parada seguida de otra en anuncio de parada inmediata, con agujas a continuación de la segunda señal (no contabilizándose a estos efectos las señales de retroceso), no se excederá la velocidad de 30 km/h al paso por dichas agujas, salvo que haya una señal indicadora de posición de agujas que indique una velocidad superior.</p>
+          <p class="parrafo_2">2.1.2.7. Parada.</p>
+          <p class="imagen">
+            <img src="/datos/imagenes/disp/2015/171/08042_008.png" alt="" />
+          </p>
+          <p class="parrafo_2">1. Ordena: Parar ante la señal sin rebasarla, con la excepción indicada en el punto siguiente.</p>
+          <p class="parrafo">2. Cuando la señal presente en el mástil la letra «P» (FF7B), después de la parada, y si nada se opone, el Maquinista avanzará con marcha a la vista, sin exceder la velocidad de 40 km/h, hasta llegar a la señal siguiente, cualquiera que sea su indicación. Si a continuación de esta, existieran agujas, no se excederá la velocidad de 30 km/h al paso por ellas, salvo que en la señal dotada de letra P hubiera una pantalla con indicación de velocidad superior.</p>
+        </version>
+        <version id_norma="BOE-A-2018-285" fecha_publicacion="20180109" fecha_vigencia="20190109">
+          <p class="seccion">Sección 2. Señales fijas fundamentales.</p>
+          <p class="parrafo_2">2.1.2.6. Anuncio de parada inmediata.</p>
+          <p class="imagen">
+            <img alt="" src="/datos/imagenes/disp/2015/171/08042_007.png" />
+          </p>
+          <p class="parrafo_2">1. Ordena: Ponerse en condiciones de parar ante: 1) la señal siguiente o 2) un final de vía, situados a corta distancia.</p>
+          <p class="parrafo">2. Cuando se presenten:</p>
+          <p class="parrafo_2">a. Dos señales sucesivas en anuncio de parada inmediata, o</p>
+          <p class="parrafo">b. Una de anuncio de parada seguida de otra en anuncio de parada inmediata, con agujas a continuación de la segunda señal (no contabilizándose a estos efectos las señales de retroceso), no se excederá la velocidad de 30 km/h al paso por dichas agujas, salvo que haya una señal indicadora de posición de agujas que indique una velocidad superior.</p>
+          <p class="parrafo_2">2.1.2.7. Parada.</p>
+          <p class="imagen">
+            <img alt="" src="/datos/imagenes/disp/2015/171/08042_008.png" />
+          </p>
+          <p class="parrafo_2">1. Ordena: Parar ante la señal sin rebasarla, con la excepción indicada en el punto siguiente.</p>
+          <p class="parrafo">2. Cuando la señal presente en el mástil la letra “P” (FF7B), después de la parada, y si nada se opone, el Maquinista avanzará con marcha a la vista, sin exceder la velocidad de 40 km/h, hasta llegar a la señal siguiente, cualquiera que sea su indicación. Si a continuación de la señal siguiente existieran agujas, no se excederá la velocidad de 30 km/h al paso por ellas (no contabilizándose a estos efectos las señales de retroceso), salvo que en la señal dotada de letra P hubiera una pantalla con indicación de velocidad superior.</p>
+          <blockquote>
+            <p class="nota_pie">Se modifican los arts. 2.1.2.7, 2.1.2.8 y 2.1.2.10 a 2.1.2.12, con efectos de 9 de enero de 2019, por el art. 2, en los términos establecidos en el Anexo I.19 a 23, del Real Decreto 1011/2017, de 1 de diciembre. <a class="refPost">Ref. BOE-A-2018-285</a>
+            </p>
+          </blockquote>
+        </version>
+        <version id_norma="BOE-A-2023-16156" fecha_publicacion="20230712" fecha_vigencia="20231012">
+          <p class="seccion">Sección 2. Señales fijas fundamentales.</p>
+          <p class="parrafo_2">2.1.2.6. Anuncio de parada inmediata.</p>
+          <p class="imagen">
+            <img alt="" src="/datos/imagenes/disp/2015/171/08042_007.png" />
+          </p>
+          <p class="parrafo_2">1. Ordena: Ponerse en condiciones de parar ante: 1) la señal siguiente o 2) un final de vía, situados a corta distancia.</p>
+          <p class="parrafo">2. Cuando se presenten:</p>
+          <p class="parrafo_2">a. Dos señales sucesivas en anuncio de parada inmediata, o</p>
+          <p class="parrafo">b. Una de anuncio de parada seguida de otra en anuncio de parada inmediata, con agujas a continuación de la segunda señal (no contabilizándose a estos efectos las señales de retroceso), no se excederá la velocidad de 30 km/h al paso por dichas agujas, salvo que haya una señal indicadora de posición de agujas que indique una velocidad superior.</p>
+          <p class="parrafo_2">2.1.2.7 Parada.</p>
+          <table class="tabla" data-omitir-repetir-tfoot="true">
+            <colgroup>
+              <col width="30%" />
+              <col width="30%" />
+            </colgroup>
+            <thead>
+              <tr>
+                <th class="cabeza_tabla" colspan="2">Luminosas</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td class="cuerpo_tabla_centro">
+                  <p class="cuerpo_tabla_centro">
+                    <img class="frame" data-alto="14.58115344" data-ancho="13.76163432" data-pdf="16470-revi.pdf" height="172" src="/datos/imagenes/disp/2023/165/16156_13430415_1.png" width="163" />
+                  </p>
+                </td>
+                <td class="cuerpo_tabla_centro">
+                  <p class="cuerpo_tabla_centro">
+                    <img class="frame" data-alto="25.72180128" data-ancho="13.13170992" data-pdf="16470-revi.pdf" height="304" src="/datos/imagenes/disp/2023/165/16156_13430415_2.png" width="155" />
+                  </p>
+                </td>
+              </tr>
+              <tr>
+                <td class="cuerpo_tabla_centro">Señal FF7A</td>
+                <td class="cuerpo_tabla_centro">Señal FF7B</td>
+              </tr>
+              <tr>
+                <td class="cuerpo_tabla_centro">Color rojo</td>
+                <td class="cuerpo_tabla_centro">Foco superior color rojo, placa inferior negra con inscripción blanca</td>
+              </tr>
+            </tbody>
+            <tfoot>
+              <tr>
+                <td class="cuerpo_tabla_centro" colspan="2">Figura 7</td>
+              </tr>
+            </tfoot>
+          </table>
+          <p class="parrafo_2">1. Ordenan: Parar ante la señal sin rebasarla.</p>
+          <p class="parrafo">2. En el caso particular de que la señal presente en el mástil la letra "P" (Señal FF7B), después de la parada:</p>
+          <p class="parrafo_2">a) Si la señal mantiene esta misma indicación transcurridos tres minutos desde la parada, el Maquinista, si nada se opone, reanudará la marcha con marcha a la vista, sin exceder la velocidad de 40 km/h, hasta llegar a la siguiente señal fija fundamental (no considerándose a estos efectos las SPN) y se atendrá a lo que esta ordene, cualquiera que sea su indicación. Tendrá muy en cuenta que antes de llegar a esta última señal se puede encontrar un tren, en cuyo caso se detendrá a unos 50 metros de este.</p>
+          <p class="parrafo">Si a continuación de la señal siguiente existieran agujas, no se excederá la velocidad de 30 km/h al paso por ellas (no contabilizándose a estos efectos las señales de retroceso).</p>
+          <p class="parrafo">b) Manteniendo todas las precauciones indicadas en el punto a), el Maquinista podrá reanudar la marcha sin esperar a que transcurran los tres minutos en alguno de estos supuestos:</p>
+          <p class="parrafo_2">– Cuando se trate de la circulación de medios de socorro o aquellos utilizados para el reconocimiento o la liberación de la vía, en el trayecto en el que se va a intervenir.</p>
+          <p class="parrafo">– Cuando previamente haya recibido instrucciones del Responsable de Circulación para ello.</p>
+          <blockquote caduca="20231012" class="soloTexto">
+            <p class="parrafo">Téngase en cuenta que este art. 2.1.2.7, modificado por el art. 2.2 del Real Decreto 606/2023, de 11 de julio. <a class="refPost">Ref. BOE-A-2023-16156</a>, entra en vigor el 12 de octubre de 2023 según determina su disposición final única.</p>
+            <p class="cita_con_pleca">Redacción anterior:</p>
+            <p class="parrafo_2">2.1.2.7. Parada.</p>
+            <p class="imagen">
+              <img alt="" src="/datos/imagenes/disp/2015/171/08042_008.png" />
+            </p>
+            <p class="parrafo_2">1. Ordena: Parar ante la señal sin rebasarla, con la excepción indicada en el punto siguiente.</p>
+            <p class="parrafo">2. Cuando la señal presente en el mástil la letra “P” (FF7B), después de la parada, y si nada se opone, el Maquinista avanzará con marcha a la vista, sin exceder la velocidad de 40 km/h, hasta llegar a la señal siguiente, cualquiera que sea su indicación. Si a continuación de la señal siguiente existieran agujas, no se excederá la velocidad de 30 km/h al paso por ellas (no contabilizándose a estos efectos las señales de retroceso), salvo que en la señal dotada de letra P hubiera una pantalla con indicación de velocidad superior.</p>
+          </blockquote>
+          <blockquote>
+            <p class="nota_pie">Se modifica el art. 2.1.2.7 por el art. 2.2 del Real Decreto 606/2023, de 11 de julio. <a class="refPost">Ref. BOE-A-2023-16156</a>
+            </p>
+            <p class="nota_pie">Se modifican los arts. 2.1.2.7, 2.1.2.8 y 2.1.2.10 a 2.1.2.12, con efectos de 9 de enero de 2019, por el art. 2, en los términos establecidos en el Anexo I.19 a 23, del Real Decreto 1011/2017, de 1 de diciembre. <a class="refPost">Ref. BOE-A-2018-285</a>
+            </p>
+          </blockquote>
+        </version>
+      </bloque>
+      <bloque id="s3" tipo="encabezado" titulo="Sección 3">
+        <version id_norma="BOE-A-2015-8042" fecha_publicacion="20150718" fecha_vigencia="20150719">
+          <p class="seccion">Sección 3. Señales fijas indicadoras</p>
+          <p class="parrafo_2">2.1.3.13. Cartelones.</p>
+          <p class="parrafo_2">Se emplean para transmitir órdenes o indicaciones independientes de otras señales fijas. Llevan inscritas letras, palabras, números o figuras.</p>
+          <p class="parrafo">Los más usuales se indican a continuación:</p>
+          <p class="imagen">
+            <img src="/datos/imagenes/disp/2015/171/08042_028.png" alt="" />
+          </p>
+          <p class="imagen">
+            <img src="/datos/imagenes/disp/2015/171/08042_029.png" alt="" />
+          </p>
+          <p class="imagen">
+            <img src="/datos/imagenes/disp/2015/171/08042_030.png" alt="" />
+          </p>
+          <p class="imagen">
+            <img src="/datos/imagenes/disp/2015/171/08042_031.png" alt="" />
+          </p>
+          <p class="parrafo_2">Los cartelones podrán utilizar indistintamente el color negro o el azul, salvo en los casos en los que expresamente se diga lo contrario.</p>
+          <p class="parrafo_2">2.1.3.14. Indicadoras en cambiadores de anchos</p>
+          <p class="imagen">
+            <img src="/datos/imagenes/disp/2015/171/08042_032.png" alt="" />
+          </p>
+          <p class="imagen">
+            <img src="/datos/imagenes/disp/2015/171/08042_033.png" alt="" />
+          </p>
+        </version>
+        <version id_norma="BOE-A-2018-285" fecha_publicacion="20180109" fecha_vigencia="20190109">
+          <p class="seccion">Sección 3. Señales fijas indicadoras</p>
+          <p class="parrafo_2">2.1.3.13. Cartelones.</p>
+          <p class="parrafo_2">Se emplean para transmitir órdenes o indicaciones independientes de otras señales fijas. Llevan inscritas letras, palabras, números o figuras.</p>
+          <p class="parrafo">Los más usuales se indican a continuación:</p>
+          <p class="imagen">
+            <img alt="" src="/datos/imagenes/disp/2018/8/08042_028.png" />
+          </p>
+          <p class="imagen">
+            <img alt="" src="/datos/imagenes/disp/2015/171/08042_029.png" />
+          </p>
+          <p class="imagen">
+            <img alt="" src="/datos/imagenes/disp/2015/171/08042_030.png" />
+          </p>
+          <p class="imagen">
+            <img alt="" src="/datos/imagenes/disp/2018/8/08042_031.png" />
+          </p>
+          <p class="parrafo_2">Los cartelones podrán utilizar indistintamente el color negro o el azul, salvo en los casos en los que expresamente se diga lo contrario.</p>
+          <p class="parrafo_2">2.1.3.14. Indicadoras en cambiadores de anchos</p>
+          <p class="imagen">
+            <img alt="" src="/datos/imagenes/disp/2015/171/08042_032.png" />
+          </p>
+          <p class="imagen">
+            <img alt="" src="/datos/imagenes/disp/2015/171/08042_033.png" />
+          </p>
+          <blockquote>
+            <p class="nota_pie">Se modifican los arts. 2.1.3.2, 2.1.3.3 y 2.1.3.13, con efectos de 9 de enero de 2019, por el art. 2, en los términos establecidos en el Anexo I.24 a 28, del Real Decreto 1011/2017, de 1 de diciembre. <a class="refPost">Ref. BOE-A-2018-285</a>
+            </p>
+          </blockquote>
+        </version>
+      </bloque>
+      <bloque id="lcuaoespecificaciontransitoria1" tipo="encabezado" fecha_caducidad="20180109" titulo="LIBRO CUARTO. Especificación transitoria 1">
+        <version id_norma="BOE-A-2015-8042" fecha_publicacion="20150718" fecha_vigencia="20150719">
+          <p class="libro_num">LIBRO CUARTO</p>
+          <p class="libro_tit">ESPECIFICACIÓN TRANSITORIA 1</p>
+          <p class="titulo">CONTROL DE CIRCULACIÓN POR RADIO</p>
+        </version>
+      </bloque>
+      <bloque id="c1-6" tipo="encabezado" fecha_caducidad="20180109" titulo="CAPÍTULO 1">
+        <version id_norma="BOE-A-2015-8042" fecha_publicacion="20150718" fecha_vigencia="20150719">
+          <p class="capitulo_num">CAPÍTULO 1</p>
+          <p class="capitulo_tit">Control de Circulación por Radio.</p>
+        </version>
+      </bloque>
+      <bloque id="s1-16" tipo="encabezado" fecha_caducidad="20180109" titulo="Sección 1">
+        <version id_norma="BOE-A-2015-8042" fecha_publicacion="20150718" fecha_vigencia="20150719">
+          <p class="seccion">Sección 1. Generalidades</p>
+          <p class="parrafo_2">4ET1.1.1.1. Objeto.</p>
+          <p class="parrafo_2">El objeto de la presente Especificación Transitoria es regular las condiciones particulares de circulación mediante el sistema de Control de Circulación por Radio (CCR) en las líneas en las que se encuentra instalado, sin Responsables de Circulación en las estaciones intermedias.</p>
+          <p class="parrafo_2">4ET1.1.1.2. Definiciones.</p>
+          <p class="parrafo_2">1. Cantón de CCR: es la parte de vía comprendida entre dos estaciones colaterales por la que se efectúa la circulación en ambos sentidos y al amparo de este bloqueo.</p>
+          <p class="parrafo">2. Estaciones Extremas con CCR: Son las que delimitan la sección de CCR.</p>
+          <p class="parrafo">3. Estaciones Intermedias con CCR: Son las situadas en la sección de CCR donde se pueden efectuar cruces, así como ser origen o destino de trenes, por tratarse de estaciones abiertas.</p>
+        </version>
+      </bloque>
+      <bloque id="lcuaoespecificaciontransitoria2" tipo="encabezado" fecha_caducidad="20180109" titulo="LIBRO CUARTO. Especificación transitoria 2">
+        <version id_norma="BOE-A-2015-8042" fecha_publicacion="20150718" fecha_vigencia="20150719">
+          <p class="libro_num">LIBRO CUARTO</p>
+          <p class="libro_tit">ESPECIFICACIÓN TRANSITORIA 2</p>
+          <p class="titulo">BLOQUEO ELÉCTRICO MANUAL</p>
+        </version>
+      </bloque>
+      <bloque id="lc" tipo="encabezado" titulo="LIBRO CUARTO. Especificación transitoria 1 ">
+        <version id_norma="BOE-A-2018-285" fecha_publicacion="20180109" fecha_vigencia="20190109">
+          <p class="libro_num">LIBRO CUARTO</p>
+          <p class="libro_tit">ESPECIFICACIÓN TRANSITORIA 1</p>
+          <p class="titulo">BLOQUEO ELÉCTRICO MANUAL</p>
+          <blockquote>
+            <p class="nota_pie">Se elimina la especificación transitoria 1 y se renumera la especificación transitoria 2 como 1, con efectos de 9 de enero de 2019, por el art. 2, en los términos establecidos en el Anexo I.115 y 116, del Real Decreto 1011/2017, de 1 de diciembre. <a class="refPost">Ref. BOE-A-2018-285</a>
+            </p>
+          </blockquote>
+        </version>
+      </bloque>
+      <bloque id="c1-7" tipo="encabezado" titulo="CAPÍTULO 1">
+        <version id_norma="BOE-A-2015-8042" fecha_publicacion="20150718" fecha_vigencia="20150719">
+          <p class="capitulo_num">CAPÍTULO 1</p>
+          <p class="capitulo_tit">Bloqueo Eléctrico Manual (BEM)</p>
+        </version>
+      </bloque>
+      <bloque id="s1-17" tipo="encabezado" titulo="Sección 1">
+        <version id_norma="BOE-A-2015-8042" fecha_publicacion="20150718" fecha_vigencia="20150719">
+          <p class="seccion">Sección 1. Generalidades</p>
+          <p class="parrafo_2">4ET2.1.1.1. Introducción.</p>
+          <p class="parrafo_2">El objeto de la presente Especificación Transitoria es regular las condiciones particulares de circulación al amparo del sistema de Bloqueo Eléctrico Manual (BEM), en las líneas en las que se encuentra instalado.</p>
+          <p class="parrafo">El Bloqueo Eléctrico Manual (BEM) se apoya en la relación de dependencia que eléctricamente se establece entre las señales de salida de dos estaciones colaterales para impedir el acceso simultáneo de dos circulaciones a un cantón.</p>
+          <p class="parrafo_2">4ET2.1.1.2. Definiciones.</p>
+          <p class="parrafo_2">1. Cantón de Bloqueo: es la parte de vía comprendida entre dos estaciones colaterales por la que se efectúa la circulación en ambos sentidos y al amparo de este bloqueo.</p>
+          <p class="parrafo">2. Clases de BEM:</p>
+        </version>
+        <version id_norma="BOE-A-2018-285" fecha_publicacion="20180109" fecha_vigencia="20190109">
+          <p class="seccion">Sección 1. Generalidades</p>
+          <p class="parrafo_2">4ET1.1.1.1. Introducción.</p>
+          <p class="parrafo_2">El objeto de la presente Especificación Transitoria es regular las condiciones particulares de circulación al amparo del sistema de Bloqueo Eléctrico Manual (BEM), en las líneas en las que se encuentra instalado.</p>
+          <p class="parrafo">El Bloqueo Eléctrico Manual (BEM) se apoya en la relación de dependencia que eléctricamente se establece entre las señales de salida de dos estaciones colaterales para impedir el acceso simultáneo de dos circulaciones a un cantón.</p>
+          <p class="parrafo_2">4ET1.1.1.2. Definiciones.</p>
+          <p class="parrafo_2">1. Cantón de Bloqueo: es la parte de vía comprendida entre dos estaciones colaterales por la que se efectúa la circulación en ambos sentidos y al amparo de este bloqueo.</p>
+          <p class="parrafo">2. Clases de BEM:</p>
+          <blockquote>
+            <p class="nota_pie">Se renumeran los artículos, con efectos de 9 de enero de 2019, por el art. 2, en los términos establecidos en el Anexo I.116, del Real Decreto 1011/2017, de 1 de diciembre. <a class="refPost">Ref. BOE-A-2018-285</a>
+            </p>
+          </blockquote>
+        </version>
+      </bloque>
+    </texto>
+  </data>
+</response>

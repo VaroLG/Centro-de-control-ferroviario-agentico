@@ -18,6 +18,8 @@ derogados, siglas y números exactos (LTV, ASFA, 2.1.2.7). Todo debe funcionar e
 Troceado por estructura · interfaz de embeddings con `bge-m3` local por defecto · BM25 y disperso comparados en
 el notebook 06 · Qdrant embebido · 20 + 20 candidatos → RRF → reordenación `bge-reranker-v2-m3` → 5 fragmentos,
 con umbral de rechazo sobre la puntuación de la reordenación · filtros por vigencia y operador.
+Revisión 2026-12-04 (implementación): los bloques caducados del BOE no se indexan; los derogados sí, y salen por
+defecto marcados como tales (filtro `solo_vigentes` para excluirlos); el filtro por operador incluye las normas generales.
 
 ## Consecuencias
 - Nuevo extra `rag` y comando `ccf-indexar`; índice en `data/vectorstore/` (no se sube).

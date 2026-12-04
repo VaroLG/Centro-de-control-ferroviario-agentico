@@ -27,10 +27,32 @@ ccf-referencia = "ccf.detection.referencia:main"
 ccf-api = "ccf.api.app:main"
 # `uv run ccf-ui`: panel Streamlit en http://localhost:8501; necesita el extra `ui` (src/ccf/ui/lanzador.py)
 ccf-ui = "ccf.ui.lanzador:main"
+# `uv run ccf-indexar [--con-disperso]`: trocea data/knowledge_base e indexa en Qdrant (src/ccf/rag/indexar.py)
+ccf-indexar = "ccf.rag.indexar:main"
 
 [project.optional-dependencies]
 ui = [
     "streamlit>=1.68", # panel web de la UI (fase 5): `uv sync --extra ui` y `uv run ccf-ui` (ADR 0009)
+]
+# RAG (fase 6, ADR 0010). Dos extras para que la CI no descargue torch (diseno_rag R10, R11):
+# - `rag`: lo ligero (lectores de documentos; luego Qdrant y BM25). Lo instala la CI.
+# - `rag-modelos`: los modelos locales (torch + sentence-transformers). Solo en el portátil:
+#   `uv sync --extra rag --extra rag-modelos`. La primera vez descarga los modelos de Hugging Face.
+rag = [
+    "beautifulsoup4>=4.12", # lee el HTML del compromiso de puntualidad de Renfe (desplegables <rf-item>)
+    "pdfplumber>=0.11",     # texto de PDF que respeta el orden visual: solo Iryo (los otros lectores desordenan sus títulos)
+    "pypdf>=5.0",           # texto página a página de los PDF de la UE, Renfe y Ouigo (Python puro, licencia BSD)
+    "PyStemmer>=2.2",       # raíz de las palabras (Snowball, español) para BM25 (lexico.py)
+    "PyYAML>=6.0",          # lee el conjunto de evaluación data/evaluacion/preguntas_rag.yaml (evaluacion.py)
+    "qdrant-client>=1.15",  # base vectorial: embebida en data/vectorstore/ (R7); en la fase 9, el contenedor
+]
+rag-modelos = [
+    "sentence-transformers>=6.3", # embeddings densos (bge-m3, e5, Qwen3) y reordenación (bge-reranker-v2-m3)
+    "FlagEmbedding>=1.4",         # solo para el vector disperso de bge-m3 (lexico.py), que sentence-transformers no da
+    # torch de PyPI: en Windows ya es solo CPU. En Linux arrastraría CUDA, pero allí no se instala este
+    # extra (la CI solo usa `rag`); en la fase 9 (Docker) se usará la rueda de CPU. Ni la VM de Claude ni
+    # su entorno llegan a download.pytorch.org (2026-12-04), por eso no se fija aquí ese índice.
+    "torch>=2.2",
 ]
 
 [dependency-groups]
@@ -52,6 +74,8 @@ where = ["src"]
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 pythonpath = ["src"]
+# `lento`: tests con el corpus real o con modelos reales (RAG). La CI los salta con `-m "not lento"`.
+markers = ["lento: usa archivos o modelos que solo hay en local; se salta en CI"]
 
 [tool.ruff]
 # Reglas explícitas (no las de cada versión de ruff): `uv run ruff check .` da lo mismo en local y en CI.

@@ -1,0 +1,175 @@
+"""Tests de la búsqueda (src/ccf/rag/busqueda.py; diseno_rag R8, R11).
+
+Índice Qdrant embebido en una carpeta temporal, embedder y reordenador FALSOS: sin modelos ni red.
+El reordenador real (bge-reranker-v2-m3) solo en el test marcado `lento`.
+"""
+
+import pytest
+
+pytest.importorskip("qdrant_client")  # extra `rag`
+pytest.importorskip("Stemmer")
+
+from ccf.rag import busqueda  # noqa: E402
+from ccf.rag.busqueda import (  # noqa: E402
+    Buscador,
+    ReordenadorFalso,
+    ReordenadorLocal,
+    crear_reordenador,
+    filtro_qdrant,
+)
+from ccf.rag.catalogo import DOCUMENTOS  # noqa: E402
+from ccf.rag.embeddings import EmbedderFalso  # noqa: E402
+from ccf.rag.indice import IndiceIncompatible, crear_cliente, indexar  # noqa: E402
+from ccf.rag.lexico import CodificadorBM25  # noqa: E402
+from ccf.rag.modelos import Filtros, Seccion  # noqa: E402
+from ccf.rag.troceado import trocear  # noqa: E402
+
+TEXTOS = {
+    "renfe_puntualidad": [("Servicios Comerciales", "Retraso superior a 60 minutos: devolución del 50 % del billete en AVE.")],
+    "iryo_cgt": [("13.3", "Retraso superior a 60 minutos: indemnización del 50 % del billete en Iryo.")],
+    "ue": [("art. 19", "Indemnización por retraso: 25 % del precio del billete con retraso de 60 a 119 minutos.")],
+    "rcf": [("2.1.2.7", "La señal FF7B ordena parar ante la señal sin rebasarla.")],
+}  # fmt: skip
+
+
+@pytest.fixture
+def indice(tmp_path):
+    secciones = {doc: [Seccion(doc=doc, seccion=s, texto=t) for s, t in pares] for doc, pares in TEXTOS.items()}
+    derogado = Seccion(doc="lsf", seccion="art. 72", titulo="La Comisión de investigación de accidentes ferroviarios",
+                       texto="(Derogado)", vigente=False)  # fmt: skip
+    fragmentos = [f for doc, s in secciones.items() for f in trocear(s, DOCUMENTOS[doc])] + trocear([derogado], DOCUMENTOS["lsf"])
+    cliente = crear_cliente(ruta=tmp_path)
+    indexar(fragmentos, EmbedderFalso(), [CodificadorBM25()], cliente, 1500, 200, tmp_path)
+    yield cliente, tmp_path
+    cliente.close()
+
+
+def _buscador(indice, umbral=None, lexico=True, reordenar=True):
+    cliente, ruta = indice
+    return Buscador(cliente, EmbedderFalso(), CodificadorBM25() if lexico else None,
+                    ReordenadorFalso() if reordenar else None, umbral=umbral, ruta_fichas=ruta)  # fmt: skip
+
+
+def _docs(resultado):
+    return [e.fragmento.doc for e in resultado.fragmentos]
+
+
+# ------------------------------------------------------------------ filtros
+
+
+def test_filtro_por_defecto_no_filtra_y_solo_vigentes_si():
+    assert filtro_qdrant(Filtros()) is None
+    f = filtro_qdrant(Filtros(solo_vigentes=True))
+    assert len(f.must) == 1 and f.must[0].key == "vigente"
+
+
+def test_operador_trae_sus_condiciones_y_las_normas_generales(indice):
+    r = _buscador(indice).buscar("retraso de 60 minutos indemnización billete", k=10, filtros=Filtros(operador="Renfe"))
+    assert "iryo_cgt" not in _docs(r)  # antiobjetivo: condiciones de otro operador
+    assert {"renfe_puntualidad", "ue"} <= set(_docs(r))  # las suyas y el mínimo europeo
+
+
+def test_derogado_sale_marcado_salvo_solo_vigentes(indice):
+    pregunta = "¿Qué organismo investiga los accidentes ferroviarios?"  # T11
+    con = _buscador(indice).buscar(pregunta, k=10)
+    derogado = next(e for e in con.fragmentos if e.fragmento.doc == "lsf")
+    assert derogado.fragmento.vigente is False  # sale MARCADO como derogado
+    assert "lsf" not in _docs(_buscador(indice).buscar(pregunta, k=10, filtros=Filtros(solo_vigentes=True)))
+
+
+# ------------------------------------------------------------------ resultado
+
+
+def test_devuelve_k_con_cita_ordenados_por_reordenacion(indice):
+    r = _buscador(indice).buscar("¿Qué ordena la señal FF7B?", k=2)
+    assert len(r.fragmentos) == 2
+    assert r.fragmentos[0].fragmento.id == "rcf:2.1.2.7#0"
+    assert r.fragmentos[0].cita.texto == "Reglamento de Circulación Ferroviaria (RD 664/2015), 2.1.2.7"
+    assert [e.puntuacion for e in r.fragmentos] == sorted((e.puntuacion for e in r.fragmentos), reverse=True)
+    assert r.configuracion == {"embedder": "falso:256", "lexico": "bm25:k1=1.2,b=0.75", "reordenador": "falso"}
+
+
+def test_sin_umbral_nunca_rechaza_y_lo_dice(indice):
+    r = _buscador(indice).buscar("receta de paella valenciana")
+    assert r.rechazada is False and r.fragmentos
+    assert r.umbral_calibrado is False
+
+
+def test_con_umbral_rechaza_lo_que_no_es_fiable(indice):
+    b = _buscador(indice, umbral=0.5)
+    fuera = b.buscar("receta de paella valenciana")
+    assert fuera.rechazada and fuera.fragmentos == [] and "umbral" in fuera.motivo_rechazo
+    assert fuera.mejor_puntuacion is not None  # se guarda para calibrar
+    dentro = b.buscar("señal FF7B parar")
+    assert not dentro.rechazada and dentro.umbral_calibrado
+
+
+def test_sin_reordenador_ni_lexico(indice):
+    r = _buscador(indice, lexico=False, reordenar=False).buscar("señal FF7B", k=3)  # como en el notebook 06
+    assert len(r.fragmentos) == 3
+    assert all(e.puntuacion == e.puntuacion_fusion for e in r.fragmentos)
+    assert r.configuracion["lexico"] == r.configuracion["reordenador"] == "ninguno"
+
+
+def test_ningun_fragmento_cumple_los_filtros(tmp_path):
+    cliente = crear_cliente(ruta=tmp_path)
+    solo_derogado = trocear([Seccion(doc="lsf", seccion="art. 72", texto="(Derogado)", vigente=False)], DOCUMENTOS["lsf"])
+    indexar(solo_derogado, EmbedderFalso(), [CodificadorBM25()], cliente, 1500, 200, tmp_path)
+    b = Buscador(cliente, EmbedderFalso(), CodificadorBM25(), ReordenadorFalso(), ruta_fichas=tmp_path)
+    r = b.buscar("comisión", filtros=Filtros(solo_vigentes=True))
+    assert r.rechazada and "filtros" in r.motivo_rechazo
+    cliente.close()
+
+
+def test_indice_de_otro_modelo_no_deja_buscar(indice):
+    with pytest.raises(IndiceIncompatible):
+        Buscador(indice[0], EmbedderFalso(64), CodificadorBM25(), None, ruta_fichas=indice[1])
+
+
+# ------------------------------------------------------------------ reordenadores y API pública
+
+
+def test_reordenador_local_aplica_sigmoide_y_carga_perezosa():
+    class CrossEncoderFalso:
+        def predict(self, pares, activation_fn):
+            return [activation_fn.__class__.__name__ == "Sigmoid" and 0.9 for _ in pares]
+
+    pytest.importorskip("torch")
+    cargas = []
+    r = ReordenadorLocal(cargador=lambda m: cargas.append(m) or CrossEncoderFalso())
+    assert r.puntuar("p", []) == [] and cargas == []
+    assert r.puntuar("p", ["a", "b"]) == [0.9, 0.9]
+    assert cargas == ["BAAI/bge-reranker-v2-m3"]
+
+
+def test_crear_reordenador(monkeypatch):
+    assert crear_reordenador("ninguno") is None
+    assert isinstance(crear_reordenador("falso"), ReordenadorFalso)
+    monkeypatch.delenv("RAG_REORDENADOR", raising=False)
+    assert crear_reordenador().nombre == "local:BAAI/bge-reranker-v2-m3"
+
+
+def test_buscar_con_la_configuracion(indice, monkeypatch):
+    cliente, ruta = indice
+    cliente.close()  # el modo embebido solo admite un cliente por carpeta: buscar() abre el suyo
+    for nombre, valor in {"EMBEDDINGS_PROVIDER": "falso", "VECTORSTORE_RUTA": str(ruta), "RAG_REORDENADOR": "falso",
+                          "RAG_UMBRAL_RECHAZO": "0.5", "LEXICO_TIPO": "bm25"}.items():  # fmt: skip
+        monkeypatch.setenv(nombre, valor)
+    monkeypatch.delenv("QDRANT_URL", raising=False)
+    monkeypatch.setattr(busqueda, "_buscador_por_defecto", None)
+    r = busqueda.buscar("¿Qué ordena la señal FF7B?")
+    assert r.fragmentos[0].fragmento.seccion == "2.1.2.7" and r.umbral == 0.5
+    assert busqueda.buscador_por_defecto() is busqueda.buscador_por_defecto()  # se reutiliza
+    busqueda.buscador_por_defecto().cliente.close()
+    monkeypatch.setattr(busqueda, "_buscador_por_defecto", None)
+
+
+@pytest.mark.lento
+def test_reordenador_real():
+    pytest.importorskip("sentence_transformers")
+    r = ReordenadorLocal()
+    relevante, otro = r.puntuar(
+        "¿Me devuelven dinero si el AVE llega más de una hora tarde?",
+        ["Retraso igual o superior a 60 minutos: devolución del 50 % del billete.", "Transporte de mascotas a bordo."],
+    )
+    assert 0 <= otro < relevante <= 1
