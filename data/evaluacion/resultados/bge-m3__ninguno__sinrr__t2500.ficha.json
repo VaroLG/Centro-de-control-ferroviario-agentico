@@ -1,0 +1,49 @@
+{
+  "configuracion": {
+    "nombre": "bge-m3__ninguno__sinrr__t2500",
+    "modelo": "BAAI/bge-m3",
+    "corto": "bge-m3",
+    "lexico": "ninguno",
+    "reordenacion": false,
+    "tamano": 2500
+  },
+  "fecha": "2026-12-08T19:00:54.976027+00:00",
+  "versiones": {
+    "torch": "2.15.0",
+    "sentence-transformers": "6.3.0",
+    "FlagEmbedding": "1.4.2",
+    "qdrant-client": "1.20.0",
+    "PyStemmer": "3.1.0"
+  },
+  "preguntas": 77,
+  "resumen": {
+    "recall@5": 0.8636363636363636,
+    "mrr": 0.6797979797979798,
+    "ndcg@5": 0.6810389479006407,
+    "rechazo_correcto": 0.0,
+    "falsos_rechazos": 0.0,
+    "latencia_media_s": 0.12207446754728625
+  },
+  "bloque": "B5",
+  "indice": {
+    "coleccion": "ccf_bge-m3",
+    "embedder": "local:BAAI/bge-m3",
+    "dimension": 1024,
+    "lexicos": {
+      "bm25": "bm25:k1=1.2,b=0.75"
+    },
+    "tamano_maximo": 2500,
+    "solapamiento": 333,
+    "fragmentos_por_doc": {
+      "iryo_cgt": 39,
+      "lsf": 282,
+      "ouigo_cgt": 42,
+      "rcf": 553,
+      "renfe_ccgt": 54,
+      "renfe_puntualidad": 10,
+      "ue": 173
+    },
+    "creado": "2026-12-08T18:39:18.375750Z"
+  },
+  "latencia_valida": false
+}

@@ -15,6 +15,7 @@ from ccf.rag.evaluacion import (  # noqa: E402
     mrr,
     ndcg_en_k,
     ranking_de_secciones,
+    recalcular,
     recall_en_k,
     resumen,
 )
@@ -72,10 +73,25 @@ def test_evaluar_y_resumen():
     assert (r["recall@5"], r["mrr"], r["rechazo_correcto"], r["falsos_rechazos"]) == (0.5, 0.25, 1.0, 0.5)
 
 
+def test_recalcular_aplica_las_referencias_actuales_sin_volver_a_buscar():
+    # Se guardó cuando X1 estaba "fuera del corpus"; luego el YAML le pone referencia (caso real: X06).
+    antes = [PreguntaEvaluacion(id="X1", pregunta="c", tipo="fuera_de_corpus", estilo="directa"),
+             PreguntaEvaluacion(id="Z9", pregunta="d", tipo="tecnico", estilo="directa",
+                                referencias=[{"doc": "rcf", "seccion": "1.1.1.1"}])]  # fmt: skip
+    respuestas = {"c": _resultado("rcf:9.9.9.9#0", "ue:art. 19#0"), "d": _resultado("rcf:1.1.1.1#0")}
+    filas = evaluar(antes, lambda texto: respuestas[texto])
+    ahora = [PreguntaEvaluacion(id="X1", pregunta="c", tipo="viajero", estilo="directa",
+                                referencias=[{"doc": "ue", "seccion": "art. 19"}])]  # fmt: skip
+    nuevas = recalcular(filas, ahora)
+    assert [(f.id, f.tipo, f.fuera_de_corpus, f.recall, f.mrr) for f in nuevas] == [("X1", "viajero", False, 1.0, 0.5)]
+    assert nuevas[0].referencias == ["ue:art. 19"]
+    assert nuevas[0].latencia_s == filas[0].latencia_s  # lo medido no cambia; Z9 ya no está en el YAML: fuera
+
+
 def test_el_yaml_real_se_carga_y_cuadra():
     preguntas = cargar_preguntas(RAIZ / "data" / "evaluacion" / "preguntas_rag.yaml")
-    assert len(preguntas) == 76
-    assert sum(p.fuera_de_corpus for p in preguntas) == 12
-    assert len({p.id for p in preguntas}) == 76
+    assert len(preguntas) == 77
+    assert sum(p.fuera_de_corpus for p in preguntas) == 11
+    assert len({p.id for p in preguntas}) == 77
     # Las de fuera del corpus son exactamente las de tipo fuera_de_corpus (no tienen referencias).
     assert all(p.fuera_de_corpus == (p.tipo == "fuera_de_corpus") for p in preguntas)

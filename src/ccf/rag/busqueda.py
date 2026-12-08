@@ -2,19 +2,20 @@
 
     pregunta ─┬─ embedding denso ──→ 20 candidatos ─┐
               └─ vector léxico ───→ 20 candidatos ─┴─ fusión RRF (Qdrant) ─→ 20 primeros
-                                                                              │
-                                     reordenación (bge-reranker-v2-m3) ←──────┘
+                 (opcional: LEXICO_TIPO; por defecto no)                      │
+                                reordenación (gte-multilingual-reranker) ←────┘
                                                 │
                        5 mejores, o RECHAZO si el mejor no llega al umbral
 
 Por qué reordenar: los embeddings comparan la pregunta y el fragmento POR SEPARADO (un vector cada uno);
 el reordenador ("cross-encoder") lee los dos JUNTOS y juzga si el fragmento responde a la pregunta.
 Es mucho más preciso pero también más lento, así que solo se aplica a los 20 primeros de la fusión
-(decidido con Álvaro el 2026-12-04; el notebook 06 §4 mide la latencia).
+(decidido con Álvaro el 2026-12-04). En CPU cuesta ~10 s por pregunta con gte y ~27 s con bge-reranker-v2-m3,
+con la misma calidad (notebook 06 §4): por eso el de por defecto es gte.
 
 Rechazo (antiobjetivo: devolver "lo menos malo" a una pregunta fuera del corpus): si la mejor puntuación
-de la reordenación queda por debajo de RAG_UMBRAL_RECHAZO, no se devuelve nada. Hasta que el notebook 06
-§5 calibre ese umbral NO se rechaza nunca, y el resultado lo dice (umbral_calibrado=False).
+de la reordenación queda por debajo de RAG_UMBRAL_RECHAZO, no se devuelve nada. El notebook 06 §5 lo fijó en
+0,5 para gte (91 % de las preguntas de fuera rechazadas, 3 % de buenas rechazadas por error).
 
 Filtros (R8): por defecto todo, con los derogados marcados (vigente=False); con operador, sus condiciones +
 las normas generales; con solo_vigentes=True, fuera también los derogados.
@@ -60,21 +61,24 @@ class Reordenador(Protocol):
 
 def _cargar_cross_encoder(modelo: str) -> Any:
     try:
+        import torch
         from sentence_transformers import CrossEncoder
     except ImportError as error:
         raise ImportError("Falta el reordenador local: `uv sync --extra rag --extra rag-modelos`") from error
     log.info("Cargando el reordenador %s (la primera vez se descarga de Hugging Face)", modelo)
-    return CrossEncoder(modelo, device="cpu")
+    # Siempre float32, como los embeddings (embeddings._cargar_sentence_transformer): gte-multilingual-reranker
+    # viene en float16 y una CPU sin soporte nativo lo emula operación a operación.
+    return CrossEncoder(modelo, device="cpu", model_kwargs={"dtype": torch.float32})
 
 
 class ReordenadorLocal:
-    """bge-reranker-v2-m3 con sentence-transformers. Se carga la primera vez que se usa.
+    """Reordenador local con sentence-transformers (gte-multilingual-reranker-base por defecto). Se carga al usarlo.
 
     Devuelve probabilidades (sigmoide de la salida del modelo, entre 0 y 1): así el umbral de rechazo
     se lee como "confianza mínima" y no depende de la escala interna del modelo.
     """
 
-    def __init__(self, modelo: str = "BAAI/bge-reranker-v2-m3", cargador: Callable[[str], Any] = _cargar_cross_encoder):
+    def __init__(self, modelo: str = "Alibaba-NLP/gte-multilingual-reranker-base", cargador: Callable[[str], Any] = _cargar_cross_encoder):
         self.modelo = modelo
         self.nombre = f"local:{modelo}"
         self._cargador = cargador

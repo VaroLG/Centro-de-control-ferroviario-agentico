@@ -100,7 +100,8 @@ def test_disperso_convierte_los_pesos_de_flagembedding():
 
 def test_crear_codificador(monkeypatch):
     monkeypatch.delenv("LEXICO_TIPO", raising=False)
-    assert isinstance(crear_codificador_lexico(), CodificadorBM25)  # por defecto hasta el notebook 06
+    assert crear_codificador_lexico() is None  # por defecto solo denso (notebook 06 §3, R6)
+    assert isinstance(crear_codificador_lexico("bm25"), CodificadorBM25)
     monkeypatch.setenv("LEXICO_TIPO", "disperso")
     assert isinstance(crear_codificador_lexico(), CodificadorDispersoBgeM3)
     with pytest.raises(ValueError):

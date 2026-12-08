@@ -41,7 +41,9 @@ def test_falso_determinista_normalizado_y_con_dimension():
 def test_falso_textos_con_palabras_comunes_se_parecen_mas():
     e = EmbedderFalso()
     consulta = e.embeber_consulta("retraso del tren indemnización")
-    parecido, distinto = e.embeber_documentos(["indemnización por retraso del tren", "transporte de bicicletas plegables"])
+    parecido, distinto = e.embeber_documentos(
+        ["indemnización por retraso del tren", "transporte de bicicletas plegables"]
+    )
     assert _coseno(consulta, parecido) > _coseno(consulta, distinto)
 
 
@@ -115,6 +117,28 @@ def test_local_sin_sentence_transformers_explica_que_instalar(monkeypatch):
     monkeypatch.setattr(builtins, "__import__", sin_st)
     with pytest.raises(ImportError, match="rag-modelos"):
         EmbedderLocal().embeber_consulta("a")
+
+
+def test_local_se_carga_siempre_en_float32(monkeypatch):
+    # Qwen3-Embedding viene en bfloat16; en una CPU sin bfloat16 nativo eso es lentísimo (no_repetir, RAG).
+    # Módulos falsos: comprobamos QUÉ se pide a sentence-transformers sin tener torch ni el modelo.
+    import sys
+    import types
+
+    from ccf.rag.embeddings import _cargar_sentence_transformer
+
+    pedido = {}
+
+    class SentenceTransformerFalso:
+        def __init__(self, modelo, **kwargs):
+            pedido.update(modelo=modelo, **kwargs)
+
+    monkeypatch.setitem(sys.modules, "torch", types.SimpleNamespace(float32="float32"))
+    monkeypatch.setitem(
+        sys.modules, "sentence_transformers", types.SimpleNamespace(SentenceTransformer=SentenceTransformerFalso)
+    )
+    _cargar_sentence_transformer("Qwen/Qwen3-Embedding-0.6B")
+    assert pedido == {"modelo": "Qwen/Qwen3-Embedding-0.6B", "device": "cpu", "model_kwargs": {"dtype": "float32"}}
 
 
 # ------------------------------------------------------------------ API compatible con OpenAI

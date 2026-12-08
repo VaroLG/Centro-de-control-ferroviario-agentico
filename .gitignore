@@ -37,3 +37,8 @@ infra/terraform/.terraform/
 .idea/
 .DS_Store
 Thumbs.db
+# Experimentos del RAG (notebook 06): índices de otros tamaños de trozo, caché del reordenador y logs.
+# Los resultados (*.jsonl y *.ficha.json) SÍ se suben: solo llevan ids y métricas, no textos de operadores.
+data/vectorstore_t*/
+data/evaluacion/resultados/cache_reordenador.jsonl
+data/evaluacion/resultados/logs/

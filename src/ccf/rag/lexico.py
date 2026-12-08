@@ -2,10 +2,12 @@
 
 La búsqueda semántica (embeddings.py) entiende paráfrasis ("llegué una hora tarde" ≈ "retraso de 60
 minutos"), pero falla con términos exactos: siglas (LTV, ASFA), códigos de señal (FF7B) o números de
-artículo (2.1.2.7). Para eso está la parte léxica, que busca por PALABRAS. Hay dos candidatas y el
-notebook 06 decide cuál va por defecto (R6); la otra queda configurable con LEXICO_TIPO:
+artículo (2.1.2.7). Para eso está la parte léxica, que busca por PALABRAS. Hay dos candidatas, configurables
+con LEXICO_TIPO. El notebook 06 §3 (2026-12-08) vio que NINGUNA ayuda con los tres modelos probados, ni
+siquiera en las preguntas de términos exactos, así que por defecto la búsqueda es solo densa (LEXICO_TIPO=ninguno).
+El índice sigue llevando BM25 (barato) por si se quiere volver a activar sin reindexar.
 
-- `CodificadorBM25` (por defecto hasta entonces): BM25 clásico, escrito aquí (decidido con Álvaro el 2026-12-04).
+- `CodificadorBM25`: BM25 clásico, escrito aquí (decidido con Álvaro el 2026-12-04).
 - `CodificadorDispersoBgeM3`: el vector disperso que aprende bge-m3 (pesos por palabra aprendidos).
 
 Las dos devuelven un `VectorDisperso` (solo las posiciones distintas de cero: índices + valores) que se
@@ -223,11 +225,13 @@ class CodificadorDispersoBgeM3:
         return self._codificar([texto])[0]
 
 
-def crear_codificador_lexico(tipo: str | None = None) -> CodificadorLexico:
-    """El que dice LEXICO_TIPO (por defecto BM25), o el que se pida."""
+def crear_codificador_lexico(tipo: str | None = None) -> CodificadorLexico | None:
+    """El que dice LEXICO_TIPO, o el que se pida. None con 'ninguno' (el valor por defecto): solo denso."""
     tipo = (tipo or config.lexico_tipo()).lower()
+    if tipo == "ninguno":
+        return None
     if tipo == "bm25":
         return CodificadorBM25()
     if tipo == "disperso":
         return CodificadorDispersoBgeM3()
-    raise ValueError(f"LEXICO_TIPO desconocido: {tipo!r} (vale: bm25, disperso)")
+    raise ValueError(f"LEXICO_TIPO desconocido: {tipo!r} (vale: ninguno, bm25, disperso)")

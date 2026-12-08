@@ -139,14 +139,27 @@ def test_reordenador_local_aplica_sigmoide_y_carga_perezosa():
     r = ReordenadorLocal(cargador=lambda m: cargas.append(m) or CrossEncoderFalso())
     assert r.puntuar("p", []) == [] and cargas == []
     assert r.puntuar("p", ["a", "b"]) == [0.9, 0.9]
-    assert cargas == ["BAAI/bge-reranker-v2-m3"]
+    assert cargas == ["Alibaba-NLP/gte-multilingual-reranker-base"]
 
 
 def test_crear_reordenador(monkeypatch):
     assert crear_reordenador("ninguno") is None
     assert isinstance(crear_reordenador("falso"), ReordenadorFalso)
     monkeypatch.delenv("RAG_REORDENADOR", raising=False)
-    assert crear_reordenador().nombre == "local:BAAI/bge-reranker-v2-m3"
+    assert crear_reordenador().nombre == "local:Alibaba-NLP/gte-multilingual-reranker-base"  # notebook 06 §4
+
+
+def test_umbral_de_rechazo_por_defecto_y_desactivado(monkeypatch):
+    from ccf import config
+
+    monkeypatch.delenv("RAG_UMBRAL_RECHAZO", raising=False)
+    assert config.rag_umbral_rechazo() == 0.5  # notebook 06 §5, para gte
+    monkeypatch.setenv("RAG_UMBRAL_RECHAZO", "")
+    assert config.rag_umbral_rechazo() == 0.5
+    monkeypatch.setenv("RAG_UMBRAL_RECHAZO", "ninguno")
+    assert config.rag_umbral_rechazo() is None
+    monkeypatch.setenv("RAG_UMBRAL_RECHAZO", "0.2")
+    assert config.rag_umbral_rechazo() == 0.2
 
 
 def test_buscar_con_la_configuracion(indice, monkeypatch):
@@ -173,3 +186,23 @@ def test_reordenador_real():
         ["Retraso igual o superior a 60 minutos: devolución del 50 % del billete.", "Transporte de mascotas a bordo."],
     )
     assert 0 <= otro < relevante <= 1
+
+
+def test_reordenador_local_se_carga_siempre_en_float32(monkeypatch):
+    # gte-multilingual-reranker-base viene en float16: en CPU sin soporte nativo es lentísimo (como Qwen3).
+    import sys
+    import types
+
+    from ccf.rag.busqueda import _cargar_cross_encoder
+
+    pedido = {}
+
+    class CrossEncoderFalso:
+        def __init__(self, modelo, **kwargs):
+            pedido.update(modelo=modelo, **kwargs)
+
+    monkeypatch.setitem(sys.modules, "torch", types.SimpleNamespace(float32="float32"))
+    monkeypatch.setitem(sys.modules, "sentence_transformers", types.SimpleNamespace(CrossEncoder=CrossEncoderFalso))
+    _cargar_cross_encoder("Alibaba-NLP/gte-multilingual-reranker-base")
+    assert pedido == {"modelo": "Alibaba-NLP/gte-multilingual-reranker-base", "device": "cpu",
+                      "model_kwargs": {"dtype": "float32"}}  # fmt: skip

@@ -1,4 +1,4 @@
-# Conjunto de evaluación del RAG (fase 6) · v3 2026-12-04 (validado por Álvaro; X04 y X08 con referencias de Iryo/Ouigo), pendiente de revisión por Álvaro.
+# Conjunto de evaluación del RAG (fase 6) · v4 2026-12-08 (validado por Álvaro; X04, X06, X08 y X15 con referencias de Iryo/Renfe/Ouigo).
 #
 # Para qué sirve: medir la RECUPERACIÓN (no la respuesta redactada, eso es la fase 7).
 #   - Recall@5: acierto si ALGUNA de las `referencias` aparece entre los 5 primeros trozos.
@@ -627,10 +627,11 @@ preguntas:
 
   - id: X06
     pregunta: "¿Cuál es el teléfono de atención al cliente de Renfe?"
-    tipo: fuera_de_corpus
+    tipo: viajero  # era fuera_de_corpus: el anexo I sí da el teléfono (notebook 06 §3, 2026-12-08)
     estilo: directa
-    referencias: []
-    respuesta_esperada: "Sin información en el corpus. Caso difícil: muy cerca del tema."
+    referencias:
+      - {doc: renfe_ccgt, seccion: "anexo I"}
+    respuesta_esperada: "(+34) 912 320 320, según el anexo I de las condiciones generales de Renfe."
 
   - id: X07
     pregunta: "¿Quién es el presidente de Adif?"
@@ -691,3 +692,13 @@ preguntas:
     estilo: directa
     referencias: []
     respuesta_esperada: "Sin información en el corpus. Caso difícil: menciona un servicio de Renfe."
+
+  - id: X15
+    pregunta: "¿Cuál es el teléfono de atención al cliente de Iryo?"
+    tipo: viajero  # se creó como fuera_de_corpus, pero el apartado 18 dice dónde está el número (notebook 06 §5)
+    estilo: directa
+    referencias:
+      - {doc: iryo_cgt, seccion: "18"}
+    respuesta_esperada: >
+      Las condiciones no dan el número: dicen que el de atención al cliente está publicado en www.iryo.eu (también
+      se puede escribir por el canal de compra o por correo postal).

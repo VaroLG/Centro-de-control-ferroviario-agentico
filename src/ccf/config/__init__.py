@@ -123,9 +123,10 @@ def embeddings_api_clave() -> str | None:
 
 
 def lexico_tipo() -> str:
-    """Parte léxica de la búsqueda híbrida (diseno_rag R6): 'bm25' (por defecto hasta que el notebook 06
-    decida) o 'disperso' (vector disperso de bge-m3)."""
-    return (os.environ.get("LEXICO_TIPO") or "bm25").lower()
+    """Parte léxica de la búsqueda (diseno_rag R6): 'ninguno' (por defecto: solo denso; el notebook 06 §3 vio que
+    BM25 y el disperso no ayudan con ningún modelo), 'bm25' o 'disperso' (vector disperso de bge-m3).
+    El índice lleva BM25 siempre, así que se puede volver a activar sin reindexar."""
+    return (os.environ.get("LEXICO_TIPO") or "ninguno").lower()
 
 
 def qdrant_url() -> str | None:
@@ -138,14 +139,23 @@ def vectorstore_ruta() -> str:
     return os.environ.get("VECTORSTORE_RUTA") or "data/vectorstore"
 
 
+UMBRAL_RECHAZO_POR_DEFECTO = 0.5  # notebook 06 §5: calibrado para gte-multilingual-reranker-base
+
+
 def rag_umbral_rechazo() -> float | None:
-    """Puntuación mínima de la reordenación para no rechazar (diseno_rag R8). Vacío = sin rechazo
-    (hasta que el notebook 06 §5 la calibre)."""
-    valor = os.environ.get("RAG_UMBRAL_RECHAZO")
-    return float(valor) if valor else None
+    """Puntuación mínima de la reordenación para no rechazar (diseno_rag R8). Vacío = 0,5, calibrado en el
+    notebook 06 §5 para el reordenador por defecto (gte); 'ninguno' = no rechazar nunca.
+
+    Cada reordenador tiene su escala: si se cambia RAG_REORDENADOR hay que recalibrarlo (bge-reranker: ~0,2).
+    """
+    valor = (os.environ.get("RAG_UMBRAL_RECHAZO") or "").strip()
+    if not valor:
+        return UMBRAL_RECHAZO_POR_DEFECTO
+    return None if valor.lower() == "ninguno" else float(valor)
 
 
 def rag_reordenador() -> str:
-    """Modelo de reordenación (por defecto BAAI/bge-reranker-v2-m3), 'ninguno' para no reordenar o
-    'falso' (tests y CI)."""
-    return os.environ.get("RAG_REORDENADOR") or "BAAI/bge-reranker-v2-m3"
+    """Modelo de reordenación, 'ninguno' para no reordenar o 'falso' (tests y CI). Por defecto
+    gte-multilingual-reranker-base: misma calidad que bge-reranker-v2-m3 y 2,8 veces más rápido en CPU
+    (notebook 06 §4: ~10 s frente a ~27 s por pregunta)."""
+    return os.environ.get("RAG_REORDENADOR") or "Alibaba-NLP/gte-multilingual-reranker-base"

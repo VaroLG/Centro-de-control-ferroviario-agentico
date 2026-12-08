@@ -121,30 +121,71 @@ def evaluar(
     for p in preguntas:
         inicio = time.perf_counter()
         resultado = buscar(p.pregunta)
-        latencia = time.perf_counter() - inicio
-        ranking = ranking_de_secciones(resultado)
-        referencias = {r.clave for r in p.referencias}
-        filas.append(
-            ResultadoPregunta(
-                id=p.id,
-                tipo=p.tipo,
-                estilo=p.estilo,
-                fuera_de_corpus=p.fuera_de_corpus,
-                recall=None if p.fuera_de_corpus else recall_en_k(ranking, referencias, k),
-                mrr=None if p.fuera_de_corpus else mrr(ranking, referencias),
-                ndcg=None if p.fuera_de_corpus else ndcg_en_k(ranking, referencias, k),
-                rechazada=resultado.rechazada,
-                mejor_puntuacion=resultado.mejor_puntuacion,
-                latencia_s=latencia,
-                ranking=ranking,
-                referencias=sorted(referencias),
-            )
-        )
+        filas.append(fila_de_resultado(p, resultado, time.perf_counter() - inicio, k))
     return filas
+
+
+def fila_de_resultado(
+    p: PreguntaEvaluacion, resultado: ResultadoBusqueda, latencia_s: float, k: int = K
+) -> ResultadoPregunta:
+    """Métricas de UNA pregunta a partir de su resultado ya calculado.
+
+    Separado de `evaluar` para los experimentos del notebook 06: una sola búsqueda da DOS resultados
+    (sin y con reordenación) y cada uno lleva su propia latencia.
+    """
+    ranking = ranking_de_secciones(resultado)
+    referencias = {r.clave for r in p.referencias}
+    return ResultadoPregunta(
+        id=p.id,
+        tipo=p.tipo,
+        estilo=p.estilo,
+        fuera_de_corpus=p.fuera_de_corpus,
+        recall=None if p.fuera_de_corpus else recall_en_k(ranking, referencias, k),
+        mrr=None if p.fuera_de_corpus else mrr(ranking, referencias),
+        ndcg=None if p.fuera_de_corpus else ndcg_en_k(ranking, referencias, k),
+        rechazada=resultado.rechazada,
+        mejor_puntuacion=resultado.mejor_puntuacion,
+        latencia_s=latencia_s,
+        ranking=ranking,
+        referencias=sorted(referencias),
+    )
 
 
 def _media(valores: Sequence[float]) -> float | None:
     return sum(valores) / len(valores) if valores else None
+
+
+def recalcular(
+    filas: Sequence[ResultadoPregunta], preguntas: Sequence[PreguntaEvaluacion], k: int = K
+) -> list[ResultadoPregunta]:
+    """Vuelve a calcular las métricas de filas ya guardadas con las referencias ACTUALES del YAML.
+
+    Para corregir una pregunta (otra referencia, otro tipo) sin volver a buscar: el ranking guardado no
+    cambia, solo con qué se compara. Es exacto porque Recall@5, MRR y nDCG@5 solo miran los 5 primeros,
+    que es lo que se guarda. Las filas de preguntas que ya no están en el YAML se descartan, y el orden
+    pasa a ser el del YAML. Rechazo, puntuación y latencia se quedan como se midieron.
+    """
+    por_id = {f.id: f for f in filas}
+    nuevas = []
+    for p in preguntas:
+        if p.id not in por_id:
+            continue
+        f = por_id[p.id]
+        referencias = {r.clave for r in p.referencias}
+        nuevas.append(
+            f.model_copy(
+                update={
+                    "tipo": p.tipo,
+                    "estilo": p.estilo,
+                    "fuera_de_corpus": p.fuera_de_corpus,
+                    "recall": None if p.fuera_de_corpus else recall_en_k(f.ranking, referencias, k),
+                    "mrr": None if p.fuera_de_corpus else mrr(f.ranking, referencias),
+                    "ndcg": None if p.fuera_de_corpus else ndcg_en_k(f.ranking, referencias, k),
+                    "referencias": sorted(referencias),
+                }
+            )
+        )
+    return nuevas
 
 
 def resumen(filas: Sequence[ResultadoPregunta]) -> dict[str, float | None]:

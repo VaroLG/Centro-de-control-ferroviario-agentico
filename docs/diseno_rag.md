@@ -65,9 +65,14 @@ generales), `vigente`, `fecha_version`, `url_origen`, `texto`.
 **R5 · Embeddings [Á].** Interfaz propia con dos implementaciones: modelo local (por defecto) o API (variable de
 entorno), como el LLM en el ADR 0001. Modelo de partida `BAAI/bge-m3`; en el notebook 06 se compara con
 `intfloat/multilingual-e5-large` (y un Qwen3-Embedding pequeño si cabe) y se queda el mejor [C].
+**Resultado (notebook 06 §3, 2026-12-08): se queda `BAAI/bge-m3`.** Con reordenación, los tres empatan en Recall@5
+(0,94); bge-m3 es el más robusto sin reordenador (0,89 frente a 0,86 de e5 y 0,75 de Qwen3) · ADR 0011.
 
 **R6 · Parte léxica de la búsqueda híbrida [Á].** Se comparan en el notebook 06: BM25 (tokenizador español con
 reducción a la raíz, Snowball) frente al vector disperso de bge-m3. El ganador va por defecto; el otro queda configurable.
+**Resultado (notebook 06 §3): ninguno de los dos** — con los tres modelos, añadirlos empata o empeora, también en
+las preguntas de términos exactos. Por defecto la búsqueda es solo densa (`LEXICO_TIPO=ninguno`); el índice sigue
+llevando BM25 por si se reactiva (`bm25` | `disperso`) · ADR 0011.
 
 **R7 · Base vectorial: Qdrant embebido [Á].** Archivo en `data/vectorstore/` (ya ignorado por git), vectores denso
 y disperso con nombre en la misma colección, filtros por campos. En la fase 9 se cambia la ruta por la URL del contenedor.
@@ -78,9 +83,14 @@ queda bajo un umbral calibrado en el notebook. Filtros: ~~solo vigentes por defe
 defecto, marcados con vigente = false** (cambio del 2026-12-04 al evaluar T11: no hay texto antiguo en el índice,
 los caducados no se indexan y de un derogado solo queda "(Derogado)"); `solo_vigentes` los excluye. Operador
 opcional (lo usará el agente): sus condiciones + las normas generales (BOE, UE).
+**Revisión 2026-12-08 (notebook 06 §4-§5):** sin vía léxica por defecto (R6), los 20 candidatos salen solo de la vía
+densa. Reordenador ~~`bge-reranker-v2-m3`~~ → **`Alibaba-NLP/gte-multilingual-reranker-base`**: misma calidad
+(Recall@5 0,94) y ~10 s por pregunta en CPU frente a ~27 s. **Umbral de rechazo 0,5** (criterio: máximo rechazo
+correcto con falsos rechazos ≤ 5 %): 91 % de rechazo correcto, 3 % de falsos rechazos. Modelos siempre en float32 · ADR 0011.
 
-**R9 · Evaluación [Á].** `data/evaluacion/preguntas_rag.yaml`: 76 preguntas (32 viajero, 32 técnicas, 12 fuera del
-corpus), cada una con sus secciones de referencia. Métricas: **Recall@5** (principal), MRR, nDCG@5 y tasa de
+**R9 · Evaluación [Á].** `data/evaluacion/preguntas_rag.yaml`: ~~76~~ **77** preguntas (v4, 2026-12-08: 66 con
+referencias y 11 fuera del corpus; X06 y X15 pasaron a tener referencia porque el corpus sí las responde), cada una
+con sus secciones de referencia. Métricas: **Recall@5** (principal), MRR, nDCG@5 y tasa de
 rechazo correcto en las preguntas fuera del corpus. X04 (Iryo) y X08 (Ouigo) pasan a tener como referencia sus
 documentos [Á]. Los identificadores de sección del YAML se alinean con los que genere el troceado [C].
 
@@ -97,10 +107,14 @@ se puede subir) y documentos sintéticos con la misma estructura para Renfe/Ouig
 Casos obligatorios: artículo repetido, derogado, anexo de la UE, notas de consolidación. Búsqueda con un embedder
 falso determinista (la CI no descarga modelos); los tests con modelos reales se marcan `lento` y se saltan en CI.
 
-**R12 · Notebook 06 [C].** §1 longitudes de los trozos → tamaño máximo; §2 inventario (trozos por documento,
-derogados, duplicados resueltos); §3 comparación: modelos × {denso, denso+BM25, denso+disperso} × {con, sin
-reordenación}, con Recall@5/MRR/nDCG@5 globales, por tipo y por estilo, y tabla pregunta a pregunta; §4 latencia;
-§5 calibración del umbral de rechazo; §6 conclusión con la configuración elegida.
+**R12 · Notebook 06 [C].** §1 longitudes de los trozos → tamaños a probar; §2 inventario (trozos por documento,
+derogados, duplicados resueltos, referencias existentes); §3 comparación: modelos × {denso, denso+BM25, denso+disperso}
+× {con, sin reordenación}, con Recall@5/MRR/nDCG@5 globales, por tipo y por estilo, tabla pregunta a pregunta y
+preguntas discordantes (prueba de los signos); §4 calidad frente a latencia; §5 calibración del umbral de rechazo;
+§6 tamaño de trozo; §7 conclusión con la configuración elegida.
+Implementado (2026-12-08): lo pesado lo calcula `scripts/evaluar_rag.py` por bloques en segundo plano
+(`src/ccf/rag/experimentos.py`: B1-B3 un modelo cada uno, B4 latencia, B5 tamaños, B6 reordenadores rápidos), con
+los resultados en `data/evaluacion/resultados/`, reanudable y con caché del reordenador; el notebook solo los lee.
 
 **R13 · Hecho cuando [C].** `ccf-indexar` indexa los 7 documentos; `buscar()` devuelve 5 fragmentos con cita (o
 rechazo); el notebook 06 deja la configuración elegida y sus métricas; tests en verde y ruff limpio; ADR 0010 aceptado.
@@ -119,6 +133,8 @@ el nivel de los desplegables, parámetros de BM25 (por defecto k1 = 1,2, b = 0,7
   `ccf-indexar` avisa si falta alguno.
 - 76 preguntas son pocas para diferencias pequeñas: se decide mirando también la tabla pregunta a pregunta.
 - bge-m3 + reranker ocupan ~4-5 GB en disco y la primera indexación tarda minutos en CPU.
+- (Comprobado en el notebook 06) La reordenación cuesta ~10 s por pregunta en CPU con gte (~27 s con bge-reranker);
+  el umbral depende del reordenador y se apoya en solo 11 preguntas de fuera.
 
 ## 8. Pendientes que nacen aquí (para ESTADO)
 - Fase 7: trenes de Iryo (y Ouigo con mejor calidad) en el mapa a partir de su horario oficial (GTFS); Trenalia

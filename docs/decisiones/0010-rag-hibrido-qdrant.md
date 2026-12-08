@@ -20,6 +20,8 @@ el notebook 06 · Qdrant embebido · 20 + 20 candidatos → RRF → reordenació
 con umbral de rechazo sobre la puntuación de la reordenación · filtros por vigencia y operador.
 Revisión 2026-12-04 (implementación): los bloques caducados del BOE no se indexan; los derogados sí, y salen por
 defecto marcados como tales (filtro `solo_vigentes` para excluirlos); el filtro por operador incluye las normas generales.
+Revisión 2026-12-08 (notebook 06): bge-m3 solo denso (sin parte léxica), reordenador gte-multilingual-reranker-base
+y umbral de rechazo 0,5 · ADR 0011.
 
 ## Consecuencias
 - Nuevo extra `rag` y comando `ccf-indexar`; índice en `data/vectorstore/` (no se sube).

@@ -32,3 +32,4 @@ Se lee cuando se toca el área correspondiente (ESTADO.md solo guarda las que af
 - PDF: ninguna librería sirve para los 4 (comparado con pdftotext el 2026-12-04). pdfplumber no lee la UE y estropea Ouigo; pypdfium2 pega palabras en Renfe; pypdf y pypdfium2 desordenan los títulos de Iryo → pypdf (UE, Renfe, Ouigo) + pdfplumber (Iryo).
 - Primera ejecución con bge-m3 en el portátil: ~23 min (descarga de 2,27 GB a la caché de Hugging Face); después, segundos. El aviso de symlinks en Windows es inofensivo (HF_HUB_DISABLE_SYMLINKS_WARNING=1 lo calla).
 - La copia de Ouigo de archive.org lleva el aviso de cookies impreso en cada página y la de Iryo corta títulos con "…": ver reglas en cargadores/pdf_numerado.py.
+- Qwen3-Embedding viene en bfloat16 y el portátil (Core Ultra 7 155H) no calcula en bfloat16: emulado, B3 iba a tardar ~6 h en indexar. Los embeddings locales se cargan siempre en float32 (`embeddings._cargar_sentence_transformer`).

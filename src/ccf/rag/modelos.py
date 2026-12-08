@@ -170,6 +170,6 @@ class ResultadoBusqueda(ModeloDominio):
     motivo_rechazo: str | None = None
     mejor_puntuacion: float | None = None  # se guarda aunque se rechace: es lo que calibra el umbral
     umbral: float | None = None
-    # False mientras el notebook 06 §5 no haya fijado RAG_UMBRAL_RECHAZO: entonces nunca se rechaza.
+    # False si no hay umbral (RAG_UMBRAL_RECHAZO=ninguno o sin reordenador): entonces nunca se rechaza.
     umbral_calibrado: bool = False
     configuracion: dict[str, str] = Field(default_factory=dict)  # embedder, léxico y reordenador usados

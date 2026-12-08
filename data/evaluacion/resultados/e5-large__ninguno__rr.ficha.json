@@ -1,0 +1,56 @@
+{
+  "configuracion": {
+    "nombre": "e5-large__ninguno__rr",
+    "modelo": "intfloat/multilingual-e5-large",
+    "corto": "e5-large",
+    "lexico": "ninguno",
+    "reordenacion": true,
+    "tamano": null
+  },
+  "fecha": "2026-12-08T17:04:26.132187+00:00",
+  "versiones": {
+    "torch": "2.15.0",
+    "sentence-transformers": "6.3.0",
+    "FlagEmbedding": "1.4.2",
+    "qdrant-client": "1.20.0",
+    "PyStemmer": "3.1.0"
+  },
+  "preguntas": 77,
+  "resumen": {
+    "recall@5": 0.9384615384615385,
+    "mrr": 0.7107692307692308,
+    "ndcg@5": 0.727814829202476,
+    "rechazo_correcto": 0.0,
+    "falsos_rechazos": 0.0,
+    "latencia_media_s": 7.961625524657451
+  },
+  "bloque": "B2",
+  "indice": {
+    "coleccion": "ccf_multilingual-e5-large",
+    "embedder": "local:intfloat/multilingual-e5-large",
+    "dimension": 1024,
+    "lexicos": {
+      "bm25": "bm25:k1=1.2,b=0.75"
+    },
+    "tamano_maximo": 1500,
+    "solapamiento": 200,
+    "fragmentos_por_doc": {
+      "iryo_cgt": 47,
+      "lsf": 398,
+      "ouigo_cgt": 60,
+      "rcf": 651,
+      "renfe_ccgt": 71,
+      "renfe_puntualidad": 11,
+      "ue": 207
+    },
+    "creado": "2026-12-08T15:30:43.808727Z"
+  },
+  "latencia_valida": false,
+  "preguntas_completadas": [
+    "X15"
+  ],
+  "cache": {
+    "aciertos": 19,
+    "fallos": 1
+  }
+}

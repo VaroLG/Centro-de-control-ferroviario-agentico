@@ -127,11 +127,16 @@ class EmbedderFalso:
 def _cargar_sentence_transformer(modelo: str) -> Any:
     """Carga el modelo en CPU (diseno_rag §3). Import dentro: sentence-transformers es del extra `rag-modelos`."""
     try:
+        import torch
         from sentence_transformers import SentenceTransformer
     except ImportError as error:
         raise ImportError("Faltan los modelos locales: `uv sync --extra rag --extra rag-modelos`") from error
     log.info("Cargando el modelo de embeddings %s (la primera vez se descarga de Hugging Face)", modelo)
-    return SentenceTransformer(modelo, device="cpu")
+    # Siempre float32. Algunos modelos se guardan en bfloat16 (Qwen3-Embedding) y sentence-transformers los
+    # carga así; una CPU sin bfloat16 nativo (sin AVX-512 BF16 ni AMX, como la del portátil) lo emula
+    # operación a operación: B3 iba a tardar ~6 h en indexar (2026-12-08). En float32 usa las rutinas
+    # optimizadas de CPU. bge-m3 y e5 ya venían en float32: para ellos no cambia nada.
+    return SentenceTransformer(modelo, device="cpu", model_kwargs={"dtype": torch.float32})
 
 
 class EmbedderLocal:

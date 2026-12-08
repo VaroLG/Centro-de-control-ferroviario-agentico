@@ -1,0 +1,49 @@
+{
+  "configuracion": {
+    "nombre": "qwen3-0.6b__bm25__sinrr",
+    "modelo": "Qwen/Qwen3-Embedding-0.6B",
+    "corto": "qwen3-0.6b",
+    "lexico": "bm25",
+    "reordenacion": false,
+    "tamano": null
+  },
+  "fecha": "2026-12-08T17:00:22.009847+00:00",
+  "versiones": {
+    "torch": "2.15.0",
+    "sentence-transformers": "6.3.0",
+    "FlagEmbedding": "1.4.2",
+    "qdrant-client": "1.20.0",
+    "PyStemmer": "3.1.0"
+  },
+  "preguntas": 77,
+  "resumen": {
+    "recall@5": 0.8307692307692308,
+    "mrr": 0.5887179487179487,
+    "ndcg@5": 0.6076532712970387,
+    "rechazo_correcto": 0.0,
+    "falsos_rechazos": 0.0,
+    "latencia_media_s": 0.2916588311706512
+  },
+  "bloque": "B3",
+  "indice": {
+    "coleccion": "ccf_qwen3-embedding-0-6b",
+    "embedder": "local:Qwen/Qwen3-Embedding-0.6B",
+    "dimension": 1024,
+    "lexicos": {
+      "bm25": "bm25:k1=1.2,b=0.75"
+    },
+    "tamano_maximo": 1500,
+    "solapamiento": 200,
+    "fragmentos_por_doc": {
+      "iryo_cgt": 47,
+      "lsf": 398,
+      "ouigo_cgt": 60,
+      "rcf": 651,
+      "renfe_ccgt": 71,
+      "renfe_puntualidad": 11,
+      "ue": 207
+    },
+    "creado": "2026-12-08T16:48:38.454694Z"
+  },
+  "latencia_valida": false
+}
