@@ -77,8 +77,8 @@ if pregunta := st.chat_input("Pregunta por un tren, una estación, las alertas o
         st.markdown(pregunta)
     with st.chat_message("assistant"):
         try:
-            # `st.status` deja un indicador visible mientras se espera: el agente puede tardar hasta 90 s.
-            with st.status("Consultando al asistente…") as estado:
+            # `st.status` deja un indicador visible mientras se espera: el agente puede tardar hasta 3 minutos.
+            with st.status("Consultando al asistente (puede tardar hasta 3 minutos)…") as estado:
                 salida = cliente.consultar(pregunta, st.session_state[CLAVE_CONVERSACION])
                 estado.update(label="Respuesta recibida", state="complete")
         except (APINoDisponible, ErrorAPI) as error:  # API caída, 503 sin agente…: aviso, nunca una excepción

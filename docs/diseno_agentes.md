@@ -148,7 +148,7 @@ pregunta → [filtro] → [entender] → [planificar] ⇄ [herramientas] → [re
   `conversacion_id`, `respuesta`, `citas[]`, `fuentes[]`, `herramientas_usadas[]`, `rechazada` + `motivo`
   (capa que rechazó), `proveedor`, `modelo`, `latencia_ms`, `tokens` (entrada/salida). Síncrono, sin streaming.
 - `GET /conversaciones/{id}` — los turnos guardados, para que la UI repinte el chat tras recargar.
-- Sin clave de API, como los demás GET (solo lectura, escucha en localhost). Tiempo máximo total: 90 s.
+- Sin clave de API, como los demás GET (solo lectura, escucha en localhost). Tiempo máximo total: 180 s (eran 90: con el razonamiento del Ultra no cabía una consulta de estación).
 - `/consulta` se declara con `def` (no `async def`): llama a la propia API por HTTP, y una llamada síncrona dentro
   de `async def` bloquearía el bucle de eventos y se esperaría a sí misma.
 

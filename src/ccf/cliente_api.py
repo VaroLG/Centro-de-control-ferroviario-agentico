@@ -41,9 +41,9 @@ from ccf.config import api_url
 from ccf.detection.modelos import Evidencia, Severidad
 from ccf.processing.modelos import Segmento
 
-# El agente puede tardar hasta 90 s por consulta (A11). Con el timeout general (5 s) la UI cortaría antes de que
-# llegue la respuesta; por eso SOLO `consultar` espera más, y un poco por encima de esos 90 s.
-TIMEOUT_CONSULTA_S = 100.0
+# El agente puede tardar hasta 180 s por consulta (A11, agentes/servicio.py). Con el timeout general (5 s) la UI
+# cortaría antes de que llegue la respuesta; por eso SOLO `consultar` espera más, y un poco por encima de esos 180 s.
+TIMEOUT_CONSULTA_S = 190.0
 
 
 class APINoDisponible(Exception):

@@ -345,9 +345,9 @@ def test_consultar_y_conversacion_contra_la_api(monkeypatch):
     assert inexistente is None  # 404: la conversación no existe o se borró
 
 
-def test_consultar_espera_100_s_y_el_resto_no():
-    # El agente puede tardar hasta 90 s (A11): con el timeout general de 5 s, la UI cortaría antes de que llegue
-    # la respuesta. Por eso SOLO /consulta lleva un timeout propio, algo mayor que esos 90 s.
+def test_consultar_espera_190_s_y_el_resto_no():
+    # El agente puede tardar hasta 180 s (A11): con el timeout general de 5 s, la UI cortaría antes de que llegue
+    # la respuesta. Por eso SOLO /consulta lleva un timeout propio, algo mayor que esos 180 s.
     vistos = {}
 
     def handler(peticion: httpx.Request) -> httpx.Response:
@@ -361,4 +361,4 @@ def test_consultar_espera_100_s_y_el_resto_no():
     assert error.value.codigo == 503
     with pytest.raises(ErrorAPI):
         cliente.conversacion("c1")
-    assert vistos == {"/consulta": 100, "/conversaciones/c1": 5}
+    assert vistos == {"/consulta": 190, "/conversaciones/c1": 5}

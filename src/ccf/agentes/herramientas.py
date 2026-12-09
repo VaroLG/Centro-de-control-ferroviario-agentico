@@ -116,9 +116,9 @@ _CATALOGO: dict[str, tuple[type[ModeloDominio], str]] = {
         ArgsEstadoEstacion,
         "Situación de una estación: trenes que tienen esa estación como próxima parada (`trenes`), trenes que "
         "acaban de pasar por ella y van hacia su siguiente parada (`acaban_de_pasar`; sin próxima parada = "
-        "terminó allí), e incidencias y alertas que la afectan. No hay hora exacta de paso: `hora` es la del "
-        "último dato del tren. Si el nombre es ambiguo devuelve las estaciones candidatas: pregunta al usuario "
-        "cuál quiere.",
+        "terminó allí), e incidencias y alertas que la afectan. No hay hora de paso por la estación: "
+        "`hora_del_dato` es solo cuándo llegó el último dato del tren y no sirve para ordenar quién pasó antes. "
+        "Si el nombre es ambiguo devuelve las estaciones candidatas: pregunta al usuario cuál quiere.",
     ),
     "alertas": (
         ArgsAlertas,
@@ -157,7 +157,7 @@ def _tren(t: TrenSalida) -> dict[str, Any]:
         "destino": t.destino_nombre or t.destino_codigo,
         "retraso_min": t.retraso_min,
         "proxima_estacion": t.proxima_estacion_nombre or t.proxima_estacion_codigo,
-        "hora": t.ts_ingesta,
+        "hora_del_dato": t.ts_ingesta,  # cuándo llegó el dato, NO cuándo pasó por una estación (no se sabe)
         "fuente": t.fuente,
     }
 
@@ -253,7 +253,7 @@ class Herramientas:
                 "obsoleto": detalle.obsoleto,
                 "proxima_llegada": detalle.proxima_llegada,
                 "observaciones": [
-                    {"fuente": o.fuente, "retraso_min": o.retraso_min, "hora": o.ts_ingesta}
+                    {"fuente": o.fuente, "retraso_min": o.retraso_min, "hora_del_dato": o.ts_ingesta}
                     for o in detalle.observaciones
                 ],
             })
@@ -283,7 +283,9 @@ class Herramientas:
         trenes = self.cliente.trenes(estacion=estacion.codigo)  # trenes cuya PRÓXIMA estación es esta
         # Y los que ya pasaron por ella: sin esto, "¿cuál acaba de salir de…?" no tenía datos y el modelo se
         # enredaba razonando (2026-12-09: 1.400 tokens y la consulta pasó de 90 s).
-        pasados = self.cliente.trenes(ultima_estacion=estacion.codigo)
+        # Fuera los que tienen esta estación también como PRÓXIMA: Radar lo da así cuando el tren está en el andén
+        # (llegando o parado), y todavía no ha pasado. Ya salen en `trenes`.
+        pasados = [t for t in self.cliente.trenes(ultima_estacion=estacion.codigo) if t.proxima_estacion_codigo != estacion.codigo]
         # La API no filtra incidencias ni alertas por estación: se filtran aquí por el código.
         incidencias = [i for i in self.cliente.incidencias() if any(a.codigo == estacion.codigo for a in i.estaciones)]
         alertas = [a for a in self.cliente.alertas().items if estacion.codigo in a.estaciones]

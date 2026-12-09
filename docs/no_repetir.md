@@ -15,6 +15,8 @@ Se lee cuando se toca el área correspondiente (ESTADO.md solo guarda las que af
 ## API
 - Tests: SQLite en memoria con StaticPool + check_same_thread=False (las rutas def corren en otro hilo).
 - En la VM, `pkill -f ccf-api` mata también el propio shell: parar el servidor por PID.
+- El TestClient de Starlette trae su propia copia de httpx (`httpx2`): no reconoce `httpx.USE_CLIENT_DEFAULT`.
+  En `ClienteAPI._pedir` el timeout por petición solo se pasa cuando se da uno.
 
 ## UI (Streamlit)
 - Un `uv sync` sin `--extra ui` desinstala Streamlit.
@@ -22,6 +24,19 @@ Se lee cuando se toca el área correspondiente (ESTADO.md solo guarda las que af
 - Una key de widget dentro de una pestaña perezosa se BORRA si la pestaña no se dibuja (por eso el núcleo usa clave espejo).
 - Un callback dentro de un fragmento solo re-ejecuta el fragmento: para cambiar de pestaña hace falta st.rerun(scope="app").
 - AppTest no simula clics en pydeck ni filas de st.dataframe.
+- AppTest con `st.navigation`: `switch_page("paginas/chat.py")` solo después de un primer `run()`.
+- La UI guarda el `ClienteAPI` en `st.cache_resource`: si cambia cliente_api.py (p. ej. un timeout), reiniciar `ccf-ui`.
+
+## Agentes
+- Nemotron 3 Ultra razona por defecto: planificar y redactar sacan 1.000-1.500 tokens (~35 s cada uno). Se decidió
+  mantenerlo (2026-12-09) → 180 s por consulta, 60 s y 1 reintento por llamada. Si hay que acelerar: `extra_body`
+  con `chat_template_kwargs: {"enable_thinking": false}` (solo nvidia).
+- Con 30 s por llamada y 3 reintentos, una generación larga se cortaba y se repetía desde cero (119,5 s en una llamada).
+- Nemotron 3.5 Super VL NO rellena `Comprension` (function_calling) → "el modelo no responde". La Tarea 5 no lo midió.
+- Diagnosticar una consulta lenta: copiar data/conversaciones.db (+ -wal) y recorrer `SqliteSaver.list()`: cada
+  checkpoint guarda `tiempos` por nodo y `tokens` acumulados.
+- `hora_del_dato` (ts_ingesta) no es la hora de paso por una estación: el modelo la usaba para ordenar "el último".
+- Radar da última = próxima estación cuando el tren está en el andén: aún no ha pasado por ella.
 
 ## RAG
 - XML del BOE: hay artículos con dos redacciones en la versión vigente (2.1.2.7) y artículos derogados (LSF art. 72); ver diseno_rag R3.

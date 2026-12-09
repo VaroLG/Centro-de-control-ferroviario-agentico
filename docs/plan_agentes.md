@@ -28,7 +28,7 @@ es la lista de verificación y cada tarea dice qué filas cierra.
   Eran 30 s y 3: con el Ultra una generación larga rozaba los 30 s y se repetía desde cero (2026-12-09, 119,5 s en
   una llamada; ver src/ccf/agentes/llm.py). Las Tareas 1 y 8 ya hechas citan los valores antiguos.
 - Límites: pregunta ≤ 1.000 caracteres (capa 1); ≤ 10 elementos por herramienta + "y N más"; ≤ 2 rondas de
-  herramientas; `buscar_procedimientos` ≤ 1 ejecución por pregunta; 3 turnos de contexto; 90 s por consulta.
+  herramientas; `buscar_procedimientos` ≤ 1 ejecución por pregunta; 3 turnos de contexto; 180 s por consulta (eran 90; ver agentes/servicio.py).
 - Las herramientas solo usan GET de `ClienteAPI`; `ccf.agentes` no importa nada de `ccf.storage` (A4).
 - Todo lo que devuelve una herramienta entra al LLM envuelto como datos no confiables (A6).
 - Responde en español; las URLs de las citas las pone el código, nunca el LLM (A7).
@@ -50,7 +50,7 @@ es la lista de verificación y cada tarea dice qué filas cierra.
 3. Nemotron devuelve razonamiento en el texto (`<think>…</think>`) → se quita antes de validar y de responder (Tarea 1).
 4. La URL del chat apunta a una conversación ya borrada por la limpieza → la UI empieza una nueva con un aviso, sin
    error (Tarea 9).
-5. El LLM no responde a tiempo o la consulta pasa de 90 s → mensaje fijo, sin colgar la petición (Tarea 8).
+5. El LLM no responde a tiempo o la consulta pasa de 180 s (eran 90) → mensaje fijo, sin colgar la petición (Tarea 8).
 
 ---
 
@@ -433,7 +433,7 @@ Cierra §9: A12.
 - [x] **Paso 3:** implementar con `st.chat_message`, `st.chat_input`, `st.status` mientras espera, `st.query_params`
   para el id y un desplegable con `resumen_tecnico`. Errores de la API (503, caída) → aviso visible, sin excepción.
 - [x] **Paso 4:** `uv run pytest -q -m "not lento"` en verde (con el extra `ui`), ruff limpio.
-- [ ] **Paso 5:** commit (Álvaro): `feat(ui): página de chat con el agente`.
+- [x] **Paso 5:** commit (Álvaro): `feat(ui): página de chat con el agente`.
 
 ### Tarea 10: Evaluación con el modelo real
 Cierra §9: A6 (parte E), A9 (operador, parte E), A15.

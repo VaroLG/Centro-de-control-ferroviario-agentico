@@ -70,6 +70,9 @@ def _poblar(motor) -> None:
         # Acaba de pasar por Ávila camino de Chamartín (estado_estacion lo da en "acaban_de_pasar").
         tren("300", retraso_min=1, retraso_registrado_min=1, ultima_estacion_codigo=AVILA,
              proxima_estacion_codigo="17000", proxima_estacion_nombre="Madrid-Chamartín"),
+        # En el andén de Ávila: Radar da la misma estación como última y como próxima. Aún no ha pasado por ella.
+        tren("301", retraso_min=1, retraso_registrado_min=1, ultima_estacion_codigo=AVILA,
+             proxima_estacion_codigo=AVILA, proxima_estacion_nombre="Ávila"),
     ]
     estaciones = [
         Estacion(codigo=AVILA, nombre="Ávila", lat=40.66, lon=-4.68, ciudad="Ávila", es_cercanias=False),

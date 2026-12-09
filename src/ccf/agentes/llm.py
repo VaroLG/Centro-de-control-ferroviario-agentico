@@ -42,7 +42,7 @@ MODELOS_POR_DEFECTO: dict[str, str] = {
 }
 
 TEMPERATURA = 0  # respuestas reproducibles: mismo dato → misma respuesta (y tests de evaluación estables)
-# Por llamada; el límite de 90 s por consulta entera lo pone el servicio (Tarea 8). Eran 30 s y 3 reintentos, pero
+# Por llamada; el límite de 180 s por consulta entera lo pone el servicio (Tarea 8). Eran 30 s y 3 reintentos, pero
 # una generación larga del Ultra (600-800 tokens) roza los 30 s: se cortaba, se tiraba y se repetía desde cero
 # (2026-12-09: 119,5 s en una sola llamada). Con 60 s cabe; y basta 1 reintento (ante 429/5xx, al mismo modelo).
 TIEMPO_MAXIMO_S = 60

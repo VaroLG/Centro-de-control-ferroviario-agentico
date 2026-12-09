@@ -29,7 +29,7 @@ SIN_AGENTE = {503: {"description": "El asistente no está configurado (falta el 
     responses=SIN_AGENTE,
 )
 def consultar(entrada: ConsultaEntrada, request: Request) -> ConsultaSalida:
-    """Responde con datos de la API y normativa del RAG, con citas comprobables. Síncrona, sin streaming, 90 s
+    """Responde con datos de la API y normativa del RAG, con citas comprobables. Síncrona, sin streaming, 180 s
     como mucho. Una pregunta fuera de ámbito, un intento de manipulación o un fallo del modelo devuelven un 200
     con `rechazada=true`, el `motivo` y un mensaje fijo."""
     consulta = _agente(request).consultar(entrada.pregunta, entrada.conversacion_id)

@@ -27,7 +27,10 @@ from agentes_falsos import (  # noqa: E402
 from ccf.agentes.herramientas import MAX_ELEMENTOS, NOMBRES, Herramientas  # noqa: E402
 
 GLOSARIO = {"LTV": "limitación temporal de velocidad"}
-CAMPOS_TREN = {"codigo_tren", "producto", "operador", "origen", "destino", "retraso_min", "proxima_estacion", "hora", "fuente"}
+# `hora_del_dato` y no `hora`: es la del último dato del tren, no la de paso por una estación (el modelo las confundía).
+CAMPOS_TREN = {
+    "codigo_tren", "producto", "operador", "origen", "destino", "retraso_min", "proxima_estacion", "hora_del_dato", "fuente",
+}
 
 
 @pytest.fixture
@@ -114,8 +117,9 @@ def test_estacion_con_nombre_exacto_trae_trenes_incidencias_y_alertas(herr):
     assert r.error is None and len(r.datos) == 1
     estado = r.datos[0]
     assert estado["estacion"]["codigo"] == AVILA
-    assert estado["trenes_total"] == 2 and {t["codigo_tren"] for t in estado["trenes"]} == {"00622"}
-    # Los que ya pasaron por ella, aparte: así el agente puede contestar "¿cuál acaba de salir de…?".
+    assert estado["trenes_total"] == 3 and {t["codigo_tren"] for t in estado["trenes"]} == {"00622", "301"}
+    # Los que ya pasaron por ella, aparte: así el agente puede contestar "¿cuál acaba de salir de…?". El 301 está
+    # en el andén (última y próxima = Ávila): aún no ha pasado, así que no cuenta aunque su última estación sea esta.
     assert estado["acaban_de_pasar_total"] == 1
     assert [(t["codigo_tren"], t["proxima_estacion"]) for t in estado["acaban_de_pasar"]] == [("300", "Madrid-Chamartín")]
     assert [i["titulo"] for i in estado["incidencias"]] == ["Obras en Ávila"]  # la de Sevilla, fuera

@@ -1,5 +1,5 @@
 # Centro de Control Ferroviario — ESTADO
-Actualizado: 2026-12-09 (fase 7 en curso: Tareas 1-8 hechas)
+Actualizado: 2026-12-09 tarde (fase 7 en curso: Tareas 1-9 hechas + arreglos tras probar el chat)
 
 ## Cómo trabajamos
 - Una conversación por fase; al cerrarla, Claude da el mensaje de arranque (plantilla en docs/plan_fases.md).
@@ -33,12 +33,19 @@ Paréntesis cerrado: auditoría ponytail 2026-12-09 subsanada (8 de 8 puntos, un
   conversaciones en SqliteSaver (data/conversaciones.db, 3 turnos, 7 días) · ADR 0012, diseno_agentes A1-A15
 - 2026-12-09 · Índice limpio: solo la colección ccf_bge-m3 (1.445 trozos); fuera e5, Qwen3 y los índices t1000/t2500
   (repetir B2/B3/B5 obliga a reindexar)
+- 2026-12-09 · Chat (Tarea 9): st.navigation (panel + chat), id de conversación lo crea la UI y va en ?conversacion=,
+  se carga solo si cambia el de la URL, turnos en session_state · plan_agentes Tarea 9
+- 2026-12-09 · Tras probar el chat: búsqueda de estaciones por palabras sin signos ni orden; una consulta a la vez por
+  conversación; razonamiento del Ultra ACTIVADO (decisión de Álvaro) → 180 s por consulta (UI 190 s), 60 s y
+  1 reintento por llamada; Super VL descartado como alternativa (no rellena Comprension); respaldo sigue manual (ADR 0012)
+- 2026-12-09 · estado_estacion: `acaban_de_pasar` (GET /trenes?ultima_estacion=), sin los que están en el andén;
+  `hora` → `hora_del_dato` en los trenes de las herramientas
 - 2026-12-09 · Auditoría ponytail: LD sin /stops → día en Madrid tras 3 vueltas (log `fecha_por_defecto`); endpoint
   fallido se reintenta a min(ritmo, 60 s); /stops sin caché ETag; buscar() exige índice completo (7 docs, 1500/200;
   si no, IndiceIncompatible) y crea el buscador con lock; una sola `copiar_validado` (processing/modelos.py)
 
 ## Estado
-- 768 tests rápidos (1 necesita torch: extra `rag-modelos`) + 10 `lento` en verde (2026-12-09), ruff limpio, 4 migraciones, CI con extra `rag` y `-m "not lento"`.
+- 786 tests rápidos (1 necesita torch: extra `rag-modelos`) + 10 `lento` en verde (2026-12-09), ruff limpio, 4 migraciones, CI con extra `rag` y `-m "not lento"`.
   Tests que necesiten Streamlit: `pytest.importorskip("streamlit")` (la CI no instala `ui`).
 - Panel y API probados con datos reales (2026-12-03/04). Corpus RAG en data/knowledge_base/; Renfe/Ouigo/Iryo solo en local.
 - Pendientes menores: /stops rechazados (ya no ocultan trenes: fecha por defecto; falta la causa, ver `error=`); núcleo "45" sin traducir; núcleo con dos nombres
@@ -48,21 +55,16 @@ Paréntesis cerrado: auditoría ponytail 2026-12-09 subsanada (8 de 8 puntos, un
   umbral apoyado en 11 preguntas de fuera. Trenes de Iryo/Ouigo en el mapa con horario GTFS (¿NAP?) y Renfe (frecuencias).
 
 ## Próximo paso concreto
-Fase 7: ejecutar docs/plan_agentes.md (cada tarea cierra filas de diseno_agentes §9).
-Tarea 1 ✅ (2026-12-09: extra `agentes`, LLM_*/CONVERSACIONES_* en config, src/ccf/agentes/llm.py). Tarea 2 ✅ (filtros
-`codigo` con zfill(5) y `estacion`, GET /trenes/{id}/eventos, ClienteAPI.eventos_tren y filtros de alertas). Tarea 3 ✅
-(guardrails capa 1-2, citas [F]/[D] + validador, glosario siglas.yaml; T04 era una pregunta, no una sigla). Tarea 4 ✅ (agentes/herramientas.py: 7 herramientas,
-≤ 10 + total, nunca lanzan; ClienteAPI.estaciones; dobles en tests/unit/agentes_falsos.py). Tarea 5 ✅ (ADR 0012:
-Ultra por defecto, 12/15 + 3 parciales, p50 4,5 s; alt. nemotron-3.5-super-vl; el 3 Super da 410). Tarea 6 ✅ (agentes/grafo.py, prompts.py,
-conversaciones.ultimos_turnos: planificar ve los resultados reconstruidos y envueltos; sin herramientas en datos/
-documentos → mensaje fijo; RespuestaAgente la monta el grafo; operador: usuario > tren, buscar la última de la
-ronda; tras 2 rondas no se vuelve a planificar). Tarea 7 ✅ (conversaciones.py: abrir_checkpointer, turnos_guardados,
-limpiar_inactivas con `delete_thread` de la API común; RespuestaAgente como dict en additional_kwargs del AIMessage final;
-.gitignore ya la cubría con data/*.db). Tarea 8 ✅ (agentes/servicio.py: ServicioAgente con pool de 4 hilos y 90 s;
-fallo → mensaje fijo guardado con update_state(as_node="rechazar"); tiempo agotado no escribe; api/rutas/consulta.py:
-POST /consulta, GET /conversaciones/{id}, métricas ccf_agente_*/ccf_llm_*; crear_app(motor, agente=None) en tests).
-Sigue la Tarea 9 (chat en la UI). Siempre
-`uv sync --extra rag --extra rag-modelos --extra ui --extra agentes`.
+Fase 7: ejecutar docs/plan_agentes.md (cada tarea cierra filas de diseno_agentes §9). Tareas 1-9 ✅ (detalle en el
+plan y en git log). Commits pendientes de Álvaro al cerrar esta sesión: "fix(agentes): 180 s por consulta…" y
+"fix(agentes): acaban_de_pasar solo los que ya pasaron y hora_del_dato".
+SIGUIENTE (chat nuevo): **recorrido de los trenes LD**. El sondeo ya pide /trains/{id}/stops (paradas en orden con
+llegada/salida previstas y retraso) pero solo usa la fecha y tira el resto. Guardarlo (tabla nueva + migración 5)
+para: "ya ha pasado por X" = X antes de la próxima parada en su recorrido (no solo la última estación) y hora de
+paso ≈ salida prevista + retraso. Cercanías no tiene /stops (sigue con ultima_estacion). Preguntar diseño antes.
+Después: Tarea 10 (evaluación con el modelo real: medir latencia con razonamiento y errores como mezclar las listas
+de estado_estacion) y Tarea 11. A12 de §9: falta revisarlo en el navegador (Álvaro; el chat ya responde).
+Siempre `uv sync --extra rag --extra rag-modelos --extra ui --extra agentes`.
 Fuera de la auditoría (anotado, sin hacer): `pydantic>=2.12` en pyproject (detection/modelos.py usa
 `exclude_computed_fields`, de la 2.12); el lock del buscador protege hilos, no dos procesos sobre el mismo
 Qdrant embebido (API + evaluar_rag.py a la vez sigue fallando); avisos LF/CRLF al commitear en Windows
@@ -91,5 +93,8 @@ Qdrant embebido (API + evaluar_rag.py a la vez sigue fallando); avisos LF/CRLF a
   UV_CACHE_DIR=/tmp/uv-cache, UV_LINK_MODE=copy); sin `rag-modelos` (torch+CUDA no cabe). Si /tmp/venv-ccf es de
   otra sesión (sin permiso de escritura), usar otro nombre y borrar la caché de uv tras el sync (el disco va justo).
 - Desde la VM no se puede borrar en la carpeta: nada de archivos de sonda temporales dentro del repo.
+- Desde la VM, un proceso en segundo plano muere al acabar cada llamada (y cada llamada dura ≤ 3 min): pytest en
+  tandas por letra de archivo (a-q, r-z + integration). Si los venv de /tmp son de otra sesión y su python no se
+  puede ejecutar: `UV_PYTHON_INSTALL_DIR=/tmp/py-x uv venv /tmp/venv-x --python 3.12` + el .pth de abajo.
 - Si no cabe un venv nuevo en /tmp (2026-12-09: 761 MB libres): `uv venv /tmp/venv-mio --python 3.12` y un .pth con
   la ruta de src/ + `import site; site.addsitedir("<venv ajeno>/lib/python3.12/site-packages")`; ruff: `<venv ajeno>/bin/ruff`.

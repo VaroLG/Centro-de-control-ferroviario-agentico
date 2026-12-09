@@ -121,6 +121,15 @@ def test_tiempo_agotado():
         assert muestras(http, "ccf_agente_consultas_total")[(("resultado", "error"),)] == 1
 
 
+def test_limite_de_la_consulta_y_espera_del_cliente():
+    # 180 s con el razonamiento del Ultra activado (2026-12-09: con 90 s, una consulta de estación se cortaba a los
+    # 90,5 s). El cliente de la UI debe esperar MÁS que el servicio: si no, cortaría antes de que llegue el mensaje fijo.
+    from ccf.agentes.servicio import TIEMPO_MAXIMO_S
+    from ccf.cliente_api import TIMEOUT_CONSULTA_S
+
+    assert TIEMPO_MAXIMO_S == 180 and TIMEOUT_CONSULTA_S > TIEMPO_MAXIMO_S
+
+
 def test_una_consulta_a_la_vez_por_conversacion():
     # Tras agotar el tiempo, el grafo sigue en su hilo. Si se vuelve a preguntar en la MISMA conversación antes de que
     # acabe, no se lanza otro grafo (escribirían los dos a la vez en sus checkpoints): mensaje fijo y no se guarda.

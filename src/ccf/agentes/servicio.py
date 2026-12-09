@@ -2,7 +2,7 @@
 
 Añade al grafo lo que el grafo no hace por sí mismo:
 - Un id de conversación nuevo si no llega ninguno.
-- Tiempo máximo por consulta (90 s): el grafo corre en un hilo del pool y se le espera con
+- Tiempo máximo por consulta (180 s): el grafo corre en un hilo del pool y se le espera con
   `futuro.result(timeout=…)`. Un hilo de Python no se puede matar: tras el tiempo máximo se responde con el mensaje
   fijo y el grafo sigue en segundo plano hasta acabar (por eso el pool tiene tope).
 - Un fallo (el LLM no responde tras sus reintentos, o lanza) → mensaje fijo, guardado en la conversación.
@@ -38,7 +38,10 @@ from ccf.rag.busqueda import buscar
 
 log = logging.getLogger(__name__)
 
-TIEMPO_MAXIMO_S = 90.0  # por consulta entera (A11); cada llamada al LLM tiene además sus 30 s (llm.py)
+# Por consulta entera (A11); cada llamada al LLM tiene además sus 60 s (llm.py). Eran 90 s, pero con el razonamiento
+# del Ultra activado (se decidió mantenerlo) planificar y redactar gastan ~35 s cada uno: una consulta de estación
+# acabó a los 90,5 s (2026-12-09). El cliente de la UI espera algo más (cliente_api.TIMEOUT_CONSULTA_S).
+TIEMPO_MAXIMO_S = 180.0
 HILOS = 4  # consultas a la vez. Sobra para un usuario en local y pone tope a las que siguen tras agotar el tiempo
 
 
