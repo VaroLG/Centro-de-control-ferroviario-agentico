@@ -28,6 +28,7 @@ Uso:
 from __future__ import annotations
 
 import logging
+import threading
 import time
 from collections.abc import Callable, Sequence
 from typing import Any, Protocol
@@ -225,6 +226,9 @@ class Buscador:
 
 
 _buscador_por_defecto: Buscador | None = None
+# FastAPI ejecuta las rutas `def` en varios hilos: sin lock, dos primeras preguntas a la vez crearían dos
+# buscadores y el segundo no podría abrir Qdrant embebido (auditoría 2026-12-09, punto 4).
+_creando_buscador = threading.Lock()
 
 
 def buscador_por_defecto() -> Buscador:
@@ -235,7 +239,11 @@ def buscador_por_defecto() -> Buscador:
     error (auditoría 2026-12-09, punto 3). Solo aquí: los experimentos B5 crean su Buscador aparte.
     """
     global _buscador_por_defecto
-    if _buscador_por_defecto is None:
+    if _buscador_por_defecto is not None:  # camino rápido: ya existe, sin esperar al lock
+        return _buscador_por_defecto
+    with _creando_buscador:
+        if _buscador_por_defecto is not None:  # otro hilo lo creó mientras este esperaba
+            return _buscador_por_defecto
         buscador = Buscador(
             crear_cliente(),
             crear_embedder(),

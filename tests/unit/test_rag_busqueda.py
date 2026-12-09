@@ -4,6 +4,9 @@
 El reordenador real (gte-multilingual-reranker-base, ADR 0011) solo en el test marcado `lento`.
 """
 
+import time
+from concurrent.futures import ThreadPoolExecutor
+
 import pytest
 
 pytest.importorskip("qdrant_client")  # extra `rag`
@@ -184,6 +187,28 @@ def test_buscar_con_la_configuracion(indice, monkeypatch):
     busqueda.buscador_por_defecto().cliente.close()
     monkeypatch.setattr(busqueda, "_buscador_por_defecto", None)
 
+
+
+
+def test_dos_hilos_crean_un_solo_buscador(indice, monkeypatch):
+    """Auditoría 2026-12-09, punto 4: FastAPI ejecuta las rutas `def` en varios hilos. Si dos preguntas
+    llegan antes de que exista el buscador, solo uno debe crearlo (Qdrant embebido: un cliente por carpeta)."""
+    cliente, ruta = indice
+    cliente.close()
+    _configurar(monkeypatch, ruta)
+    creados = []
+
+    def crear_cliente_lento():  # ensancha la ventana de carrera para que el test no dependa de la suerte
+        time.sleep(0.2)
+        creados.append(crear_cliente(ruta=ruta))
+        return creados[-1]
+
+    monkeypatch.setattr(busqueda, "crear_cliente", crear_cliente_lento)
+    with ThreadPoolExecutor(2) as hilos:
+        buscadores = list(hilos.map(lambda _: busqueda.buscador_por_defecto(), range(2)))
+    assert len(creados) == 1 and buscadores[0] is buscadores[1]
+    buscadores[0].cliente.close()
+    monkeypatch.setattr(busqueda, "_buscador_por_defecto", None)
 
 
 @pytest.mark.parametrize(
