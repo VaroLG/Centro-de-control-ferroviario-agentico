@@ -138,6 +138,24 @@ def test_cada_endpoint_a_su_ritmo(motor):
     assert r.eventos == 0  # mismos datos: ni aparece ni cambio
 
 
+def test_estaciones_fallidas_se_reintentan_al_minuto(motor):
+    """Auditoría 2026-12-09, punto 2: un fallo de /stations al arrancar no puede dejar el catálogo vacío 24 h.
+
+    Un endpoint que falla se vuelve a pedir al cabo de min(su ritmo, 60 s), no a su ritmo normal.
+    """
+    red, memoria = Red(), Memoria()
+    c = cliente(red)
+    red.caidas = {"/api/v1/stations"}
+    una_vuelta(motor, c, memoria, AHORA, reloj=0.0)
+    red.caidas = set()
+
+    r = una_vuelta(motor, c, memoria, AHORA + timedelta(seconds=10), reloj=10.0)
+    assert "radar_estaciones" not in r.pedidos  # antes del minuto no se insiste
+    r = una_vuelta(motor, c, memoria, AHORA + timedelta(seconds=60), reloj=60.0)
+    assert "radar_estaciones" in r.pedidos
+    assert memoria.estaciones and contar(motor, tablas.estaciones) == len(memoria.estaciones)
+
+
 def test_radar_caido_no_hace_desaparecer_trenes(motor):
     red, memoria = Red(), Memoria()
     c = cliente(red)

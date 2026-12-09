@@ -16,7 +16,8 @@ Decisiones (2026-12-02)
 -----------------------
 - Comando local `ccf-sondeo` (en la fase 9, el mismo comando dentro de Docker).
 - Ritmos: flota Radar y trenes Trenalia cada vuelta; Renfe 30 s; incidencias 60 s; estaciones al arrancar
-  y cada 24 h.
+  y cada 24 h. Un endpoint que falla se reintenta al cabo de min(ritmo, 60 s) (auditoría 2026-12-09,
+  punto 2): sin catálogo de estaciones no se esperan 24 h, y una fuente caída no frena todas las vueltas.
 - fecha_salida de un tren LD nuevo: consulta /trains/{id}/stops (todas las que hagan falta, también en la
   primera vuelta). Si falla, el tren espera a la vuelta siguiente: su id no puede cambiar después.
   Tras FALLOS_PARADAS_MAX vueltas fallidas se usa el día en Madrid (auditoría 2026-12-09, punto 1): un
@@ -102,6 +103,7 @@ RITMOS: dict[str, tuple[Callable[[ClienteHTTP], Respuesta], timedelta]] = {
     "trenalia_incidencias": (fuentes.incidencias_trenalia, timedelta(seconds=60)),
     "trenalia_avisos": (fuentes.avisos_trenalia, timedelta(seconds=60)),
 }
+REINTENTO_FALLIDO = timedelta(seconds=60)
 # 3 vueltas (~30 s) cubren un fallo pasajero; un fallo fijo deja de costar peticiones a la 3.ª.
 FALLOS_PARADAS_MAX = 3
 FLOTAS: dict[str, Segmento] = {"radar_ld": "ld", "radar_cercanias": "cercanias"}
@@ -166,7 +168,10 @@ def _pedir_los_que_tocan(cliente: ClienteHTTP, memoria: Memoria, reloj: float) -
     pedidos = []
     for nombre, (pedir, ritmo) in RITMOS.items():
         ultima = memoria.ultima_peticion.get(nombre)
-        if ultima is None or reloj - ultima >= ritmo.total_seconds() - 0.5:  # 0,5 s de holgura
+        previa = memoria.respuestas.get(nombre)
+        # Si la última falló, no esperar las 24 h de estaciones; tampoco cada vuelta: un tiempo agotado cuesta ~11 s.
+        espera = ritmo if previa is None or previa.ok else min(ritmo, REINTENTO_FALLIDO)
+        if ultima is None or reloj - ultima >= espera.total_seconds() - 0.5:  # 0,5 s de holgura
             memoria.respuestas[nombre] = pedir(cliente)
             memoria.ultima_peticion[nombre] = reloj
             pedidos.append(nombre)
