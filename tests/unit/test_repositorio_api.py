@@ -133,6 +133,16 @@ def test_filtro_estacion_es_la_proxima(motor):
         assert [t.codigo_tren for t in buscar_trenes(con, estacion="04040")] == ["1"]
 
 
+def test_filtro_ultima_estacion_es_la_ya_pasada(motor):
+    # El complemento de `estacion`: los trenes que acaban de pasar por ella (para "¿cuál ha salido de Delicias?").
+    with motor.begin() as con:
+        upsert(con, tablas.trenes, [
+            tren("1", proxima_estacion_codigo="04040"),  # aún no ha llegado: no cuenta
+            tren("2", ultima_estacion_codigo="04040"),
+        ])
+        assert [t.codigo_tren for t in buscar_trenes(con, ultima_estacion="04040")] == ["2"]
+
+
 def evento(t: Tren, tipo: str, minutos: int, **cambios) -> EventoRetraso:
     """Evento de `t` a T0 + `minutos`."""
     datos = {"tren_id": t.id, "codigo_tren": t.codigo_tren, "segmento": t.segmento, "tipo": tipo,

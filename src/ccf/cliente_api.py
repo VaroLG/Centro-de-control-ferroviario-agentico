@@ -181,8 +181,13 @@ class ClienteAPI:
         retraso_min: int | None = None,
         codigo: str | None = None,
         estacion: str | None = None,
+        ultima_estacion: str | None = None,
     ) -> list[TrenSalida]:
-        params = {"segmento": segmento, "nucleo": nucleo, "retraso_min": retraso_min, "codigo": codigo, "estacion": estacion}
+        """`estacion`: trenes cuya PRÓXIMA parada es esa; `ultima_estacion`: los que acaban de pasar por ella."""
+        params = {
+            "segmento": segmento, "nucleo": nucleo, "retraso_min": retraso_min, "codigo": codigo, "estacion": estacion,
+            "ultima_estacion": ultima_estacion,
+        }
         respuesta = self._pedir("GET", "/trenes", params=params)
         with _interpretando(respuesta):
             return [TrenSalida.model_validate(t) for t in respuesta.json()]

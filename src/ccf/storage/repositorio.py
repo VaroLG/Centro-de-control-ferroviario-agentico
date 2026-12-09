@@ -229,12 +229,15 @@ def buscar_trenes(
     retraso_min: int | None = None,
     codigo: str | None = None,
     estacion: str | None = None,
+    ultima_estacion: str | None = None,
 ) -> list[Tren]:
     """Trenes en circulación, ordenados por id. `retraso_min`: solo los que llevan AL MENOS ese retraso.
 
     Es un filtro de VISTA (plan_fases §5): no tiene nada que ver con los umbrales de alerta.
     `codigo` devuelve el tren de TODAS sus fechas en circulación (el de anoche y el de hoy): elige quien pregunta.
     `estacion` = código ya normalizado (5 dígitos) de la PRÓXIMA estación, no de la última por la que pasó.
+    `ultima_estacion` = lo contrario: la última por la que pasó (acaba de salir de ella, o terminó allí si ya no
+    tiene próxima). Es la única pista de "salidas" que hay: no se guarda la hora exacta de paso.
     """
     c = tablas.trenes.c
     consulta = select(tablas.trenes).order_by(c.id)
@@ -251,6 +254,8 @@ def buscar_trenes(
         consulta = consulta.where(c.codigo_tren == (codigo.zfill(5) if codigo.isdigit() else codigo))
     if estacion is not None:
         consulta = consulta.where(c.proxima_estacion_codigo == estacion)
+    if ultima_estacion is not None:
+        consulta = consulta.where(c.ultima_estacion_codigo == ultima_estacion)
     return [de_fila(Tren, f) for f in con.execute(consulta)]
 
 

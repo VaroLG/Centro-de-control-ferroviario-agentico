@@ -67,6 +67,9 @@ def _poblar(motor) -> None:
              proxima_estacion_nombre="Ávila", operador="Renfe"),
         tren("00622", fecha_salida=HOY - timedelta(days=1), retraso_min=0, retraso_registrado_min=0,
              proxima_estacion_codigo=AVILA, proxima_estacion_nombre="Ávila", operador="Renfe"),
+        # Acaba de pasar por Ávila camino de Chamartín (estado_estacion lo da en "acaban_de_pasar").
+        tren("300", retraso_min=1, retraso_registrado_min=1, ultima_estacion_codigo=AVILA,
+             proxima_estacion_codigo="17000", proxima_estacion_nombre="Madrid-Chamartín"),
     ]
     estaciones = [
         Estacion(codigo=AVILA, nombre="Ávila", lat=40.66, lon=-4.68, ciudad="Ávila", es_cercanias=False),

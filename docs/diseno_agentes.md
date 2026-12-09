@@ -54,8 +54,9 @@ las herramientas esperadas y si respetó el formato. Lo lanza Álvaro; el result
 formato de OpenAI, así que una sola clase da el mismo comportamiento con herramientas en todos. Variables [C]:
 - `LLM_PROVIDER` ∈ {`nvidia`, `groq`, `local`, `falso`}; la URL de cada uno, en el código.
 - `LLM_MODEL`, `LLM_API_KEY`; `LLM_BASE_URL` opcional sustituye a `LLM_LOCAL_BASE_URL` (para LM Studio u otra URL).
-- Temperatura 0; tiempo máximo por llamada (30 s); reintentos con espera ante 429/5xx **en el mismo modelo**
-  (máx. 3). Nunca se cambia de proveedor automáticamente (antiobjetivo).
+- Temperatura 0; tiempo máximo por llamada (60 s; eran 30, ver plan_agentes "Restricciones globales"); reintentos
+  con espera ante 429/5xx **en el mismo modelo** (máx. 1; eran 3). Nunca se cambia de proveedor automáticamente
+  (antiobjetivo).
 - `falso`: modelo con guion (cada test le da la lista de mensajes a devolver, llamadas a herramientas incluidas),
   con `bind_tools` operativo. Sigue el patrón de `EMBEDDINGS_PROVIDER=falso`.
 - Cada respuesta guarda proveedor, modelo y tokens (entrada/salida) de cada llamada.

@@ -115,6 +115,9 @@ def test_estacion_con_nombre_exacto_trae_trenes_incidencias_y_alertas(herr):
     estado = r.datos[0]
     assert estado["estacion"]["codigo"] == AVILA
     assert estado["trenes_total"] == 2 and {t["codigo_tren"] for t in estado["trenes"]} == {"00622"}
+    # Los que ya pasaron por ella, aparte: así el agente puede contestar "¿cuál acaba de salir de…?".
+    assert estado["acaban_de_pasar_total"] == 1
+    assert [(t["codigo_tren"], t["proxima_estacion"]) for t in estado["acaban_de_pasar"]] == [("300", "Madrid-Chamartín")]
     assert [i["titulo"] for i in estado["incidencias"]] == ["Obras en Ávila"]  # la de Sevilla, fuera
     assert [a["titulo"] for a in estado["alertas"]] == ["Retraso en Ávila"]
 

@@ -31,9 +31,14 @@ def listar_trenes(
     estacion: Annotated[
         CodigoEstacion | None, Query(description="Código (5 dígitos) de la PRÓXIMA estación del tren")
     ] = None,
+    ultima_estacion: Annotated[
+        CodigoEstacion | None,
+        Query(description="Código (5 dígitos) de la ÚLTIMA estación por la que pasó: los que acaban de salir de ella"),
+    ] = None,
 ) -> list[TrenSalida]:
     trenes = repositorio.buscar_trenes(
-        con, segmento=segmento, nucleo=nucleo, retraso_min=retraso_min, codigo=codigo, estacion=estacion
+        con, segmento=segmento, nucleo=nucleo, retraso_min=retraso_min, codigo=codigo, estacion=estacion,
+        ultima_estacion=ultima_estacion,
     )
     return [TrenSalida.model_validate(t) for t in trenes]
 

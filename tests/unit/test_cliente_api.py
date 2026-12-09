@@ -162,6 +162,11 @@ def test_trenes_por_codigo_y_estacion(cliente_api, motor):
     assert [t.codigo_tren for t in cliente_api.trenes(estacion="04040")] == ["00622"]
 
 
+def test_trenes_por_ultima_estacion(cliente_api, motor):
+    guardar(motor, tablas.trenes, [tren("00622", proxima_estacion_codigo="04040"), tren("2", ultima_estacion_codigo="04040")])
+    assert [t.codigo_tren for t in cliente_api.trenes(ultima_estacion="4040")] == ["2"]  # "4040" → "04040", como estacion
+
+
 def test_cliente_eventos_tren_y_none_si_404(cliente_api, motor):
     # Id con espacio y ñ: quote(safe="") los codifica y "/eventos" detrás debe seguir resolviendo.
     t = tren("Ñ 1")

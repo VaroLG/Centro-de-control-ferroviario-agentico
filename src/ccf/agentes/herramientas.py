@@ -114,8 +114,11 @@ _CATALOGO: dict[str, tuple[type[ModeloDominio], str]] = {
     ),
     "estado_estacion": (
         ArgsEstadoEstacion,
-        "Situación de una estación: trenes que tienen esa estación como próxima parada, incidencias y alertas que "
-        "la afectan. Si el nombre es ambiguo devuelve las estaciones candidatas: pregunta al usuario cuál quiere.",
+        "Situación de una estación: trenes que tienen esa estación como próxima parada (`trenes`), trenes que "
+        "acaban de pasar por ella y van hacia su siguiente parada (`acaban_de_pasar`; sin próxima parada = "
+        "terminó allí), e incidencias y alertas que la afectan. No hay hora exacta de paso: `hora` es la del "
+        "último dato del tren. Si el nombre es ambiguo devuelve las estaciones candidatas: pregunta al usuario "
+        "cuál quiere.",
     ),
     "alertas": (
         ArgsAlertas,
@@ -278,6 +281,9 @@ class Herramientas:
         estacion = exactas[0] if exactas else candidatas[0]
 
         trenes = self.cliente.trenes(estacion=estacion.codigo)  # trenes cuya PRÓXIMA estación es esta
+        # Y los que ya pasaron por ella: sin esto, "¿cuál acaba de salir de…?" no tenía datos y el modelo se
+        # enredaba razonando (2026-12-09: 1.400 tokens y la consulta pasó de 90 s).
+        pasados = self.cliente.trenes(ultima_estacion=estacion.codigo)
         # La API no filtra incidencias ni alertas por estación: se filtran aquí por el código.
         incidencias = [i for i in self.cliente.incidencias() if any(a.codigo == estacion.codigo for a in i.estaciones)]
         alertas = [a for a in self.cliente.alertas().items if estacion.codigo in a.estaciones]
@@ -285,12 +291,14 @@ class Herramientas:
             "estacion": {"codigo": estacion.codigo, "nombre": estacion.nombre, "ciudad": estacion.ciudad},
             "trenes": [_tren(t) for t in trenes[:MAX_ELEMENTOS]],
             "trenes_total": len(trenes),
+            "acaban_de_pasar": [_tren(t) for t in pasados[:MAX_ELEMENTOS]],
+            "acaban_de_pasar_total": len(pasados),
             "incidencias": [self._incidencia(i) for i in incidencias[:MAX_ELEMENTOS]],
             "incidencias_total": len(incidencias),
             "alertas": [self._alerta(a) for a in alertas[:MAX_ELEMENTOS]],
             "alertas_total": len(alertas),
         }]
-        return self._con_lo_mas_reciente("estado_estacion", datos, 1, trenes)
+        return self._con_lo_mas_reciente("estado_estacion", datos, 1, trenes + pasados)
 
     def alertas(self, args: ArgsAlertas) -> ResultadoHerramienta:
         pagina = self.cliente.alertas(
