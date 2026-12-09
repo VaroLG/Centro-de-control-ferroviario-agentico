@@ -21,6 +21,7 @@ ven siempre un sondeo completo.
 
 from __future__ import annotations
 
+import re
 import unicodedata
 from collections.abc import Iterable
 from datetime import datetime
@@ -289,11 +290,21 @@ def _sin_tildes(texto: str) -> str:
     return "".join(ch for ch in descompuesto if unicodedata.category(ch) != "Mn").casefold()
 
 
+def _palabras(texto: str) -> list[str]:
+    r"""'Madrid Pta.Atocha - Almudena' -> ['madrid', 'pta', 'atocha', 'almudena']: sin tildes, sin mayúsculas, sin signos.
+
+    `\w+` son tramos de letras o números (en Unicode): guiones, puntos, comas y espacios solo separan palabras.
+    """
+    return re.findall(r"\w+", _sin_tildes(texto))
+
+
 def leer_estaciones(con: Connection, *, cercanias: bool | None = None, q: str | None = None) -> list[Estacion]:
     """Catálogo de estaciones ordenado por nombre.
 
     `cercanias`: True/False filtra por `es_cercanias` (no por segmento: una estación puede servir a los dos).
-    `q`: búsqueda por nombre o ciudad SIN distinguir tildes ni mayúsculas ("avila" encuentra "Ávila").
+    `q`: búsqueda por nombre o ciudad SIN distinguir tildes, mayúsculas ni signos, y con las palabras en cualquier
+    orden: cada palabra de `q` debe aparecer (también a medias: "chamart") en el nombre o la ciudad. Así
+    "zaragoza-delicias" o "delicias zaragoza" encuentran "Zaragoza - Delicias", y "avila" encuentra "Ávila".
     La búsqueda se hace en Python y no en SQL porque el LOWER() de SQLite solo entiende ASCII (no pasa
     "Á" a "á") y el catálogo es pequeño (unos miles de filas, ya leídas de todos modos).
     """
@@ -303,8 +314,13 @@ def leer_estaciones(con: Connection, *, cercanias: bool | None = None, q: str | 
         consulta = consulta.where(c.es_cercanias.is_(cercanias))
     estaciones = [de_fila(Estacion, f) for f in con.execute(consulta)]
     if q:
-        buscado = _sin_tildes(q.strip())
-        estaciones = [e for e in estaciones if buscado in _sin_tildes(f"{e.nombre} {e.ciudad or ''}")]
+        buscadas = _palabras(q)
+
+        def coincide(e: Estacion) -> bool:
+            texto = " ".join(_palabras(f"{e.nombre} {e.ciudad or ''}"))
+            return all(p in texto for p in buscadas)
+
+        estaciones = [e for e in estaciones if coincide(e)]
     return estaciones
 
 

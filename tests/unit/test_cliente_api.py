@@ -317,3 +317,43 @@ def test_tiempo_agotado_es_api_no_disponible():
     http = httpx.Client(transport=httpx.MockTransport(handler), base_url="http://api.test")
     with pytest.raises(APINoDisponible):
         ClienteAPI("http://api.test", http=http).trenes()
+
+
+# --- Agente: consultar y conversacion (fase 7, Tarea 9) -------------------------------------------------------
+
+
+def test_consultar_y_conversacion_contra_la_api(monkeypatch):
+    """Contrato: el cliente habla con la API real en memoria, con un agente cuyo LLM sigue un guion."""
+    pytest.importorskip("langgraph")  # el agente necesita el extra `agentes`
+    monkeypatch.setenv("LLM_PROVIDER", "falso")
+    from agentes_falsos import api_con_agente
+    from test_api_consulta import MIXTA, PREGUNTA
+
+    with api_con_agente(MIXTA) as (http, _):
+        cliente = ClienteAPI(http=http)
+        salida = cliente.consultar(PREGUNTA, "conv-1")
+        guardada = cliente.conversacion("conv-1")
+        inexistente = cliente.conversacion("no-existe")
+    assert salida.conversacion_id == "conv-1" and [c.marca for c in salida.citas] == ["F1"]
+    assert [t.pregunta for t in guardada.turnos] == [PREGUNTA]
+    assert guardada.turnos[0].respuesta.respuesta == salida.respuesta
+    assert inexistente is None  # 404: la conversación no existe o se borró
+
+
+def test_consultar_espera_100_s_y_el_resto_no():
+    # El agente puede tardar hasta 90 s (A11): con el timeout general de 5 s, la UI cortaría antes de que llegue
+    # la respuesta. Por eso SOLO /consulta lleva un timeout propio, algo mayor que esos 90 s.
+    vistos = {}
+
+    def handler(peticion: httpx.Request) -> httpx.Response:
+        vistos[peticion.url.path] = peticion.extensions["timeout"]["read"]
+        return httpx.Response(503, json={"detail": "sin agente"})
+
+    http = httpx.Client(transport=httpx.MockTransport(handler), base_url="http://api.test", timeout=5)
+    cliente = ClienteAPI("http://api.test", http=http)
+    with pytest.raises(ErrorAPI) as error:  # un 503 de /consulta es un ErrorAPI normal
+        cliente.consultar("hola")
+    assert error.value.codigo == 503
+    with pytest.raises(ErrorAPI):
+        cliente.conversacion("c1")
+    assert vistos == {"/consulta": 100, "/conversaciones/c1": 5}

@@ -423,14 +423,14 @@ Cierra §9: A12.
   (id a usar, turnos a pintar y aviso; si el id no existe → id nuevo y aviso "La conversación ya no existe (se borran
   tras N días sin uso); empezamos una nueva.").
 
-- [ ] **Paso 1: tests que fallan** — `test_citas_en_markdown_marca_derogadas`, `test_resumen_tecnico`,
+- [x] **Paso 1: tests que fallan** — `test_citas_en_markdown_marca_derogadas`, `test_resumen_tecnico`,
   `test_conversacion_inicial_inexistente_da_id_nuevo_y_aviso`, `test_chat_repinta_con_query_param` (AppTest con
   `query_params={"conversacion": id}` y un cliente falso), `test_boton_nueva_conversacion_cambia_id`,
   `test_panel_sigue_funcionando` (el test actual de la app, pasando por la página del panel).
-- [ ] **Paso 2:** ejecutar → FALLAN.
-- [ ] **Paso 3:** implementar con `st.chat_message`, `st.chat_input`, `st.status` mientras espera, `st.query_params`
+- [x] **Paso 2:** ejecutar → FALLAN.
+- [x] **Paso 3:** implementar con `st.chat_message`, `st.chat_input`, `st.status` mientras espera, `st.query_params`
   para el id y un desplegable con `resumen_tecnico`. Errores de la API (503, caída) → aviso visible, sin excepción.
-- [ ] **Paso 4:** `uv run pytest -q -m "not lento"` en verde (con el extra `ui`), ruff limpio.
+- [x] **Paso 4:** `uv run pytest -q -m "not lento"` en verde (con el extra `ui`), ruff limpio.
 - [ ] **Paso 5:** commit (Álvaro): `feat(ui): página de chat con el agente`.
 
 ### Tarea 10: Evaluación con el modelo real

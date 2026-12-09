@@ -11,6 +11,9 @@ from datetime import UTC, date, datetime
 
 from ccf.api.esquemas import (
     AlertaSalida,
+    CitaSalida,
+    ConsultaSalida,
+    ConversacionSalida,
     EstacionAfectadaSalida,
     IncidenciaSalida,
     ObservacionSalida,
@@ -18,6 +21,7 @@ from ccf.api.esquemas import (
     Salud,
     TrenDetalle,
     TrenSalida,
+    TurnoSalida,
     UmbralesSalida,
 )
 from ccf.cliente_api import APINoDisponible, ErrorAPI
@@ -81,6 +85,25 @@ def alerta_falsa(
     return AlertaSalida(**{**campos, **extra})
 
 
+def cita_falsa(marca="F1", vigente=True, **extra) -> CitaSalida:
+    """Una `CitaSalida` mínima y válida (un fragmento de la normativa citado como [F…])."""
+    campos = {
+        "marca": marca, "doc": "rcf", "titulo_doc": "Reglamento de circulación", "seccion": "Art. 1",
+        "url_origen": "https://www.boe.es/rcf", "vigente": vigente,
+    }
+    return CitaSalida(**{**campos, **extra})
+
+
+def consulta_falsa(conversacion_id="c1", respuesta="Respuesta del asistente", **extra) -> ConsultaSalida:
+    """Una `ConsultaSalida` mínima y válida (lo que devuelve POST /consulta); `extra` sobrescribe cualquier campo."""
+    campos = {
+        "conversacion_id": conversacion_id, "respuesta": respuesta, "citas": [], "fuentes": [],
+        "herramientas_usadas": [], "rechazada": False, "motivo": None, "proveedor": "falso", "modelo": "falso",
+        "latencia_ms": 1500, "tokens_entrada": 40, "tokens_salida": 20,
+    }
+    return ConsultaSalida(**{**campos, **extra})
+
+
 class ClienteFalso:
     """Imita a `ClienteAPI`: datos en atributos, registro de llamadas y modo "API caída"."""
 
@@ -100,6 +123,9 @@ class ClienteFalso:
             "cercanias": UmbralesSalida(segmento="cercanias", aviso_min=15, grave_min=30),
         }
         self.error_al_guardar: ErrorAPI | None = None  # si se pone, `guardar_umbrales` lo lanza
+        # Chat (Tarea 9): conversaciones guardadas por id y, si se pone, el error que lanza `consultar`.
+        self.conversaciones: dict[str, ConversacionSalida] = {}
+        self.error_consulta: ErrorAPI | None = None
         self.caida = False  # True: todos los métodos lanzan APINoDisponible
         self.llamadas: list[tuple] = []  # (nombre del método, *valores de los argumentos)
         for nombre, valor in atributos.items():  # ClienteFalso(caida=True, ...) para ajustar en una línea
@@ -147,3 +173,19 @@ class ClienteFalso:
         )
         self.umbrales_dict[segmento] = nuevos
         return nuevos
+
+    def consultar(self, pregunta, conversacion_id=None) -> ConsultaSalida:
+        """Responde siempre lo mismo y, como la API real, guarda el turno en la conversación."""
+        self._registrar("consultar", pregunta, conversacion_id)
+        if self.error_consulta is not None:
+            raise self.error_consulta
+        salida = consulta_falsa(conversacion_id=conversacion_id, respuesta=f"Respuesta a: {pregunta}")
+        guardada = self.conversaciones.setdefault(
+            conversacion_id, ConversacionSalida(conversacion_id=conversacion_id, turnos=[])
+        )
+        guardada.turnos.append(TurnoSalida(pregunta=pregunta, respuesta=salida))
+        return salida
+
+    def conversacion(self, conversacion_id) -> ConversacionSalida | None:
+        self._registrar("conversacion", conversacion_id)
+        return self.conversaciones.get(conversacion_id)

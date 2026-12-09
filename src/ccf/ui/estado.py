@@ -21,6 +21,8 @@ CLAVE_VISTA_MAPA = "_vista_mapa"  # (clave del mapa, Vista) con el encuadre ya c
 CLAVE_TREN = "tren_id"
 CLAVE_ALERTA = "alerta_id"
 CLAVE_API = "clave_api"  # la clave de la API vive solo aquí, en memoria (D20)
+CLAVE_CONVERSACION = "conversacion_id"  # id de la conversación del chat (también va en la URL: ?conversacion=)
+CLAVE_TURNOS = "turnos_chat"  # turnos ya pintados (list[TurnoSalida]): se cargan una vez y crecen con cada respuesta
 
 # Los ids de tren son '{segmento}-{codigo}-{fecha}': el prefijo dice a qué pestaña pertenece.
 _PREFIJO_CERCANIAS = "cercanias-"

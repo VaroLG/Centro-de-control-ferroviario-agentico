@@ -174,6 +174,23 @@ def test_leer_estaciones_busca_sin_tildes_ni_mayusculas(motor):
         assert [e.codigo for e in leer_estaciones(con, cercanias=False)] == ["37200"]
 
 
+def test_leer_estaciones_busca_por_palabras_sin_signos_ni_orden(motor):
+    # El catálogo real escribe "Zaragoza - Delicias" (144 nombres con " - ") y la gente "Zaragoza-Delicias":
+    # los signos cuentan como espacios y basta con que estén todas las palabras, en cualquier orden.
+    catalogo = [
+        estacion("04040", "Zaragoza - Delicias", ciudad="Zaragoza"),
+        estacion("60000", "Madrid Pta.Atocha - Almudena Grandes", ciudad="Madrid"),
+        estacion("18004", "Delicias"),  # otra "Delicias" (Madrid, Cercanías), sin ciudad
+    ]
+    with motor.begin() as con:
+        upsert(con, tablas.estaciones, catalogo)
+        for q in ("Zaragoza-Delicias", "zaragoza delicias", "Delicias, Zaragoza"):
+            assert [e.codigo for e in leer_estaciones(con, q=q)] == ["04040"], q
+        assert [e.codigo for e in leer_estaciones(con, q="atocha madrid")] == ["60000"]
+        assert [e.codigo for e in leer_estaciones(con, q="pta.atocha")] == ["60000"]
+        assert {e.codigo for e in leer_estaciones(con, q="delicias")} == {"04040", "18004"}  # ambigua: las dos
+
+
 # -------------------------------------------------------------------------------------
 # Incidencias
 # -------------------------------------------------------------------------------------

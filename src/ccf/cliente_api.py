@@ -25,6 +25,8 @@ import httpx
 
 from ccf.api.esquemas import (
     AlertaSalida,
+    ConsultaSalida,
+    ConversacionSalida,
     EstacionSalida,
     EventoRetrasoSalida,
     IncidenciaSalida,
@@ -38,6 +40,10 @@ from ccf.api.esquemas import (
 from ccf.config import api_url
 from ccf.detection.modelos import Evidencia, Severidad
 from ccf.processing.modelos import Segmento
+
+# El agente puede tardar hasta 90 s por consulta (A11). Con el timeout general (5 s) la UI cortaría antes de que
+# llegue la respuesta; por eso SOLO `consultar` espera más, y un poco por encima de esos 90 s.
+TIMEOUT_CONSULTA_S = 100.0
 
 
 class APINoDisponible(Exception):
@@ -135,14 +141,22 @@ class ClienteAPI:
         json: dict[str, Any] | None = None,
         cabeceras: dict[str, str] | None = None,
         aceptar: tuple[int, ...] = (),
+        timeout: float | None = None,
     ) -> httpx.Response:
-        """Hace la petición. Los códigos de `aceptar` se devuelven tal cual; el resto de >= 400 es `ErrorAPI`."""
+        """Hace la petición. Los códigos de `aceptar` se devuelven tal cual; el resto de >= 400 es `ErrorAPI`.
+
+        `timeout` cambia el tiempo de espera solo para esta petición; sin él se usa el del cliente. Por eso solo se
+        pasa a httpx cuando se da: allí `timeout=None` significa "esperar para siempre". (Y no se usa el centinela
+        `httpx.USE_CLIENT_DEFAULT`: el TestClient de Starlette trae su propia copia de httpx y no lo reconoce.)
+        """
+        por_peticion = {} if timeout is None else {"timeout": timeout}
         # Los parámetros None no se envían: la API aplica sus valores por defecto.
         # Las horas van en ISO 8601 ("2026-12-03T12:00:00+00:00"): str() pondría un espacio en vez de la "T".
         params = {k: v.isoformat() if isinstance(v, datetime) else v for k, v in (params or {}).items() if v is not None}
         try:
             respuesta = self._http.request(
-                metodo, ruta, params=params, json=json, headers={"User-Agent": "ccf-ui", **(cabeceras or {})}
+                metodo, ruta, params=params, json=json, headers={"User-Agent": "ccf-ui", **(cabeceras or {})},
+                **por_peticion,
             )
         except httpx.TransportError as error:  # ConnectError, tiempo agotado, red caída...
             raise APINoDisponible(self.url) from error
@@ -248,6 +262,26 @@ class ClienteAPI:
         )
         with _interpretando(respuesta):
             return UmbralesSalida.model_validate(respuesta.json())
+
+    def consultar(self, pregunta: str, conversacion_id: str | None = None) -> ConsultaSalida:
+        """Pregunta al agente (POST /consulta). Sin `conversacion_id` la API empieza una conversación nueva.
+
+        Un 503 (agente sin configurar) es un `ErrorAPI` más; una pregunta rechazada NO es un error: llega con
+        `rechazada=True` y el mensaje fijo en `respuesta`.
+        """
+        cuerpo = {"pregunta": pregunta, "conversacion_id": conversacion_id}
+        respuesta = self._pedir("POST", "/consulta", json=cuerpo, timeout=TIMEOUT_CONSULTA_S)
+        with _interpretando(respuesta):
+            return ConsultaSalida.model_validate(respuesta.json())
+
+    def conversacion(self, conversacion_id: str) -> ConversacionSalida | None:
+        """Turnos guardados de una conversación; None si no existe o la limpieza ya la borró (404)."""
+        ruta = f"/conversaciones/{quote(conversacion_id, safe='')}"  # mismo escape que en `tren()`
+        respuesta = self._pedir("GET", ruta, aceptar=(404,))
+        if respuesta.status_code == 404:
+            return None
+        with _interpretando(respuesta):
+            return ConversacionSalida.model_validate(respuesta.json())
 
 
 def _detalle(respuesta: httpx.Response) -> str:
