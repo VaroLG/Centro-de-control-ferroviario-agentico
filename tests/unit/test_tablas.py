@@ -24,6 +24,7 @@ from ccf.processing.modelos import (
     EventoRetraso,
     Incidencia,
     ObservacionFuente,
+    ParadaRecorrido,
     Tren,
 )
 from ccf.storage import tablas
@@ -63,6 +64,15 @@ MUESTRAS = {
         lon=-3.7,
         ts_fuente=AHORA,
         ts_ingesta=AHORA,
+    ),
+    ParadaRecorrido: ParadaRecorrido(
+        tren_id=TREN.id,
+        orden=1,
+        estacion_codigo="60000",
+        estacion_nombre="Madrid - Puerta de Atocha",
+        tipo_parada="COMMERCIAL_STOP",
+        llegada_prevista=AHORA,
+        salida_prevista=AHORA + timedelta(minutes=2),
     ),
     Estacion: Estacion(
         codigo=4040, nombre="Zaragoza Delicias", lat=41.65, lon=-0.91, es_cercanias=True
@@ -185,7 +195,7 @@ def test_ida_y_vuelta_devuelve_el_mismo_modelo(motor, clase):
     with (
         motor.begin() as con
     ):  # begin(): transacción que se confirma (commit) al salir del bloque
-        if clase is ObservacionFuente:  # necesita su tren (clave foránea)
+        if clase in (ObservacionFuente, ParadaRecorrido):  # necesitan su tren (clave foránea)
             con.execute(insert(tablas.trenes).values(a_fila(TREN)))
         con.execute(insert(tabla).values(a_fila(original)))
         leido = de_fila(clase, con.execute(select(tabla)).one())
@@ -256,7 +266,7 @@ def test_observacion_de_tren_inexistente_falla(motor):
         )
 
 
-def test_borrar_un_tren_borra_sus_observaciones_pero_no_su_historico(motor):
+def test_borrar_un_tren_borra_sus_observaciones_y_su_recorrido_pero_no_su_historico(motor):
     with motor.begin() as con:
         con.execute(insert(tablas.trenes).values(a_fila(TREN)))
         con.execute(
@@ -267,12 +277,14 @@ def test_borrar_un_tren_borra_sus_observaciones_pero_no_su_historico(motor):
         con.execute(
             insert(tablas.eventos_retraso).values(a_fila(MUESTRAS[EventoRetraso]))
         )
+        con.execute(insert(tablas.paradas_recorrido).values(a_fila(MUESTRAS[ParadaRecorrido])))
         con.execute(delete(tablas.trenes).where(tablas.trenes.c.id == TREN.id))
 
         def contar(tabla):
             return con.execute(select(func.count()).select_from(tabla)).scalar_one()
 
         assert contar(tablas.observaciones_fuente) == 0  # ON DELETE CASCADE
+        assert contar(tablas.paradas_recorrido) == 0  # también en cascada: el recorrido vive lo que vive el tren
         assert (
             contar(tablas.eventos_retraso) == 1
         )  # sin clave foránea: el histórico se conserva

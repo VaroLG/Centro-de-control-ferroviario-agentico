@@ -29,6 +29,7 @@ from ccf.processing.normalizacion import (
     observacion_desde_radar,
     observacion_desde_trenalia,
     parece_congelado,
+    recorrido_desde_paradas,
     tren_desde_radar,
     tren_desde_trenalia,
 )
@@ -180,6 +181,19 @@ def test_fecha_salida_desde_paradas_reales(cargar_fixture):
     # Tren 17021: sale de 35400 a las 05:10 UTC (06:10 en Madrid) del 2 de diciembre.
     paradas = ParadasTrenRadar.model_validate(cargar_fixture("radar_paradas_tren.json"))
     assert fecha_salida_desde_paradas(paradas) == HOY
+
+
+def test_recorrido_desde_paradas_reales(cargar_fixture):
+    # Las 15 paradas del 17021 en orden (1 = origen), con las horas PREVISTAS pasadas de milisegundos a UTC.
+    paradas = ParadasTrenRadar.model_validate(cargar_fixture("radar_paradas_tren.json"))
+    recorrido = recorrido_desde_paradas(paradas, tren_id="ld-17021-2026-12-02")
+
+    assert [p.orden for p in recorrido] == list(range(1, 16))
+    assert {p.tren_id for p in recorrido} == {"ld-17021-2026-12-02"}
+    origen, destino = recorrido[0], recorrido[-1]
+    assert (origen.estacion_codigo, origen.estacion_nombre, origen.tipo_parada) == ("35400", "Cáceres", "COMMERCIAL_STOP")
+    assert origen.salida_prevista == datetime(2026, 12, 2, 5, 10, tzinfo=UTC)
+    assert destino.llegada_prevista == datetime(2026, 12, 2, 10, 34, tzinfo=UTC)
 
 
 def test_dia_en_madrid_cruza_la_medianoche():

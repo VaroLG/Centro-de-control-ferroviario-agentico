@@ -201,6 +201,27 @@ class ObservacionFuente(ModeloDominio):
 
 
 # =====================================================================================
+# 1c · ParadaRecorrido — recorrido de un tren LD (tabla `paradas_recorrido`)
+# =====================================================================================
+
+
+class ParadaRecorrido(ModeloDominio):
+    """Una parada del recorrido de un tren LD, de Radar `/trains/{id}/stops`. Clave: (tren_id, orden).
+
+    Solo horas PREVISTAS: el retraso por parada de /stops es una foto del momento en que se pidió (una vez por
+    tren) y se queda viejo enseguida. Hora de paso aproximada = salida prevista + `Tren.retraso_min` (vivo).
+    """
+
+    tren_id: str
+    orden: int = Field(ge=1)  # 1 = origen; "ya ha pasado por X" = X va antes de la próxima estación
+    estacion_codigo: CodigoEstacion
+    estacion_nombre: str
+    tipo_parada: str | None = None  # tal cual lo da Radar (p. ej. "COMMERCIAL_STOP")
+    llegada_prevista: HoraUTC
+    salida_prevista: HoraUTC
+
+
+# =====================================================================================
 # 2 · Estacion — catálogo (tabla `estaciones`)
 # =====================================================================================
 

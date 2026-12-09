@@ -194,6 +194,22 @@ observaciones_fuente = Table(
 )
 
 # =====================================================================================
+# 1c · paradas_recorrido — recorrido de cada tren LD (se escribe una vez, al conocer su fecha_salida)
+# =====================================================================================
+paradas_recorrido = Table(
+    "paradas_recorrido",
+    metadata,
+    # Como observaciones_fuente: clave (tren_id, orden) y CASCADE, el recorrido se borra con su tren.
+    _obl("tren_id", String, ForeignKey("trenes.id", ondelete="CASCADE"), primary_key=True),
+    _obl("orden", Integer, primary_key=True),
+    _obl("estacion_codigo", String),
+    _obl("estacion_nombre", String),
+    _opc("tipo_parada", String),
+    _obl("llegada_prevista", HoraUTCSQL),
+    _obl("salida_prevista", HoraUTCSQL),
+)
+
+# =====================================================================================
 # 2 · estaciones — catálogo
 # =====================================================================================
 estaciones = Table(
@@ -390,6 +406,7 @@ alertas = Table(
 TABLA_DE_MODELO: dict[type[BaseModel], Table] = {
     modelos.Tren: trenes,
     modelos.ObservacionFuente: observaciones_fuente,
+    modelos.ParadaRecorrido: paradas_recorrido,
     modelos.Estacion: estaciones,
     modelos.Incidencia: incidencias,
     modelos.EventoRetraso: eventos_retraso,

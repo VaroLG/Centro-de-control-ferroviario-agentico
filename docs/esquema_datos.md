@@ -76,6 +76,23 @@ segmentos 12/32 parejas eran trenes distintos con el mismo número). Segmento, f
 Medido (captura 2026-12-02 12:00, 20 min): 1/441 trenes congelados; Trenalia cubre 10 de 12 huecos de Radar en LD y
 3 de 49 en Cercanías; Renfe Data (viaje en servicio) cubre 8 de 8 en LD y 29 de 40 (en todo o en parte) en Cercanías.
 
+## 1c · ParadaRecorrido — recorrido de un tren LD
+Una fila por (tren, parada), de Radar `/trains/{id}/stops` (R). Se escribe una vez, en la vuelta en que se conoce la
+`fecha_salida` del tren (es la misma petición); se borra con el tren (FK ON DELETE CASCADE). Tabla `paradas_recorrido`.
+Cercanías no tiene /stops: sigue con `ultima_estacion_codigo`.
+
+| Campo | Tipo | Oblig. | Origen | Notas |
+|---|---|---|---|---|
+| `tren_id` + `orden` | str + int | sí | N | PK compuesta; `orden` 1 = origen, en el orden de Radar |
+| `estacion_codigo` | str | sí | R `stationCode` | 5 dígitos |
+| `estacion_nombre` | str | sí | R `stationName` | |
+| `tipo_parada` | str | no | R `stopType` | Tal cual (`COMMERCIAL_STOP`…) |
+| `llegada_prevista` / `salida_prevista` | datetime | sí | R `arrivalTime` / `departureTime` | Previstas (ms → UTC) |
+
+Sin retraso por parada: Radar solo lo da en las paradas aún no pasadas y es una foto del momento de la petición.
+Hora de paso aproximada = `salida_prevista` + `Tren.retraso_min` (vivo). Una parada inválida descarta el recorrido
+entero (log `recorrido_descartado`); el tren se guarda igual.
+
 ## 2 · Estación — catálogo (cambia poco; refresco diario)
 Tabla `estaciones`.
 
@@ -227,8 +244,8 @@ de cada decisión: notebook 03. Tabla `alertas`.
   ave→AV, avlo→AVLO, avant→AV-MD, alvia/euromed→LD, md→MD, ouigo/iryo→AV. Estaciones de avisos: código del catálogo
   si hay una a ≤100 m (medido: o 0 m o >440 m).
 - Tablas: `src/ccf/storage/tablas.py` (SQLAlchemy Core; una tabla por modelo, mismas columnas, comprobado por test).
-  Listas en JSON; CHECK con los valores de los `Literal`; FK solo `observaciones_fuente.tren_id` → `trenes.id`
-  (ON DELETE CASCADE); horas con `HoraUTCSQL` (UTC con zona también en SQLite). Migraciones: Alembic (`migraciones/`).
+  Listas en JSON; CHECK con los valores de los `Literal`; FK solo `observaciones_fuente.tren_id` y
+  `paradas_recorrido.tren_id` → `trenes.id` (ON DELETE CASCADE); horas con `HoraUTCSQL` (UTC con zona también en SQLite). Migraciones: Alembic (`migraciones/`).
 - Eventos de un sondeo: `processing/eventos.py` (`calcular_cambios`, sin base) devuelve el plan; `storage/repositorio.py`
   lo aplica en una sola transacción por sondeo. `cambio_retraso`: histéresis de 2 min respecto a `retraso_registrado_min`.
 - Vigencia (`processing/vigencia.py`, notebook 02 §11): una cancelación o incidencia guardada que falta en un feed leído

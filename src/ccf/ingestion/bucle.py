@@ -23,6 +23,9 @@ Decisiones (2026-12-02)
   Tras FALLOS_PARADAS_MAX vueltas fallidas se usa el día en Madrid (auditoría 2026-12-09, punto 1): un
   /stops roto para siempre no puede dejar al tren fuera del centro de control ni frenar cada vuelta.
   Cercanías y trenes solo de Trenalia: día (Madrid) en que se ven por primera vez (esquema §1).
+- Recorrido LD (2026-12-09): el mismo /stops trae las paradas en orden; se guardan (paradas_recorrido) en la
+  vuelta en que se conoce la fecha, solo con horas previstas. Si una parada no valida, el tren entra sin
+  recorrido (log `recorrido_descartado`): un hueco en el orden engañaría a "ya ha pasado por X".
 - Memoria entre vueltas: caché de fechas y último tren de Radar en memoria; al arrancar, las fechas
   se recuperan de los trenes guardados (el "último Radar" se pierde: una vuelta sin respaldo completo).
 - Sin flota de Radar en un segmento, la regla D no se evalúa para ese segmento (eventos.py).
@@ -46,7 +49,7 @@ from ccf.detection.detector import detectar_alertas
 from ccf.detection.referencia import Referencias
 from ccf.ingestion import fuentes
 from ccf.ingestion.cliente import ClienteHTTP, Respuesta
-from ccf.ingestion.modelos_fuente import TrenRadar
+from ccf.ingestion.modelos_fuente import ParadasTrenRadar, TrenRadar
 from ccf.observability.logs import configurar_logging
 from ccf.processing.consolidacion import consolidar, emparejar
 from ccf.processing.desaparicion import viajes_en_servicio
@@ -55,6 +58,7 @@ from ccf.processing.modelos import (
     Estacion,
     EstadoFuente,
     ObservacionFuente,
+    ParadaRecorrido,
     Segmento,
     Tren,
 )
@@ -66,6 +70,7 @@ from ccf.processing.normalizacion import (
     incidencias_desde_trenalia,
     observacion_desde_radar,
     observacion_desde_trenalia,
+    recorrido_desde_paradas,
     segmento_radar,
     tren_desde_radar,
     tren_desde_trenalia,
@@ -178,12 +183,19 @@ def _pedir_los_que_tocan(cliente: ClienteHTTP, memoria: Memoria, reloj: float) -
     return pedidos
 
 
-def _fecha_radar(cliente: ClienteHTTP, memoria: Memoria, t: TrenRadar, ahora: datetime) -> date | None:
-    """fecha_salida de un tren de Radar: caché; si es LD nuevo, /stops; si es Cercanías, hoy."""
+def _fecha_radar(
+    cliente: ClienteHTTP, memoria: Memoria, t: TrenRadar, ahora: datetime
+) -> tuple[date | None, ParadasTrenRadar | None]:
+    """fecha_salida de un tren de Radar: caché; si es LD nuevo, /stops; si es Cercanías, hoy.
+
+    Devuelve también las paradas de /stops cuando se acaban de pedir con éxito (solo la primera vez de un LD):
+    son el recorrido del tren. En cualquier otro caso, None.
+    """
     segmento = segmento_radar(t.type)
     clave = (segmento, t.train_code)
+    paradas = None
     if clave in memoria.fechas:
-        return memoria.fechas[clave]
+        return memoria.fechas[clave], None
     if segmento == "ld":
         r = fuentes.paradas_radar(cliente, t.id)
         try:  # petición fallida, sin paradas o primera parada sin hora: los tres cuentan como fallo
@@ -194,17 +206,19 @@ def _fecha_radar(cliente: ClienteHTTP, memoria: Memoria, t: TrenRadar, ahora: da
             fallos = memoria.fallos_paradas.get(clave, 0) + 1
             if fallos < FALLOS_PARADAS_MAX:
                 memoria.fallos_paradas[clave] = fallos
-                return None  # esperar: un fallo pasajero no debe fijar para siempre una fecha supuesta
+                return None, None  # esperar: un fallo pasajero no debe fijar para siempre una fecha supuesta
             fecha = dia_en_madrid(ahora)  # como Cercanías; riesgo: un nocturno visto tras medianoche
             log.warning(
                 "fecha_salida por defecto",
                 extra={"evento": "fecha_por_defecto", "codigo": t.train_code, "fallos": fallos},
             )
+        else:
+            paradas = r.datos  # la fecha salió de /stops: sus paradas son buenas para el recorrido
         memoria.fallos_paradas.pop(clave, None)
     else:
         fecha = dia_en_madrid(ahora)
     memoria.fechas[clave] = fecha
-    return fecha
+    return fecha, paradas
 
 
 def una_vuelta(motor: Engine, cliente: ClienteHTTP, memoria: Memoria, ahora: datetime, reloj: float) -> Resumen:
@@ -231,6 +245,7 @@ def una_vuelta(motor: Engine, cliente: ClienteHTTP, memoria: Memoria, ahora: dat
     # --- Radar ----------------------------------------------------------------------------
     radar_ahora: list[Tren] = []
     observaciones: list[ObservacionFuente] = []
+    recorridos: list[ParadaRecorrido] = []
     sin_radar: list[Segmento] = []
     for nombre, segmento in FLOTAS.items():
         if not disponible.get(nombre):
@@ -239,7 +254,7 @@ def una_vuelta(motor: Engine, cliente: ClienteHTTP, memoria: Memoria, ahora: dat
         flota = resp[nombre].datos
         descartados += [d.codigo_tren for d in resp[nombre].descartados if d.codigo_tren]
         for t in flota.trains:
-            fecha = _fecha_radar(cliente, memoria, t, ahora)
+            fecha, paradas = _fecha_radar(cliente, memoria, t, ahora)
             if fecha is None:
                 resumen.sin_fecha += 1
                 continue
@@ -258,6 +273,14 @@ def una_vuelta(motor: Engine, cliente: ClienteHTTP, memoria: Memoria, ahora: dat
             observaciones.append(
                 observacion_desde_radar(t, tren_id=tren.id, ts_fuente=flota.updated_at, ts_ingesta=ahora)
             )
+            if paradas is not None:
+                try:
+                    recorridos += recorrido_desde_paradas(paradas, tren_id=tren.id)
+                except ValueError:  # incluye ValidationError: sin recorrido, pero el tren se queda
+                    log.warning(
+                        "recorrido descartado",
+                        extra={"evento": "recorrido_descartado", "codigo": t.train_code},
+                    )
 
     # --- Trenalia ---------------------------------------------------------------------------
     trenalia_ahora: list[Tren] = []
@@ -333,6 +356,7 @@ def una_vuelta(motor: Engine, cliente: ClienteHTTP, memoria: Memoria, ahora: dat
             tablas.observaciones_fuente,
             [o for o in observaciones if o.tren_id in ids_en_trenes],
         )
+        upsert(con, tablas.paradas_recorrido, [p for p in recorridos if p.tren_id in ids_en_trenes])
         upsert(con, tablas.estaciones, estaciones_nuevas)
 
         feeds = {

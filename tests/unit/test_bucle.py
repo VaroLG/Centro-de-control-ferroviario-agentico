@@ -220,6 +220,39 @@ def test_paradas_caidas_tres_vueltas_fecha_por_defecto(motor):
     assert paradas_pedidas == []  # fecha ya fijada: no se insiste
 
 
+def test_guarda_el_recorrido_de_los_ld_de_radar(motor):
+    """El /stops que ya se pide para la fecha trae el recorrido: se guarda una vez, sin duplicar en vueltas siguientes."""
+    memoria, c = Memoria(), cliente(Red())
+    una_vuelta(motor, c, memoria, AHORA, reloj=0.0)
+    with motor.connect() as con:
+        p = tablas.paradas_recorrido
+        con_recorrido = set(con.execute(select(p.c.tren_id)).scalars())
+        segmentos = set(con.execute(select(tablas.trenes.c.segmento).where(tablas.trenes.c.id.in_(con_recorrido))).scalars())
+    assert con_recorrido and segmentos == {"ld"}  # Cercanías no tiene /stops
+    assert contar(motor, tablas.paradas_recorrido) == 15 * len(con_recorrido)  # las 15 del fixture, cada tren
+
+    una_vuelta(motor, c, memoria, AHORA + timedelta(seconds=10), reloj=10.0)
+    assert contar(motor, tablas.paradas_recorrido) == 15 * len(con_recorrido)
+
+
+def test_parada_mala_tren_sin_recorrido(motor, caplog):
+    """Una parada que el dominio rechaza descarta el recorrido entero (un hueco engañaría), no el tren."""
+    red = Red()
+    mala = fixture("radar_paradas_tren.json")
+    mala["detail"]["stops"][3]["stationCode"] = "MIRABEL"  # no es un código de 5 dígitos
+
+    def paradas_malas(request):
+        ruta = request.url.raw_path.decode()
+        return httpx.Response(200, json=mala) if ruta.endswith("/stops") else red(request)
+
+    c = ClienteHTTP("ccf-test", transport=httpx.MockTransport(paradas_malas), dormir=lambda _: None)
+    una_vuelta(motor, c, Memoria(), AHORA, reloj=0.0)
+
+    assert contar(motor, tablas.trenes, tablas.trenes.c.segmento == "ld") > 0  # los trenes sí están
+    assert contar(motor, tablas.paradas_recorrido) == 0
+    assert any(getattr(r, "evento", None) == "recorrido_descartado" for r in caplog.records)
+
+
 def test_al_reiniciar_recupera_las_fechas(motor):
     una_vuelta(motor, cliente(Red()), Memoria(), AHORA, reloj=0.0)
     memoria = recuperar_memoria(motor)

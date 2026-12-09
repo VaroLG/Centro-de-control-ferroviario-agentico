@@ -4,6 +4,8 @@ Se lee cuando se toca el área correspondiente (ESTADO.md solo guarda las que af
 ## Fuentes de datos (ingesta)
 - updatedAt de Radar se renueva aunque el tren esté congelado: mirar `stale` + detector. El mismo número puede ser Cercanías y MD.
 - La fecha del tripId LD de Renfe y el launchingDate de Radar no son la del tren. Radar manda códigos vacíos (""): vacio_a_none.
+- /stops de Radar: horas PREVISTAS (ms) y retraso en minutos solo en las paradas aún no pasadas (foto del momento:
+  se pide una vez por tren). Para la hora de paso, usar el retraso vivo del tren, no el de /stops.
 - Ninguna fuente da trenes de Iryo (Trenalia no tiene su horario, confirmado 2026-12-04); los de Ouigo son posición por horario.
 
 ## Detección

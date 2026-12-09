@@ -37,6 +37,7 @@ from ccf.processing.modelos import (
     EstacionAfectada,
     Incidencia,
     ObservacionFuente,
+    ParadaRecorrido,
     Segmento,
     Tren,
 )
@@ -117,6 +118,27 @@ def fecha_salida_desde_paradas(paradas: ParadasTrenRadar) -> date:
     primera = paradas.detail.stops[0]
     salida = datetime.fromtimestamp(primera.departure_time / 1000, tz=UTC)
     return dia_en_madrid(salida)
+
+
+def recorrido_desde_paradas(paradas: ParadasTrenRadar, *, tren_id: str) -> list[ParadaRecorrido]:
+    """Recorrido del tren en orden (1 = origen), con las horas previstas en UTC (Radar: milisegundos).
+
+    El retraso por parada se ignora a propósito: solo viene en las paradas aún no pasadas y es una foto del
+    momento de la consulta (ver ParadaRecorrido). Una parada inválida lanza ValueError: el bucle descarta
+    el recorrido entero.
+    """
+    return [
+        ParadaRecorrido(
+            tren_id=tren_id,
+            orden=orden,
+            estacion_codigo=p.station_code,
+            estacion_nombre=p.station_name,
+            tipo_parada=p.stop_type,
+            llegada_prevista=datetime.fromtimestamp(p.arrival_time / 1000, tz=UTC),
+            salida_prevista=datetime.fromtimestamp(p.departure_time / 1000, tz=UTC),
+        )
+        for orden, p in enumerate(paradas.detail.stops, start=1)
+    ]
 
 
 # Detector de trenes congelados que no se fía de la hora (Renfe la renueva aunque la posición esté
