@@ -284,7 +284,7 @@ Cierra §9: A9, A6 (capa 2 en el grafo), A7 (reintento y mensaje fijo), A8 (enru
   Nodos: `filtro`, `entender`, `planificar`, `herramientas`, `redactar`, `validar`, `rechazar`. Se invoca con
   `{"pregunta": …}` y `config={"configurable": {"thread_id": conversacion_id}}`.
 
-- [ ] **Paso 1: tests que fallan** (todos con `ModeloFalso` y checkpointer en memoria):
+- [x] **Paso 1: tests que fallan** (todos con `ModeloFalso` y checkpointer en memoria):
 ```python
 def test_fuera_de_ambito_no_llama_herramientas(): ...      # guion: Comprension(ambito="fuera") → MENSAJES["fuera"], 0 herramientas, 1 llamada al LLM
 def test_ayuda_responde_presentacion(): ...
@@ -302,8 +302,8 @@ def test_segunda_pregunta_no_reutiliza_la_primera(): ...   # misma conversación
 def test_razonamiento_se_quita(): ...                      # borrador "<think>…</think> Texto [D1]" → respuesta "Texto [D1]"
 def test_operador_sale_de_estado_tren(): ...               # buscar recibe Filtros(operador="Renfe") tomado del tren consultado
 ```
-- [ ] **Paso 2:** ejecutar → FALLAN.
-- [ ] **Paso 3:** implementar. `filtro` reinicia los campos por turno y añade la pregunta a `mensajes`. `entender`
+- [x] **Paso 2:** ejecutar → FALLAN.
+- [x] **Paso 3:** implementar. `filtro` reinicia los campos por turno y añade la pregunta a `mensajes`. `entender`
   usa `llm.with_structured_output(Comprension, method="function_calling")` con el glosario, la fecha de Madrid y los
   últimos 3 turnos (`ultimos_turnos(mensajes, n=3) -> list[AnyMessage]`, los últimos 2·n mensajes). `planificar`
   usa `llm.bind_tools(herramientas.definiciones())`. `herramientas` ejecuta con `Herramientas.ejecutar`, aplica
@@ -311,8 +311,8 @@ def test_operador_sale_de_estado_tren(): ...               # buscar recibe Filtr
   resultados numerados (`citas.numerar`) y envueltos (`envolver_no_confiable`), sin herramientas. `validar` usa
   `limpiar_razonamiento` + `citas.validar`; fallo 1 → `redactar` con los errores; fallo 2 → mensaje fijo. Prompts en
   `prompts.py`, con comentarios de por qué cada instrucción.
-- [ ] **Paso 4:** tests en verde, ruff limpio.
-- [ ] **Paso 5:** commit (Álvaro): `feat(agentes): grafo acotado con validación de citas`.
+- [x] **Paso 4:** tests en verde, ruff limpio.
+- [x] **Paso 5:** commit (Álvaro): `feat(agentes): grafo acotado con validación de citas`.
 
 ### Tarea 7: Conversaciones persistentes
 Cierra §9: A10 (parte T y R).

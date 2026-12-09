@@ -1,5 +1,5 @@
 # Centro de Control Ferroviario — ESTADO
-Actualizado: 2026-12-09 (fase 7 en curso: Tareas 1-5 hechas)
+Actualizado: 2026-12-09 (fase 7 en curso: Tareas 1-6 hechas)
 
 ## Cómo trabajamos
 - Una conversación por fase; al cerrarla, Claude da el mensaje de arranque (plantilla en docs/plan_fases.md).
@@ -38,7 +38,7 @@ Paréntesis cerrado: auditoría ponytail 2026-12-09 subsanada (8 de 8 puntos, un
   si no, IndiceIncompatible) y crea el buscador con lock; una sola `copiar_validado` (processing/modelos.py)
 
 ## Estado
-- 728 tests rápidos (1 necesita torch: extra `rag-modelos`) + 10 `lento` en verde (2026-12-09), ruff limpio, 4 migraciones, CI con extra `rag` y `-m "not lento"`.
+- 748 tests rápidos (1 necesita torch: extra `rag-modelos`) + 10 `lento` en verde (2026-12-09), ruff limpio, 4 migraciones, CI con extra `rag` y `-m "not lento"`.
   Tests que necesiten Streamlit: `pytest.importorskip("streamlit")` (la CI no instala `ui`).
 - Panel y API probados con datos reales (2026-12-03/04). Corpus RAG en data/knowledge_base/; Renfe/Ouigo/Iryo solo en local.
 - Pendientes menores: /stops rechazados (ya no ocultan trenes: fecha por defecto; falta la causa, ver `error=`); núcleo "45" sin traducir; núcleo con dos nombres
@@ -53,8 +53,10 @@ Tarea 1 ✅ (2026-12-09: extra `agentes`, LLM_*/CONVERSACIONES_* en config, src/
 `codigo` con zfill(5) y `estacion`, GET /trenes/{id}/eventos, ClienteAPI.eventos_tren y filtros de alertas). Tarea 3 ✅
 (guardrails capa 1-2, citas [F]/[D] + validador, glosario siglas.yaml; T04 era una pregunta, no una sigla). Tarea 4 ✅ (agentes/herramientas.py: 7 herramientas,
 ≤ 10 + total, nunca lanzan; ClienteAPI.estaciones; dobles en tests/unit/agentes_falsos.py). Tarea 5 ✅ (ADR 0012:
-Ultra por defecto, 12/15 + 3 parciales, p50 4,5 s; alt. nemotron-3.5-super-vl; el 3 Super da 410). Sigue la
-Tarea 6 (grafo): la mixta necesita 2 rondas (Nemotron pide una herramienta por llamada). Siempre
+Ultra por defecto, 12/15 + 3 parciales, p50 4,5 s; alt. nemotron-3.5-super-vl; el 3 Super da 410). Tarea 6 ✅ (agentes/grafo.py, prompts.py,
+conversaciones.ultimos_turnos: planificar ve los resultados reconstruidos y envueltos; sin herramientas en datos/
+documentos → mensaje fijo; RespuestaAgente la monta el grafo; operador: usuario > tren, buscar la última de la
+ronda; tras 2 rondas no se vuelve a planificar). Sigue la Tarea 7 (conversaciones en SQLite). Siempre
 `uv sync --extra rag --extra rag-modelos --extra ui --extra agentes`.
 Fuera de la auditoría (anotado, sin hacer): `pydantic>=2.12` en pyproject (detection/modelos.py usa
 `exclude_computed_fields`, de la 2.12); el lock del buscador protege hilos, no dos procesos sobre el mismo

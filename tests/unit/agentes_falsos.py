@@ -61,10 +61,11 @@ def _poblar(motor) -> None:
         tren("200", retraso_min=2, retraso_registrado_min=2),  # por debajo del mínimo
         tren("201", retraso_min=None, retraso_registrado_min=None),  # retraso desconocido
         # El 00622 circula dos días seguidos (salió ayer y sale hoy): estado_tren debe devolver los dos.
+        # Operador Renfe: el grafo lo toma de aquí si la pregunta no lo dice (diseno_agentes A9).
         tren("00622", retraso_min=3, retraso_registrado_min=3, proxima_estacion_codigo=AVILA,
-             proxima_estacion_nombre="Ávila"),
+             proxima_estacion_nombre="Ávila", operador="Renfe"),
         tren("00622", fecha_salida=HOY - timedelta(days=1), retraso_min=0, retraso_registrado_min=0,
-             proxima_estacion_codigo=AVILA, proxima_estacion_nombre="Ávila"),
+             proxima_estacion_codigo=AVILA, proxima_estacion_nombre="Ávila", operador="Renfe"),
     ]
     estaciones = [
         Estacion(codigo=AVILA, nombre="Ávila", lat=40.66, lon=-4.68, ciudad="Ávila", es_cercanias=False),

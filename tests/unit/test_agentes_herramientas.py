@@ -27,7 +27,7 @@ from agentes_falsos import (  # noqa: E402
 from ccf.agentes.herramientas import MAX_ELEMENTOS, NOMBRES, Herramientas  # noqa: E402
 
 GLOSARIO = {"LTV": "limitación temporal de velocidad"}
-CAMPOS_TREN = {"codigo_tren", "producto", "origen", "destino", "retraso_min", "proxima_estacion", "hora", "fuente"}
+CAMPOS_TREN = {"codigo_tren", "producto", "operador", "origen", "destino", "retraso_min", "proxima_estacion", "hora", "fuente"}
 
 
 @pytest.fixture

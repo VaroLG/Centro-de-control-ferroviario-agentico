@@ -149,6 +149,7 @@ def _tren(t: TrenSalida) -> dict[str, Any]:
     return {
         "codigo_tren": t.codigo_tren,
         "producto": t.producto,
+        "operador": t.operador,  # el grafo lo pasa a buscar_procedimientos si el usuario no lo dice (A9)
         "origen": t.origen_nombre or t.origen_codigo,
         "destino": t.destino_nombre or t.destino_codigo,
         "retraso_min": t.retraso_min,
