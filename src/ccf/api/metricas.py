@@ -21,6 +21,7 @@ Decisiones:
 - Un registro (CollectorRegistry) POR APP, no el global de prometheus_client: los tests crean varias apps
   y con el global la segunda fallaría ("métrica duplicada") y se mezclarían los recuentos.
 - /metrics no se mide a sí misma: Prometheus la pide cada pocos segundos y solo añadiría ruido.
+- Las del agente (ccf_agente_*, ccf_llm_*; diseno_agentes A14) se declaran aquí y las registra la ruta /consulta.
 """
 
 from __future__ import annotations
@@ -59,6 +60,29 @@ class MetricasAPI:
             "ccf_api_peticiones_en_curso",
             "Peticiones que la API está atendiendo ahora mismo",
             registry=self.registro,
+        )
+        # --- Agente (A14) ---
+        self.agente_consultas = Counter(
+            "ccf_agente_consultas", "Consultas al agente por resultado (respondida, rechazada, error)",
+            ["resultado"], registry=self.registro,
+        )
+        self.agente_rechazos = Counter(
+            "ccf_agente_rechazos", "Consultas rechazadas por capa (entrada, entender, validacion)",
+            ["capa"], registry=self.registro,
+        )
+        self.agente_latencia = Histogram(
+            "ccf_agente_latencia_segundos", "Duración de una consulta al agente (nodo=total) y de cada nodo del grafo",
+            ["nodo"], registry=self.registro,
+            # Un LLM tarda segundos, no milisegundos: los cubos por defecto (hasta 10 s) se quedarían cortos.
+            buckets=(0.5, 1, 2, 5, 10, 20, 30, 60, 90, 120),
+        )
+        self.llm_tokens = Counter(
+            "ccf_llm_tokens", "Tokens del modelo de lenguaje (tipo: entrada o salida)",
+            ["tipo", "modelo"], registry=self.registro,
+        )
+        self.llm_llamadas = Counter(
+            "ccf_llm_llamadas", "Llamadas al modelo de lenguaje (error: falló tras sus reintentos, 429 incluido)",
+            ["modelo", "resultado"], registry=self.registro,
         )
 
 

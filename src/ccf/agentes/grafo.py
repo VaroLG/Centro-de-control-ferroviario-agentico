@@ -39,7 +39,7 @@ from langgraph.graph.message import add_messages
 from langgraph.graph.state import CompiledStateGraph
 
 from ccf.agentes import citas, prompts
-from ccf.agentes.conversaciones import ultimos_turnos
+from ccf.agentes.conversaciones import mensaje_final, ultimos_turnos
 from ccf.agentes.guardrails import MENSAJES, envolver_no_confiable, filtrar_entrada
 from ccf.agentes.herramientas import NOMBRES, Herramientas
 from ccf.agentes.llm import limpiar_razonamiento, tokens_de
@@ -183,11 +183,7 @@ def construir_grafo(
             tokens_salida=salida,
             **campos,
         )
-        # La respuesta viaja también en el mensaje: así queda guardada en la conversación y GET
-        # /conversaciones/{id} repinta cada turno con sus citas. Como dict JSON, que es como vuelve del
-        # checkpointer (ChatOpenAI no manda additional_kwargs al proveedor: no gasta tokens).
-        final = AIMessage(texto, additional_kwargs={"respuesta": respuesta.model_dump(mode="json")})
-        return {"respuesta": respuesta, "mensajes": [final]}
+        return {"respuesta": respuesta, "mensajes": [mensaje_final(respuesta)]}
 
     # ----------------------------------------------------------------------------------------------
     # Aristas. Cada función de enrutado mira el estado tras el nodo y dice cuál va después.

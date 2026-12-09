@@ -374,7 +374,7 @@ Cierra §9: A3 (503 y datos en la respuesta), A11, A14.
 - Produce (métricas en `MetricasAPI`): `agente_consultas{resultado}`, `agente_rechazos{capa}`,
   `agente_latencia{nodo}` (cubos 0,5-120 s), `llm_tokens{tipo,modelo}`, `llm_llamadas{modelo,resultado}`.
 
-- [ ] **Paso 1: tests que fallan**
+- [x] **Paso 1: tests que fallan**
 ```python
 def test_consulta_devuelve_esquema_completo(cliente_agente): ...  # respuesta, citas, fuentes, herramientas_usadas, proveedor="falso", modelo, latencia_ms ≥ 0, tokens
 def test_sin_llm_configurado_503(cliente_sin_agente):
@@ -390,15 +390,20 @@ def test_tiempo_agotado(cliente_agente_lento): ...       # grafo falso que tarda
 def test_llm_caido_mensaje_fijo(cliente_agente_error): ...  # el modelo lanza → MENSAJES["llm_no_disponible"]
 def test_metricas_del_agente(cliente_agente): ...        # tras una respondida y una rechazada por "entrada", /metrics muestra ambas series y tokens
 ```
-- [ ] **Paso 2:** ejecutar → FALLAN.
-- [ ] **Paso 3:** implementar. El tiempo máximo se aplica ejecutando el grafo en un `ThreadPoolExecutor` y
+- [x] **Paso 2:** ejecutar → FALLAN.
+- [x] **Paso 3:** implementar. El tiempo máximo se aplica ejecutando el grafo en un `ThreadPoolExecutor` y
   `future.result(timeout=...)`. Las herramientas del servicio por defecto usan `ClienteAPI()` (`CCF_API_URL`). En los
   tests, el `TestClient` de la app se crea primero y después se asigna `app.state.agente` con un `ServicioAgente`
   cuyas herramientas usan ese mismo cliente (helper en `agentes_falsos.py`). El `lifespan` importa `ccf.agentes` dentro
   de un `try` para que la API arranque sin el extra; con `LLMNoConfigurado` deja `app.state.agente = None` y lo avisa
   en el log. Las métricas las registra la ruta con los `tiempos` y `tokens` del estado.
-- [ ] **Paso 4:** `uv run pytest -q -m "not lento"` en verde, ruff limpio.
-- [ ] **Paso 5:** commit (Álvaro): `feat(api): POST /consulta, conversaciones y métricas del agente`.
+  Hecho (2026-12-09): `consultar` devuelve `Consulta(respuesta, tiempos, llamadas_ok, llamadas_error)` (un callback
+  de LangChain cuenta las llamadas al LLM; la ruta registra las métricas); pool de 4 hilos; un fallo guarda el
+  turno con el mensaje fijo (`update_state(as_node="rechazar")`), el tiempo agotado no escribe (el grafo sigue en
+  su hilo); `crear_servicio_por_defecto` lanza o devuelve el servicio (el `None` sin extra lo da el lifespan);
+  `crear_app(motor, agente=None)` en los tests (POR_DEFECTO abriría data/conversaciones.db); `mensaje_final` compartido.
+- [x] **Paso 4:** `uv run pytest -q -m "not lento"` en verde, ruff limpio.
+- [x] **Paso 5:** commit (Álvaro): `feat(api): POST /consulta, conversaciones y métricas del agente`.
 
 ### Tarea 9: Chat en la UI
 Cierra §9: A12.

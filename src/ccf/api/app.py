@@ -10,21 +10,25 @@ Piezas:
 - El motor de la base se crea en el `lifespan` (al arrancar el servidor) y se cierra al pararlo.
   Las rutas lo usan a través de la dependencia `conexion` (dependencias.py).
 - Cada petición se mide (peticiones, latencias, errores) y se expone en GET /metrics para Prometheus.
+- El agente (fase 7) vive en `app.state.agente`: se crea en el `lifespan` si están el extra `agentes` y LLM_*;
+  si no, queda en None y /consulta responde 503 (la API arranca igual).
 - La API solo LEE, salvo PUT /umbrales. Quien escribe la base es `ccf-sondeo` (otro proceso): en
   SQLite, el modo WAL permite que ambos trabajen a la vez (ADR 0006).
 """
 
 from __future__ import annotations
 
+import logging
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
+from typing import Any
 
 import uvicorn
 from fastapi import FastAPI
 from sqlalchemy import Engine
 
 from ccf.api.metricas import instalar_metricas
-from ccf.api.rutas import alertas, estaciones, incidencias, salud, trenes, umbrales
+from ccf.api.rutas import alertas, consulta, estaciones, incidencias, salud, trenes, umbrales
 from ccf.config import api_host, api_puerto, cargar_env
 from ccf.observability.logs import configurar_logging
 from ccf.storage.conexion import comprobar_esquema, crear_motor
@@ -45,12 +49,33 @@ ETIQUETAS = [
     {"name": "incidencias", "description": "Avisos e incidencias de ADIF y Renfe (vía Trenalia)"},
     {"name": "alertas", "description": "Anomalías detectadas por las reglas (sin LLM): activas e histórico"},
     {"name": "umbrales", "description": "Umbrales de las alertas de retraso, configurables"},
+    {"name": "agente", "description": "Preguntas en lenguaje natural sobre la red y la normativa (con citas)"},
     {"name": "salud", "description": "Estado de la API, de la llegada de datos y métricas para Prometheus"},
 ]
 
+log = logging.getLogger(__name__)
+POR_DEFECTO: Any = object()  # "crea el agente de verdad"; None ya significa "sin agente"
 
-def crear_app(motor: Engine | None = None) -> FastAPI:
-    """Construye la app. `motor`: base a usar (los tests pasan una de prueba); None = la de DATABASE_URL."""
+
+def _agente_por_defecto() -> Any:
+    """El agente según LLM_*, o None con un aviso en el log si falta el extra o la configuración (A3)."""
+    try:  # importado aquí: sin el extra `agentes` (langchain), la API arranca igual
+        from ccf.agentes.llm import LLMNoConfigurado
+        from ccf.agentes.servicio import crear_servicio_por_defecto
+    except ImportError as error:
+        log.warning("Agente desactivado: falta el extra `agentes` (%s). /consulta responderá 503", error)
+        return None
+    try:
+        return crear_servicio_por_defecto()
+    except LLMNoConfigurado as error:
+        log.warning("Agente desactivado: %s. /consulta responderá 503", error)
+        return None
+
+
+def crear_app(motor: Engine | None = None, agente: Any = POR_DEFECTO) -> FastAPI:
+    """Construye la app. `motor`: base a usar (los tests pasan una de prueba); None = la de DATABASE_URL.
+    `agente`: `ServicioAgente` a usar; None = sin agente (503); POR_DEFECTO = el de LLM_* (lee la configuración
+    y abre data/conversaciones.db: los tests pasan None y, si lo necesitan, asignan después `app.state.agente`)."""
 
     # lifespan: lo que va antes del `yield` se ejecuta al arrancar el servidor y lo de después, al pararlo.
     # Es el sitio para crear recursos caros que se comparten entre peticiones (aquí, el motor y su pool).
@@ -58,11 +83,15 @@ def crear_app(motor: Engine | None = None) -> FastAPI:
     async def lifespan(app: FastAPI) -> AsyncIterator[None]:
         propio = motor is None  # solo cerramos el motor si lo hemos creado nosotros
         app.state.motor = crear_motor() if propio else motor
+        agente_propio = agente is POR_DEFECTO
+        app.state.agente = _agente_por_defecto() if agente_propio else agente
         try:
             yield
         finally:
             if propio:
                 app.state.motor.dispose()
+            if agente_propio and app.state.agente is not None:
+                app.state.agente.cerrar()
 
     app = FastAPI(
         title="Centro de control ferroviario",
@@ -71,7 +100,7 @@ def crear_app(motor: Engine | None = None) -> FastAPI:
         openapi_tags=ETIQUETAS,
         lifespan=lifespan,
     )
-    for modulo in (trenes, estaciones, incidencias, alertas, umbrales, salud):
+    for modulo in (trenes, estaciones, incidencias, alertas, umbrales, consulta, salud):
         app.include_router(modulo.router)
     # Métricas de peticiones, latencias y errores en GET /metrics (metricas.py). Se guardan en app.state
     # para que los tests puedan leerlas.

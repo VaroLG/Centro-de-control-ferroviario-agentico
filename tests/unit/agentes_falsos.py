@@ -7,6 +7,7 @@ Son FUNCIONES normales, no fixtures: cada archivo de tests declara sus fixtures 
 - `cliente_contra(motor)`: `ClienteAPI` que habla con la API REAL en memoria (TestClient), como en
   test_cliente_api.py: si la API cambia un esquema, estos tests rompen.
 - `cliente_sin_api()`: `ClienteAPI` cuya red siempre falla (APINoDisponible en cada llamada).
+- `api_con_agente(guion)`: la API en memoria con un `ServicioAgente` de prueba (Tarea 8).
 - `BuscadorFalso`: sustituye a `ccf.rag.busqueda.buscar` y apunta con qué argumentos lo llamaron.
 """
 
@@ -120,10 +121,39 @@ def base_de_ejemplo():
 @contextmanager
 def cliente_contra(motor):
     """`ClienteAPI` sobre la API real en memoria. Uso: `with cliente_contra(motor) as cliente: ...`."""
-    app = crear_app(motor)
+    app = crear_app(motor, agente=None)  # sin agente: el de verdad leería LLM_* y abriría data/conversaciones.db
     app.dependency_overrides[ahora] = lambda: T0  # reloj fijo
     with TestClient(app) as http:
         yield ClienteAPI(http=http)
+
+
+@contextmanager
+def api_con_agente(guion=(), grafo=None, tiempo_maximo_s: float = 90):
+    """TestClient de la API con un `ServicioAgente` de prueba en `app.state.agente`. Da `(http, llm)`.
+
+    Orden obligado: primero el TestClient y después el servicio, porque sus herramientas leen la API por HTTP
+    a través de ese mismo cliente (como el agente de verdad, que llama a su propia API). `grafo` sustituye al
+    de verdad (p. ej. uno que tarda más que `tiempo_maximo_s`)."""
+    # Imports aquí dentro: el resto de este módulo no necesita el extra `agentes`.
+    from langgraph.checkpoint.memory import InMemorySaver
+
+    from ccf.agentes.grafo import construir_grafo
+    from ccf.agentes.herramientas import Herramientas
+    from ccf.agentes.llm import ModeloFalso
+    from ccf.agentes.servicio import ServicioAgente
+
+    app = crear_app(base_de_ejemplo(), agente=None)
+    app.dependency_overrides[ahora] = lambda: T0
+    with TestClient(app) as http:
+        llm = ModeloFalso(guion=list(guion))
+        herramientas = Herramientas(ClienteAPI(http=http), BuscadorFalso(), ahora=lambda: T0, glosario={})
+        checkpointer = InMemorySaver()
+        grafo = grafo or construir_grafo(llm, herramientas, checkpointer, {}, lambda: T0)
+        app.state.agente = ServicioAgente(grafo, checkpointer, "falso", "falso", tiempo_maximo_s)
+        try:
+            yield http, llm
+        finally:
+            app.state.agente.cerrar()
 
 
 def cliente_sin_api() -> ClienteAPI:

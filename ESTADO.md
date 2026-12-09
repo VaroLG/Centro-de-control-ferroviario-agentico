@@ -1,5 +1,5 @@
 # Centro de Control Ferroviario — ESTADO
-Actualizado: 2026-12-09 (fase 7 en curso: Tareas 1-7 hechas)
+Actualizado: 2026-12-09 (fase 7 en curso: Tareas 1-8 hechas)
 
 ## Cómo trabajamos
 - Una conversación por fase; al cerrarla, Claude da el mensaje de arranque (plantilla en docs/plan_fases.md).
@@ -38,7 +38,7 @@ Paréntesis cerrado: auditoría ponytail 2026-12-09 subsanada (8 de 8 puntos, un
   si no, IndiceIncompatible) y crea el buscador con lock; una sola `copiar_validado` (processing/modelos.py)
 
 ## Estado
-- 754 tests rápidos (1 necesita torch: extra `rag-modelos`) + 10 `lento` en verde (2026-12-09), ruff limpio, 4 migraciones, CI con extra `rag` y `-m "not lento"`.
+- 768 tests rápidos (1 necesita torch: extra `rag-modelos`) + 10 `lento` en verde (2026-12-09), ruff limpio, 4 migraciones, CI con extra `rag` y `-m "not lento"`.
   Tests que necesiten Streamlit: `pytest.importorskip("streamlit")` (la CI no instala `ui`).
 - Panel y API probados con datos reales (2026-12-03/04). Corpus RAG en data/knowledge_base/; Renfe/Ouigo/Iryo solo en local.
 - Pendientes menores: /stops rechazados (ya no ocultan trenes: fecha por defecto; falta la causa, ver `error=`); núcleo "45" sin traducir; núcleo con dos nombres
@@ -58,7 +58,10 @@ conversaciones.ultimos_turnos: planificar ve los resultados reconstruidos y envu
 documentos → mensaje fijo; RespuestaAgente la monta el grafo; operador: usuario > tren, buscar la última de la
 ronda; tras 2 rondas no se vuelve a planificar). Tarea 7 ✅ (conversaciones.py: abrir_checkpointer, turnos_guardados,
 limpiar_inactivas con `delete_thread` de la API común; RespuestaAgente como dict en additional_kwargs del AIMessage final;
-.gitignore ya la cubría con data/*.db). Sigue la Tarea 8 (servicio, /consulta, /conversaciones, métricas). Siempre
+.gitignore ya la cubría con data/*.db). Tarea 8 ✅ (agentes/servicio.py: ServicioAgente con pool de 4 hilos y 90 s;
+fallo → mensaje fijo guardado con update_state(as_node="rechazar"); tiempo agotado no escribe; api/rutas/consulta.py:
+POST /consulta, GET /conversaciones/{id}, métricas ccf_agente_*/ccf_llm_*; crear_app(motor, agente=None) en tests).
+Sigue la Tarea 9 (chat en la UI). Siempre
 `uv sync --extra rag --extra rag-modelos --extra ui --extra agentes`.
 Fuera de la auditoría (anotado, sin hacer): `pydantic>=2.12` en pyproject (detection/modelos.py usa
 `exclude_computed_fields`, de la 2.12); el lock del buscador protege hilos, no dos procesos sobre el mismo
@@ -70,7 +73,7 @@ Qdrant embebido (API + evaluar_rag.py a la vez sigue fallando); avisos LF/CRLF a
 - docs/plan_agentes.md (plan fase 7, tareas 1-11) · docs/plan_fases.md · docs/decisiones/ (ADR) · docs/fuentes_datos.md · docs/esquema_datos.md · docs/diseno_ui.md · docs/diseno_rag.md · docs/diseno_agentes.md (§9 = verificación)
 - docs/no_repetir.md → trampas ya resueltas por área (leer la del área que se toque)
 - docs/auditoria_ponytail_2026-12-09.md → auditoría del repo (8 puntos, subsanada el 2026-12-09)
-- src/ccf/: ingestion/ · processing/ · detection/ · storage/ (+ migraciones/) · api/ · cliente_api.py · ui/ · rag/ (busqueda.buscar() es la entrada)
+- src/ccf/: ingestion/ · processing/ · detection/ · storage/ (+ migraciones/) · api/ · cliente_api.py · ui/ · rag/ (busqueda.buscar() es la entrada) · agentes/ (servicio.ServicioAgente es la entrada)
 - data/knowledge_base/ (README: origen y licencia) · data/evaluacion/preguntas_rag.yaml + resultados/ · notebooks/02, 03, 06 · scripts/evaluar_rag.py · tests/fixtures/
 
 ## Datos y recursos

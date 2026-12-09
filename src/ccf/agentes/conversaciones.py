@@ -6,6 +6,7 @@ LangGraph carga el último checkpoint y sigue desde ahí: así "recuerda" la con
 
 - `abrir_checkpointer`: el SqliteSaver de data/conversaciones.db (separada de ccf.db, A10).
 - `ultimos_turnos`: lo poco que ve el LLM de esa conversación (3 turnos).
+- `mensaje_final`: el AIMessage con el que acaba cada turno (lo escriben el grafo y, si este falla, el servicio).
 - `turnos_guardados`: la conversación entera, para que la UI repinte el chat (GET /conversaciones/{id}, Tarea 8).
 - `limpiar_inactivas`: al arrancar la API borra las conversaciones sin uso en N días.
 """
@@ -41,14 +42,20 @@ def abrir_checkpointer(ruta: str) -> SqliteSaver:
     return SqliteSaver(sqlite3.connect(ruta, check_same_thread=False))
 
 
+def mensaje_final(respuesta: RespuestaAgente) -> AIMessage:
+    """El mensaje con el que acaba un turno. Lleva la RespuestaAgente entera en additional_kwargs: así queda
+    guardada en la conversación y `turnos_guardados` repinta cada turno con sus citas. Como dict JSON, que es como
+    vuelve del checkpointer (ChatOpenAI no manda additional_kwargs al proveedor: no gasta tokens)."""
+    return AIMessage(respuesta.respuesta, additional_kwargs={"respuesta": respuesta.model_dump(mode="json")})
+
+
 def turnos_guardados(checkpointer: BaseCheckpointSaver, conversacion_id: str) -> list[TurnoGuardado] | None:
     """Los turnos completos de una conversación, o None si no existe (nunca existió o ya la borró la limpieza)."""
     tupla = checkpointer.get_tuple({"configurable": {"thread_id": conversacion_id}})  # sin id = el último
     if tupla is None:
         return None
     mensajes = tupla.checkpoint["channel_values"].get("mensajes", [])
-    # Turno = pregunta seguida de su AIMessage final, que lleva la RespuestaAgente (la pone el nodo final del
-    # grafo). Una pregunta sin respuesta (corte a mitad de consulta) no forma par y se omite.
+    # Turno = pregunta seguida de su `mensaje_final`. Una pregunta sin respuesta (corte a mitad de consulta) no forma par y se omite.
     return [
         TurnoGuardado(pregunta=pregunta.content, respuesta=RespuestaAgente.model_validate(final.additional_kwargs["respuesta"]))
         for pregunta, final in pairwise(mensajes)  # (m0, m1), (m1, m2)…: cada mensaje con el siguiente

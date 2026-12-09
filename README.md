@@ -56,7 +56,7 @@ Plan de desarrollo por fases: [docs/plan_fases.md](docs/plan_fases.md)
 ```bash
 git clone https://github.com/VaroLG/Centro-de-control-ferroviario-agentico.git
 cd Centro-de-control-ferroviario-agentico
-uv sync --extra rag --extra rag-modelos --extra ui   # todo; `uv sync` a secas DESINSTALA los extras
+uv sync --extra rag --extra rag-modelos --extra ui --extra agentes   # todo; `uv sync` a secas DESINSTALA los extras
 cp .env.example .env       # y rellena los valores
 uv run pytest
 uv run ruff check .
@@ -88,6 +88,20 @@ uv run ccf-indexar             # trocea data/knowledge_base e indexa en Qdrant e
 Los textos de Renfe, Ouigo e Iryo no se pueden redistribuir y no están en git: descárgalos antes
 siguiendo [data/knowledge_base/README.md](data/knowledge_base/README.md). Sin ellos el índice queda
 incompleto y la búsqueda se niega a arrancar (`IndiceIncompatible`).
+
+Agente (fase 7, ADR 0012). Necesita el extra `agentes` y el índice del RAG. Se configura en `.env` y lo sirve la
+propia `ccf-api` (`POST /consulta`, `GET /conversaciones/{id}`); sin configurar, la API arranca igual y
+`/consulta` responde 503:
+
+```bash
+LLM_PROVIDER=nvidia           # nvidia | groq | local (Ollama; LLM_BASE_URL para LM Studio u otra URL)
+LLM_API_KEY=nvapi-...         # clave gratuita de build.nvidia.com (o de console.groq.com con groq)
+LLM_MODEL=                    # vacío = el modelo por defecto del proveedor (Nemotron 3 Ultra en nvidia)
+```
+
+Nunca se cambia de proveedor ni de modelo automáticamente: si NVIDIA falla, pasar a Groq es editar el `.env`. Las
+conversaciones se guardan en `data/conversaciones.db` (no se sube) y se borran tras 7 días sin uso
+(`CONVERSACIONES_RETENCION_DIAS`).
 
 ## Atribución de datos
 

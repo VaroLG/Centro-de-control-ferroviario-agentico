@@ -263,6 +263,80 @@ class UmbralesEntrada(BaseModel):
 
 
 # =====================================================================================
+# Agente (fase 7, diseno_agentes A11): POST /consulta y GET /conversaciones/{id}
+# =====================================================================================
+# Reflejan los modelos de ccf.agentes.modelos sin importarlos: la API arranca aunque no esté el extra `agentes`
+# (langchain), y entonces /consulta responde 503.
+
+
+class ConsultaEntrada(BaseModel):
+    """Cuerpo de POST /consulta."""
+
+    model_config = ConfigDict(
+        extra="forbid",
+        str_strip_whitespace=True,  # "   " → "" → falla min_length: una pregunta solo de espacios es un 422
+        json_schema_extra={"examples": [{"pregunta": "¿Cómo va el tren 622?"}]},
+    )
+
+    # 4.000 es el tope del contrato HTTP; el agente responde con un mensaje amable por encima de 1.000 (filtro, A6).
+    pregunta: str = Field(min_length=1, max_length=4000, description="Pregunta en lenguaje natural")
+    conversacion_id: str | None = Field(
+        None, max_length=64, description="Conversación a continuar; sin él se empieza una nueva"
+    )
+
+
+class CitaSalida(EsquemaSalida):
+    """Fragmento de la normativa citado como [F…]. La URL la pone el código, nunca el LLM (A7)."""
+
+    marca: str
+    doc: str
+    titulo_doc: str
+    seccion: str
+    url_origen: str
+    vigente: bool = Field(description="False si el fragmento está derogado")
+
+
+class FuenteSalida(EsquemaSalida):
+    """Dato de la red citado como [D…]: qué herramienta lo trajo, de qué fuente y de cuándo es."""
+
+    marca: str
+    herramienta: str
+    fuente: str | None = None
+    hora: datetime | None = None
+
+
+class ConsultaSalida(EsquemaSalida):
+    """Respuesta de POST /consulta."""
+
+    conversacion_id: str
+    respuesta: str
+    citas: list[CitaSalida]
+    fuentes: list[FuenteSalida]
+    herramientas_usadas: list[str]
+    rechazada: bool
+    motivo: Literal["entrada", "entender", "validacion", "error"] | None = Field(
+        description="Paso que la rechazó: filtro de entrada, clasificación, validador de citas o fallo técnico"
+    )
+    proveedor: str
+    modelo: str
+    latencia_ms: int
+    tokens_entrada: int
+    tokens_salida: int
+
+
+class TurnoSalida(EsquemaSalida):
+    pregunta: str
+    respuesta: ConsultaSalida
+
+
+class ConversacionSalida(BaseModel):
+    """Respuesta de GET /conversaciones/{id}: los turnos guardados, para repintar el chat."""
+
+    conversacion_id: str
+    turnos: list[TurnoSalida]
+
+
+# =====================================================================================
 # Salud
 # =====================================================================================
 
