@@ -44,13 +44,13 @@ Fases 0-6 ✅. Fase 7 🔄: diseño de agentes aprobado (docs/diseno_agentes.md,
   umbral apoyado en 11 preguntas de fuera. Trenes de Iryo/Ouigo en el mapa con horario GTFS (¿NAP?) y Renfe (frecuencias).
 
 ## Próximo paso concreto
-Fase 7: plan de implementación por pasos (cada paso cita las A# que cumple y su comprobación de diseno_agentes §9).
-Primer paso: scripts/probar_modelos_llm.py (Ultra vs Super, lo lanza Álvaro). Siempre
+Fase 7: ejecutar docs/plan_agentes.md (cada tarea cierra filas de diseno_agentes §9).
+Tarea 1 (extra agentes + crear_llm); la prueba Ultra/Super es la tarea 5 (la lanza Álvaro). Siempre
 `uv sync --extra rag --extra rag-modelos --extra ui` (+ `--extra agentes` cuando exista).
 
 ## Mapa de archivos
 - Repo: https://github.com/VaroLG/Centro-de-control-ferroviario-agentico · README.md → visión general y puesta en marcha
-- docs/plan_fases.md · docs/decisiones/ (ADR) · docs/fuentes_datos.md · docs/esquema_datos.md · docs/diseno_ui.md · docs/diseno_rag.md · docs/diseno_agentes.md (§9 = verificación)
+- docs/plan_agentes.md (plan fase 7, tareas 1-11) · docs/plan_fases.md · docs/decisiones/ (ADR) · docs/fuentes_datos.md · docs/esquema_datos.md · docs/diseno_ui.md · docs/diseno_rag.md · docs/diseno_agentes.md (§9 = verificación)
 - docs/no_repetir.md → trampas ya resueltas por área (leer la del área que se toque)
 - src/ccf/: ingestion/ · processing/ · detection/ · storage/ (+ migraciones/) · api/ · cliente_api.py · ui/ · rag/ (busqueda.buscar() es la entrada)
 - data/knowledge_base/ (README: origen y licencia) · data/evaluacion/preguntas_rag.yaml + resultados/ · notebooks/02, 03, 06 · scripts/evaluar_rag.py · tests/fixtures/
