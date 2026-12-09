@@ -19,6 +19,8 @@ Decisiones (2026-12-02)
   y cada 24 h.
 - fecha_salida de un tren LD nuevo: consulta /trains/{id}/stops (todas las que hagan falta, también en la
   primera vuelta). Si falla, el tren espera a la vuelta siguiente: su id no puede cambiar después.
+  Tras FALLOS_PARADAS_MAX vueltas fallidas se usa el día en Madrid (auditoría 2026-12-09, punto 1): un
+  /stops roto para siempre no puede dejar al tren fuera del centro de control ni frenar cada vuelta.
   Cercanías y trenes solo de Trenalia: día (Madrid) en que se ven por primera vez (esquema §1).
 - Memoria entre vueltas: caché de fechas y último tren de Radar en memoria; al arrancar, las fechas
   se recuperan de los trenes guardados (el "último Radar" se pierde: una vuelta sin respaldo completo).
@@ -100,6 +102,8 @@ RITMOS: dict[str, tuple[Callable[[ClienteHTTP], Respuesta], timedelta]] = {
     "trenalia_incidencias": (fuentes.incidencias_trenalia, timedelta(seconds=60)),
     "trenalia_avisos": (fuentes.avisos_trenalia, timedelta(seconds=60)),
 }
+# 3 vueltas (~30 s) cubren un fallo pasajero; un fallo fijo deja de costar peticiones a la 3.ª.
+FALLOS_PARADAS_MAX = 3
 FLOTAS: dict[str, Segmento] = {"radar_ld": "ld", "radar_cercanias": "cercanias"}
 FEEDS_RENFE: dict[str, Segmento] = {"renfe_ld": "ld", "renfe_cercanias": "cercanias"}
 
@@ -111,6 +115,7 @@ class Memoria:
     ultima_peticion: dict[str, float] = field(default_factory=dict)  # endpoint -> reloj monotónico
     respuestas: dict[str, Respuesta] = field(default_factory=dict)  # endpoint -> última respuesta
     fechas: dict[tuple[str, str], date] = field(default_factory=dict)  # (origen, código) -> fecha_salida
+    fallos_paradas: dict[tuple[str, str], int] = field(default_factory=dict)  # (segmento, código) -> vueltas
     ultimo_radar: dict[str, Tren] = field(default_factory=dict)  # id -> último Tren visto en Radar
     estaciones: list[Estacion] = field(default_factory=list)
     # Referencia de retrasos LD (se carga al arrancar: tras `ccf-referencia`, reiniciar el sondeo).
@@ -176,12 +181,21 @@ def _fecha_radar(cliente: ClienteHTTP, memoria: Memoria, t: TrenRadar, ahora: da
         return memoria.fechas[clave]
     if segmento == "ld":
         r = fuentes.paradas_radar(cliente, t.id)
-        if not r.ok or not r.datos.detail.stops:
-            return None  # decisión: esperar a la siguiente vuelta antes que inventar la fecha
-        try:
-            fecha = fecha_salida_desde_paradas(r.datos)
-        except (TypeError, ValueError):  # primera parada sin hora de salida
-            return None
+        try:  # petición fallida, sin paradas o primera parada sin hora: los tres cuentan como fallo
+            fecha = fecha_salida_desde_paradas(r.datos) if r.ok and r.datos.detail.stops else None
+        except (TypeError, ValueError):
+            fecha = None
+        if fecha is None:
+            fallos = memoria.fallos_paradas.get(clave, 0) + 1
+            if fallos < FALLOS_PARADAS_MAX:
+                memoria.fallos_paradas[clave] = fallos
+                return None  # esperar: un fallo pasajero no debe fijar para siempre una fecha supuesta
+            fecha = dia_en_madrid(ahora)  # como Cercanías; riesgo: un nocturno visto tras medianoche
+            log.warning(
+                "fecha_salida por defecto",
+                extra={"evento": "fecha_por_defecto", "codigo": t.train_code, "fallos": fallos},
+            )
+        memoria.fallos_paradas.pop(clave, None)
     else:
         fecha = dia_en_madrid(ahora)
     memoria.fechas[clave] = fecha

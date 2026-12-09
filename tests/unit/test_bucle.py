@@ -17,6 +17,7 @@ from sqlalchemy import func, select
 from ccf.ingestion.bucle import Memoria, recuperar_memoria, una_vuelta
 from ccf.ingestion.cliente import ClienteHTTP
 from ccf.ingestion.modelos_fuente import FlotaRadar
+from ccf.processing.normalizacion import dia_en_madrid
 from ccf.storage import tablas
 
 FIXTURES = Path(__file__).parents[1] / "fixtures"
@@ -166,6 +167,39 @@ def test_paradas_caidas_el_tren_espera(motor):
     with motor.connect() as con:
         segmentos = set(con.execute(select(tablas.trenes.c.segmento)).scalars())
     assert "cercanias" in segmentos  # los Cercanías no necesitan /stops
+
+
+def test_paradas_caidas_tres_vueltas_fecha_por_defecto(motor):
+    """Auditoría 2026-12-09, punto 1: con /stops caído para siempre, el tren LD no puede esperar sin fin.
+
+    Tras 3 vueltas fallidas se usa el día en Madrid (como Cercanías) y /stops no se vuelve a pedir:
+    el tren aparece y deja de frenar la vuelta.
+    """
+    red = Red()
+    caidas = {f"/api/v1/trains/{t['id']}/stops" for t in FLOTA_LD["trains"]}
+    paradas_pedidas: list[str] = []
+
+    def sin_paradas(request):  # las /stops caen (y se cuentan); el resto como siempre
+        ruta = request.url.raw_path.decode()
+        if ruta in caidas:
+            paradas_pedidas.append(ruta)
+            return httpx.Response(503)
+        return red(request)
+
+    c = ClienteHTTP("ccf-test", transport=httpx.MockTransport(sin_paradas), dormir=lambda _: None)
+    memoria = Memoria()
+    vueltas = [una_vuelta(motor, c, memoria, AHORA + timedelta(seconds=10 * i), reloj=10.0 * i) for i in range(3)]
+
+    assert [v.sin_fecha for v in vueltas] == [len(FLOTA_LD["trains"])] * 2 + [0]  # esperan 2, a la 3.ª aparecen
+    with motor.connect() as con:
+        fechas_ld = set(
+            con.execute(select(tablas.trenes.c.fecha_salida).where(tablas.trenes.c.segmento == "ld")).scalars()
+        )
+    assert fechas_ld == {dia_en_madrid(AHORA)}
+
+    paradas_pedidas.clear()
+    una_vuelta(motor, c, memoria, AHORA + timedelta(seconds=30), reloj=30.0)
+    assert paradas_pedidas == []  # fecha ya fijada: no se insiste
 
 
 def test_al_reiniciar_recupera_las_fechas(motor):
