@@ -68,9 +68,9 @@ def estaciones_radar(cliente: ClienteHTTP) -> Respuesta[CatalogoEstacionesRadar]
 
 def paradas_radar(cliente: ClienteHTTP, id_radar: str) -> Respuesta[ParadasTrenRadar]:
     """Paradas de un tren (`id` de la flota, p. ej. "ld-17021"): de aquí sale su fecha_salida.
-    Una petición por tren NUEVO; el resultado se cachea en el bucle."""
+    Una petición por tren NUEVO; el resultado se cachea en el bucle (por eso no se guarda para un 304)."""
     return cliente.obtener(
-        "radar", url_radar(), f"/trains/{id_radar}/stops", ParadasTrenRadar
+        "radar", url_radar(), f"/trains/{id_radar}/stops", ParadasTrenRadar, guardar_etag=False
     )
 
 

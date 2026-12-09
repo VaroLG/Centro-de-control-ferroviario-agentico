@@ -154,12 +154,15 @@ class ClienteHTTP:
         params: dict[str, Any] | None = None,
         clave_lista: str | None = None,
         clave_codigo: str | None = None,
+        guardar_etag: bool = True,
     ) -> Respuesta[M]:
         """Pide `base + ruta`, valida con `modelo` y devuelve una `Respuesta` (nunca lanza por la fuente).
 
         - clave_lista: si la respuesta es una lista de elementos ("trains", "entity"...), se valida
           elemento a elemento (validacion.validar_respuesta): uno roto se descarta y el resto sirve.
         - clave_codigo: clave del código de tren en cada elemento, para identificar a los descartados.
+        - guardar_etag: False para URL que no se repiten (/stops de cada tren): guardarlas para un 304
+          que nunca llega solo haría crecer la caché (auditoría 2026-12-09, punto 5).
         """
         endpoint = ruta + (f"?{urlencode(params)}" if params else "")
         url = base.rstrip("/") + endpoint
@@ -226,6 +229,6 @@ class ClienteHTTP:
 
         resp.estado, resp.datos, resp.descartados = "ok", datos, descartados
         resp.etag = r.headers.get("ETag")
-        if resp.etag:  # solo se guarda lo que VALIDÓ: un 304 nunca devolverá un dato roto
+        if resp.etag and guardar_etag:  # solo se guarda lo que VALIDÓ: un 304 nunca devolverá un dato roto
             self._guardados[url] = _Guardado(resp.etag, datos, descartados)
         return resp

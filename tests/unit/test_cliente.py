@@ -89,6 +89,18 @@ def test_304_devuelve_el_ultimo_dato_bueno():
     assert segunda.datos is primera.datos  # el mismo objeto: no se vuelve a validar
 
 
+def test_paradas_no_se_guardan_para_304():
+    """Auditoría 2026-12-09, punto 5: cada tren tiene su URL /stops y no se repite (el bucle guarda la fecha).
+
+    Guardarla para un 304 que nunca llega haría crecer la caché con cada tren nuevo, sin límite.
+    """
+    paradas = fixture("radar_paradas_tren.json")
+    cliente, peticiones = cliente_con([ok(paradas, ETag='"p1"'), ok(paradas, ETag='"p1"')])
+    assert fuentes.paradas_radar(cliente, "ld-17021").ok
+    fuentes.paradas_radar(cliente, "ld-17021")
+    assert "If-None-Match" not in peticiones[1].headers  # no quedó nada guardado de la primera
+
+
 def test_elemento_roto_se_descarta_y_el_resto_sirve():
     roto = {
         **FLOTA,
