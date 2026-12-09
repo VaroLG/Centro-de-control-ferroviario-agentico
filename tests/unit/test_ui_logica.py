@@ -104,6 +104,7 @@ def test_nucleos_con_trenes_desempata_por_valor():
 
 
 def test_valor_legible_de_un_dict_sin_las_claves_esperadas():
+    pytest.importorskip("streamlit")  # extra `ui`: la CI solo instala `rag`
     from ccf.ui.vistas.alertas import _valor_legible
 
     assert _valor_legible({"tren_id": "ld-1", "retraso_min": 40}) == "ld-1 (40 min)"

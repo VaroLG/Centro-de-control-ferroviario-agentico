@@ -1,7 +1,7 @@
 """Tests de la búsqueda (src/ccf/rag/busqueda.py; diseno_rag R8, R11).
 
 Índice Qdrant embebido en una carpeta temporal, embedder y reordenador FALSOS: sin modelos ni red.
-El reordenador real (bge-reranker-v2-m3) solo en el test marcado `lento`.
+El reordenador real (gte-multilingual-reranker-base, ADR 0011) solo en el test marcado `lento`.
 """
 
 import pytest
