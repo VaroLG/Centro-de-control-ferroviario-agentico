@@ -1,5 +1,5 @@
 # Centro de Control Ferroviario — ESTADO
-Actualizado: 2026-12-09 (fase 7 en curso: diseño aprobado)
+Actualizado: 2026-12-09 (auditoría ponytail subsanada; fase 7 en curso: diseño aprobado)
 
 ## Cómo trabajamos
 - Una conversación por fase; al cerrarla, Claude da el mensaje de arranque (plantilla en docs/plan_fases.md).
@@ -12,7 +12,8 @@ Práctica del Máster IA (Programación avanzada y entornos de IA): centro de co
 (datos en tiempo real + detección de anomalías + agentes con RAG + UI + monitorización).
 
 ## Objetivo actual
-Fases 0-6 ✅. Fase 7 🔄: diseño de agentes aprobado (docs/diseno_agentes.md, ADR 0012); siguiente, plan de implementación.
+Fases 0-6 ✅. Fase 7 🔄: diseño de agentes aprobado (docs/diseno_agentes.md, ADR 0012); plan listo (docs/plan_agentes.md).
+Paréntesis cerrado: auditoría ponytail 2026-12-09 subsanada (8 de 8 puntos, un commit por punto).
 
 ## Decisiones (una línea; el detalle está en el ADR o documento citado)
 - 2026-12-01 · Python, src layout, paquete `ccf`; detección determinista separada de agentes (solo lectura) · ADR 0001-0004
@@ -32,12 +33,15 @@ Fases 0-6 ✅. Fase 7 🔄: diseño de agentes aprobado (docs/diseno_agentes.md,
   conversaciones en SqliteSaver (data/conversaciones.db, 3 turnos, 7 días) · ADR 0012, diseno_agentes A1-A15
 - 2026-12-09 · Índice limpio: solo la colección ccf_bge-m3 (1.445 trozos); fuera e5, Qwen3 y los índices t1000/t2500
   (repetir B2/B3/B5 obliga a reindexar)
+- 2026-12-09 · Auditoría ponytail: LD sin /stops → día en Madrid tras 3 vueltas (log `fecha_por_defecto`); endpoint
+  fallido se reintenta a min(ritmo, 60 s); /stops sin caché ETag; buscar() exige índice completo (7 docs, 1500/200;
+  si no, IndiceIncompatible) y crea el buscador con lock; una sola `copiar_validado` (processing/modelos.py)
 
 ## Estado
-- 635 tests rápidos + 10 `lento` en verde (2026-12-09), ruff limpio, 4 migraciones, CI con extra `rag` y `-m "not lento"`.
+- 642 tests rápidos (1 necesita torch: extra `rag-modelos`) + 10 `lento` en verde (2026-12-09), ruff limpio, 4 migraciones, CI con extra `rag` y `-m "not lento"`.
   Tests que necesiten Streamlit: `pytest.importorskip("streamlit")` (la CI no instala `ui`).
 - Panel y API probados con datos reales (2026-12-03/04). Corpus RAG en data/knowledge_base/; Renfe/Ouigo/Iryo solo en local.
-- Pendientes menores: /stops rechazados (diagnosticar con `error=`); núcleo "45" sin traducir; núcleo con dos nombres
+- Pendientes menores: /stops rechazados (ya no ocultan trenes: fecha por defecto; falta la causa, ver `error=`); núcleo "45" sin traducir; núcleo con dos nombres
   ("Madrid"/"madrid") → unificar en la normalización; menores de la UI en diseno_ui §7b; corredor RFIG si hace falta.
 - Abierto para la fase 7 (ADR 0011): ~10 s por búsqueda en CPU; siglas (T04, LTV) sin relación con su forma larga
   (el agente puede expandirlas); X13 (manipulación) saca 0,478, cerca del umbral (el agente debe defenderse solo);
@@ -47,11 +51,16 @@ Fases 0-6 ✅. Fase 7 🔄: diseño de agentes aprobado (docs/diseno_agentes.md,
 Fase 7: ejecutar docs/plan_agentes.md (cada tarea cierra filas de diseno_agentes §9).
 Tarea 1 (extra agentes + crear_llm); la prueba Ultra/Super es la tarea 5 (la lanza Álvaro). Siempre
 `uv sync --extra rag --extra rag-modelos --extra ui` (+ `--extra agentes` cuando exista).
+Fuera de la auditoría (anotado, sin hacer): `pydantic>=2.12` en pyproject (detection/modelos.py usa
+`exclude_computed_fields`, de la 2.12); el lock del buscador protege hilos, no dos procesos sobre el mismo
+Qdrant embebido (API + evaluar_rag.py a la vez sigue fallando); avisos LF/CRLF al commitear en Windows
+(inofensivos: `git config core.autocrlf input` los calla).
 
 ## Mapa de archivos
 - Repo: https://github.com/VaroLG/Centro-de-control-ferroviario-agentico · README.md → visión general y puesta en marcha
 - docs/plan_agentes.md (plan fase 7, tareas 1-11) · docs/plan_fases.md · docs/decisiones/ (ADR) · docs/fuentes_datos.md · docs/esquema_datos.md · docs/diseno_ui.md · docs/diseno_rag.md · docs/diseno_agentes.md (§9 = verificación)
 - docs/no_repetir.md → trampas ya resueltas por área (leer la del área que se toque)
+- docs/auditoria_ponytail_2026-12-09.md → auditoría del repo (8 puntos, subsanada el 2026-12-09)
 - src/ccf/: ingestion/ · processing/ · detection/ · storage/ (+ migraciones/) · api/ · cliente_api.py · ui/ · rag/ (busqueda.buscar() es la entrada)
 - data/knowledge_base/ (README: origen y licencia) · data/evaluacion/preguntas_rag.yaml + resultados/ · notebooks/02, 03, 06 · scripts/evaluar_rag.py · tests/fixtures/
 
