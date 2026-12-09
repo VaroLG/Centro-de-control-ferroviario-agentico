@@ -15,10 +15,10 @@ Plan de desarrollo por fases: [docs/plan_fases.md](docs/plan_fases.md)
 
 | Componente | Dónde | Estado |
 |---|---|---|
-| Datos (ingesta + limpieza) | `src/ccf/ingestion`, `src/ccf/processing`, `src/ccf/storage` | ⏳ pendiente |
+| Datos (ingesta + limpieza) | `src/ccf/ingestion`, `src/ccf/processing`, `src/ccf/storage` | ✅ fase 2 (`ccf-sondeo`; base con `alembic upgrade head`) |
 | Detección de anomalías | `src/ccf/detection` | ✅ fase 3 (`ccf-referencia`; alertas en `ccf-sondeo`) |
-| Agentes + guardrails | `src/ccf/agents` | ⏳ pendiente |
-| RAG | `src/ccf/rag`, `data/knowledge_base` | ⏳ pendiente |
+| Agentes + guardrails | `src/ccf/agents` | 🔄 fase 7 (diseño en `docs/diseno_agentes.md`; sin código aún) |
+| RAG | `src/ccf/rag`, `data/knowledge_base` | ✅ fase 6 (`ccf-indexar`; búsqueda en `src/ccf/rag/busqueda.py`) |
 | API (FastAPI) | `src/ccf/api` | ✅ fase 4 (`ccf-api`; documentación en `/docs`, métricas en `/metrics`) |
 | UI Streamlit (panel + consulta) | `src/ccf/ui` | ✅ fase 5: panel (`ccf-ui`, http://localhost:8501) |
 | Monitorización | `src/ccf/observability`, `monitoring/` | ⏳ pendiente |
@@ -56,7 +56,7 @@ Plan de desarrollo por fases: [docs/plan_fases.md](docs/plan_fases.md)
 ```bash
 git clone https://github.com/VaroLG/Centro-de-control-ferroviario-agentico.git
 cd Centro-de-control-ferroviario-agentico
-uv sync                    # crea .venv e instala dependencias (uv.lock)
+uv sync --extra rag --extra rag-modelos --extra ui   # todo; `uv sync` a secas DESINSTALA los extras
 cp .env.example .env       # y rellena los valores
 uv run pytest
 uv run ruff check .
@@ -72,12 +72,22 @@ uv run ccf-sondeo              # una vuelta cada 10 s hasta Ctrl+C (logs JSON; L
 uv run ccf-api                 # API en http://127.0.0.1:8000 (documentación interactiva en /docs)
 ```
 
-Panel (fase 5, ADR 0009). Necesita el extra `ui` (Streamlit) y, en otras dos terminales, `ccf-sondeo` y `ccf-api`:
+Panel (fase 5, ADR 0009). Necesita el extra `ui` (ya instalado arriba) y, en otras dos terminales, `ccf-sondeo` y `ccf-api`:
 
 ```bash
-uv sync --extra ui             # instala Streamlit (un `uv sync` normal lo vuelve a quitar)
 uv run ccf-ui                  # panel en http://localhost:8501 (CCF_API_URL y CCF_UI_REFRESCO_S en .env)
 ```
+
+RAG (fase 6, ADR 0010-0011). Necesita los extras `rag` y `rag-modelos` (ya instalados arriba; `rag-modelos`
+trae torch y la primera vez descarga bge-m3 y el reordenador de Hugging Face, unos 2,3 GB):
+
+```bash
+uv run ccf-indexar             # trocea data/knowledge_base e indexa en Qdrant embebido (data/vectorstore/)
+```
+
+Los textos de Renfe, Ouigo e Iryo no se pueden redistribuir y no están en git: descárgalos antes
+siguiendo [data/knowledge_base/README.md](data/knowledge_base/README.md). Sin ellos el índice queda
+incompleto y la búsqueda se niega a arrancar (`IndiceIncompatible`).
 
 ## Atribución de datos
 
