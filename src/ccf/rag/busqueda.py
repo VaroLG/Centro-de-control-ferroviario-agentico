@@ -33,11 +33,12 @@ from collections.abc import Callable, Sequence
 from typing import Any, Protocol
 
 from ccf import config
+from ccf.rag.catalogo import DOCUMENTOS
 from ccf.rag.embeddings import Embedder, crear_embedder
-from ccf.rag.indice import comprobar_ficha, consultar_hibrido, crear_cliente
+from ccf.rag.indice import IndiceIncompatible, comprobar_ficha, consultar_hibrido, crear_cliente
 from ccf.rag.lexico import CodificadorLexico, crear_codificador_lexico, normalizar_palabras
 from ccf.rag.modelos import Filtros, FragmentoEncontrado, ResultadoBusqueda
-from ccf.rag.troceado import texto_para_indexar
+from ccf.rag.troceado import SOLAPAMIENTO, TAMANO_MAXIMO, texto_para_indexar
 
 log = logging.getLogger(__name__)
 
@@ -227,16 +228,30 @@ _buscador_por_defecto: Buscador | None = None
 
 
 def buscador_por_defecto() -> Buscador:
-    """El buscador que dice la configuración, creado la primera vez y reutilizado después."""
+    """El buscador que dice la configuración, creado la primera vez y reutilizado después.
+
+    Exige el índice completo (los 7 documentos y el troceado por defecto): `ccf-indexar --docs` o
+    `--tamano` escriben en la misma colección, y un índice a medias daría peores respuestas sin ningún
+    error (auditoría 2026-12-09, punto 3). Solo aquí: los experimentos B5 crean su Buscador aparte.
+    """
     global _buscador_por_defecto
     if _buscador_por_defecto is None:
-        _buscador_por_defecto = Buscador(
+        buscador = Buscador(
             crear_cliente(),
             crear_embedder(),
             crear_codificador_lexico(),
             crear_reordenador(),
             umbral=config.rag_umbral_rechazo(),
         )
+        faltan = [d for d in DOCUMENTOS if not buscador.ficha.fragmentos_por_doc.get(d)]
+        troceado = (buscador.ficha.tamano_maximo, buscador.ficha.solapamiento)
+        if faltan or troceado != (TAMANO_MAXIMO, SOLAPAMIENTO):
+            buscador.cliente.close()  # Qdrant embebido admite un solo cliente: si no, el siguiente intento no abre
+            raise IndiceIncompatible(
+                f"Índice incompleto (faltan: {', '.join(faltan) or 'ninguno'}; trozos {troceado}, se esperaba "
+                f"{(TAMANO_MAXIMO, SOLAPAMIENTO)}): ejecuta `uv run ccf-indexar` sin --docs ni --tamano"
+            )
+        _buscador_por_defecto = buscador
     return _buscador_por_defecto
 
 

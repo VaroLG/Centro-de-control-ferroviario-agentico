@@ -29,6 +29,9 @@ TEXTOS = {
     "iryo_cgt": [("13.3", "Retraso superior a 60 minutos: indemnización del 50 % del billete en Iryo.")],
     "ue": [("art. 19", "Indemnización por retraso: 25 % del precio del billete con retraso de 60 a 119 minutos.")],
     "rcf": [("2.1.2.7", "La señal FF7B ordena parar ante la señal sin rebasarla.")],
+    # Los dos que faltaban del catálogo: buscar() exige el índice completo (auditoría 2026-12-09, punto 3).
+    "renfe_ccgt": [("5.1", "El billete es personal e intransferible.")],
+    "ouigo_cgt": [("7", "Cada viajero puede llevar un equipaje de mano.")],
 }  # fmt: skip
 
 
@@ -162,19 +165,44 @@ def test_umbral_de_rechazo_por_defecto_y_desactivado(monkeypatch):
     assert config.rag_umbral_rechazo() == 0.2
 
 
-def test_buscar_con_la_configuracion(indice, monkeypatch):
-    cliente, ruta = indice
-    cliente.close()  # el modo embebido solo admite un cliente por carpeta: buscar() abre el suyo
+def _configurar(monkeypatch, ruta):
+    """Configuración de buscar() con el índice de `ruta`, embedder y reordenador falsos."""
     for nombre, valor in {"EMBEDDINGS_PROVIDER": "falso", "VECTORSTORE_RUTA": str(ruta), "RAG_REORDENADOR": "falso",
                           "RAG_UMBRAL_RECHAZO": "0.5", "LEXICO_TIPO": "bm25"}.items():  # fmt: skip
         monkeypatch.setenv(nombre, valor)
     monkeypatch.delenv("QDRANT_URL", raising=False)
     monkeypatch.setattr(busqueda, "_buscador_por_defecto", None)
+
+
+def test_buscar_con_la_configuracion(indice, monkeypatch):
+    cliente, ruta = indice
+    cliente.close()  # el modo embebido solo admite un cliente por carpeta: buscar() abre el suyo
+    _configurar(monkeypatch, ruta)
     r = busqueda.buscar("¿Qué ordena la señal FF7B?")
     assert r.fragmentos[0].fragmento.seccion == "2.1.2.7" and r.umbral == 0.5
     assert busqueda.buscador_por_defecto() is busqueda.buscador_por_defecto()  # se reutiliza
     busqueda.buscador_por_defecto().cliente.close()
     monkeypatch.setattr(busqueda, "_buscador_por_defecto", None)
+
+
+
+@pytest.mark.parametrize(
+    ("docs", "tamano", "aviso"),
+    [(["rcf"], 1500, "ouigo_cgt"), (list(DOCUMENTOS), 1000, "1000")],
+    ids=["falta_un_documento", "otro_tamano_de_trozo"],
+)
+def test_buscar_exige_el_indice_completo(tmp_path, monkeypatch, docs, tamano, aviso):
+    """Auditoría 2026-12-09, punto 3: un `ccf-indexar --docs rcf` de prueba no puede dejar al agente
+    buscando en un índice a medias sin ningún error. Buscador a secas (experimentos B5) sí lo permite."""
+    fragmentos = [f for d in docs for f in trocear([Seccion(doc=d, seccion="1", texto="Texto.")], DOCUMENTOS[d])]
+    cliente = crear_cliente(ruta=tmp_path)
+    indexar(fragmentos, EmbedderFalso(), [CodificadorBM25()], cliente, tamano, 200, tmp_path)
+    cliente.close()
+    _configurar(monkeypatch, tmp_path)
+    with pytest.raises(IndiceIncompatible, match=f"{aviso}.*ccf-indexar"):
+        busqueda.buscar("señal FF7B")
+    with pytest.raises(IndiceIncompatible):  # sigue fallando igual: el cliente embebido se cerró al fallar
+        busqueda.buscar("señal FF7B")
 
 
 @pytest.mark.lento
