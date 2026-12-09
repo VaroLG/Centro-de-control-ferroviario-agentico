@@ -208,7 +208,7 @@ Cierra §9: A4, A5 (parte herramientas).
   nombres y argumentos exactamente los de A5) y `ejecutar(nombre: str, args: dict[str, Any]) -> ResultadoHerramienta`
   (nunca lanza). `NOMBRES: tuple[str, ...]` con los 7 nombres.
 
-- [ ] **Paso 1: tests que fallan** — uno por herramienta contra `TestClient`, más:
+- [x] **Paso 1: tests que fallan** — uno por herramienta contra `TestClient`, más:
 ```python
 def test_resultado_compacto(herr):  # 15 trenes con retraso
     r = herr.ejecutar("trenes_con_retraso", {"minimo": 5})
@@ -226,11 +226,16 @@ def test_agentes_no_importa_storage():
     for f in Path("src/ccf/agentes").rglob("*.py"):
         assert "ccf.storage" not in f.read_text(encoding="utf-8")
 ```
-- [ ] **Paso 2:** ejecutar → FALLAN.
-- [ ] **Paso 3:** implementar. Cada método captura `APINoDisponible`/`ErrorAPI` y `ValidationError` de los argumentos
+- [x] **Paso 2:** ejecutar → FALLAN.
+- [x] **Paso 3:** implementar. Cada método captura `APINoDisponible`/`ErrorAPI` y `ValidationError` de los argumentos
   y devuelve `error`. `fuente`/`hora` del resultado = fuente y `ts_ingesta` del dato más reciente. Descripciones de
   las herramientas en español, pensadas para el LLM (qué devuelve y cuándo usarla).
-- [ ] **Paso 4:** tests en verde, ruff limpio.
+- [x] **Paso 4:** tests en verde, ruff limpio.
+- Hecho 2026-12-09 (decisiones D1-D6 con Álvaro): `ClienteAPI.estaciones(q, cercanias)` nuevo; un modelo de
+  argumentos por herramienta (extra=forbid) para el esquema y la validación; estación con nombre exacto entre
+  varias → esa, si no candidatas; resultado de estación = un elemento con trenes/incidencias/alertas y sus
+  totales; historial de un tren que ya llegó → su id de hoy en ld y cercanias; horas sin zona = Madrid;
+  incidencias con texto ≤ 300 y sin url; alertas sin evidencia; cualquier fallo de buscar() → error.
 - [ ] **Paso 5:** commit (Álvaro): `feat(agentes): herramientas de solo lectura`.
 
 ### Tarea 5: Prueba Ultra frente a Super (la lanza Álvaro)

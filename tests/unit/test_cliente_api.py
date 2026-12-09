@@ -28,7 +28,7 @@ from ccf.detection.modelos import (
     EvidenciaSaltoPosicion,
     TrenRetrasado,
 )
-from ccf.processing.modelos import EventoRetraso, Tren
+from ccf.processing.modelos import Estacion, EventoRetraso, Tren
 from ccf.storage import tablas
 from ccf.storage.conexion import crear_motor
 from ccf.storage.repositorio import upsert
@@ -187,6 +187,16 @@ def test_cliente_alertas_pasa_filtros_nuevos(cliente_api, motor):
     despues = T0 + timedelta(hours=1)
     assert cliente_api.alertas(desde=despues, hasta=despues + timedelta(hours=1)).items == []
     assert len(cliente_api.alertas(desde=T0 - timedelta(hours=1), hasta=despues).items) == 2
+
+
+def test_estaciones_por_nombre(cliente_api, motor):
+    # D1 (Tarea 4 de la fase 7): la herramienta `estado_estacion` busca la estación por nombre con este método.
+    guardar(motor, tablas.estaciones, [
+        Estacion(codigo="37200", nombre="Ávila", lat=40.6, lon=-4.7, es_cercanias=False),
+        Estacion(codigo="04040", nombre="Madrid-Chamartín", lat=40.5, lon=-3.7, ciudad="Madrid", es_cercanias=True),
+    ])
+    assert [e.codigo for e in cliente_api.estaciones(q="avila")] == ["37200"]
+    assert [e.codigo for e in cliente_api.estaciones(cercanias=True)] == ["04040"]
 
 
 def test_incidencias_vacias(cliente_api):

@@ -1,0 +1,216 @@
+"""Tests de las herramientas del agente (docs/plan_agentes.md, Tarea 4; diseño A4, A5).
+
+Las herramientas leen la API REAL en memoria (TestClient) a través de `ClienteAPI`, con la base de ejemplo de
+agentes_falsos.py. El RAG se sustituye por `BuscadorFalso`: aquí se prueba lo que la herramienta le pasa a
+buscar() y cómo traduce su resultado, no la búsqueda en sí (eso ya lo prueban los tests del RAG).
+"""
+
+import re
+from pathlib import Path
+
+import pytest
+
+pytest.importorskip("langchain_core")  # sin el extra `agentes` estos tests se saltan
+
+# pytest pone tests/unit en sys.path (no hay __init__.py), así que el módulo se importa por su nombre.
+from agentes_falsos import (  # noqa: E402
+    AVILA,
+    T0,
+    TEXTO_LARGO,
+    TREN_QUE_YA_LLEGO,
+    BuscadorFalso,
+    base_de_ejemplo,
+    cliente_contra,
+    cliente_sin_api,
+)
+
+from ccf.agentes.herramientas import MAX_ELEMENTOS, NOMBRES, Herramientas  # noqa: E402
+
+GLOSARIO = {"LTV": "limitación temporal de velocidad"}
+CAMPOS_TREN = {"codigo_tren", "producto", "origen", "destino", "retraso_min", "proxima_estacion", "hora", "fuente"}
+
+
+@pytest.fixture
+def buscador():
+    return BuscadorFalso()
+
+
+@pytest.fixture
+def herr(buscador):
+    motor = base_de_ejemplo()
+    with cliente_contra(motor) as cliente:
+        yield Herramientas(cliente, buscador, lambda: T0, glosario=GLOSARIO)
+    motor.dispose()
+
+
+@pytest.fixture
+def herr_sin_api(buscador):
+    return Herramientas(cliente_sin_api(), buscador, lambda: T0, glosario=GLOSARIO)
+
+
+# -------------------------------------------------------------------------------------
+# Catálogo (A5): nombres y argumentos exactos, que es lo que ve el LLM con bind_tools
+# -------------------------------------------------------------------------------------
+
+
+def test_definiciones_con_nombres_y_argumentos_de_a5(herr):
+    esperado = {
+        "estado_tren": {"codigo"},
+        "trenes_con_retraso": {"segmento", "nucleo", "minimo"},
+        "estado_estacion": {"nombre"},
+        "alertas": {"activas", "segmento", "nucleo", "tipo", "severidad_min", "desde", "hasta"},
+        "incidencias": {"segmento", "nucleo"},
+        "historial_tren": {"codigo", "desde"},
+        "buscar_procedimientos": {"pregunta", "operador", "solo_vigentes"},
+    }
+    definiciones = herr.definiciones()
+    assert set(NOMBRES) == set(esperado) and len(NOMBRES) == 7
+    assert {t.name: set(t.args) for t in definiciones} == esperado
+    assert all(t.description for t in definiciones)  # el LLM elige la herramienta por su descripción
+
+
+# -------------------------------------------------------------------------------------
+# Una prueba por herramienta
+# -------------------------------------------------------------------------------------
+
+
+def test_resultado_compacto(herr):  # 15 trenes con retraso ≥ 5
+    r = herr.ejecutar("trenes_con_retraso", {"minimo": 5})
+    assert r.error is None
+    assert len(r.datos) == MAX_ELEMENTOS == 10 and r.total == 15
+    assert r.datos[0]["retraso_min"] >= r.datos[-1]["retraso_min"]
+    assert set(r.datos[0]) <= CAMPOS_TREN
+    # fuente/hora del resultado = las del dato más reciente (el de 20 min, ingerido un minuto después).
+    assert r.datos[0]["retraso_min"] == 20 and r.fuente == "trenalia" and r.hora > T0
+
+
+def test_trenes_con_retraso_minimo_por_defecto_y_sin_retraso_desconocido(herr):
+    r = herr.ejecutar("trenes_con_retraso", {})
+    assert r.total == 15  # mínimo por defecto 5: fuera el de 2 min, los de 0/3 min y el de retraso None
+
+
+def test_estado_tren_con_varias_fechas_devuelve_todas(herr):
+    r = herr.ejecutar("estado_tren", {"codigo": "622"})  # sin ceros: la API los rellena
+    assert r.error is None and r.total == 2
+    assert {d["fecha_salida"] for d in r.datos} == {"2026-12-08", "2026-12-09"}
+    assert "observaciones" in r.datos[0]  # qué dice cada fuente
+
+
+def test_estado_tren_desconocido_no_es_error(herr):
+    r = herr.ejecutar("estado_tren", {"codigo": "4242"})
+    assert r.error is None and r.datos == [] and r.total == 0
+
+
+def test_estacion_ambigua_devuelve_candidatos(herr):
+    r = herr.ejecutar("estado_estacion", {"nombre": "Madrid"})
+    assert r.error is None
+    assert {d["nombre"] for d in r.datos} == {"Madrid-Chamartín", "Madrid-Puerta de Atocha"}
+    assert all("trenes" not in d for d in r.datos)  # candidatos para que el agente pregunte, sin trenes
+
+
+def test_estacion_con_nombre_exacto_trae_trenes_incidencias_y_alertas(herr):
+    # "avila" coincide con "Ávila" y con "Ávila-Norte", pero solo una es exacta (sin tildes ni mayúsculas).
+    r = herr.ejecutar("estado_estacion", {"nombre": "avila"})
+    assert r.error is None and len(r.datos) == 1
+    estado = r.datos[0]
+    assert estado["estacion"]["codigo"] == AVILA
+    assert estado["trenes_total"] == 2 and {t["codigo_tren"] for t in estado["trenes"]} == {"00622"}
+    assert [i["titulo"] for i in estado["incidencias"]] == ["Obras en Ávila"]  # la de Sevilla, fuera
+    assert [a["titulo"] for a in estado["alertas"]] == ["Retraso en Ávila"]
+
+
+def test_estacion_inexistente_es_error(herr):
+    assert herr.ejecutar("estado_estacion", {"nombre": "Atlántida"}).error
+
+
+def test_alertas_sin_evidencia(herr):
+    r = herr.ejecutar("alertas", {"activas": True})
+    assert r.error is None and r.total == 2
+    assert all("evidencia" not in a for a in r.datos)  # pesa mucho y el LLM no la necesita
+
+
+def test_incidencias_recortadas_y_sin_url(herr):
+    r = herr.ejecutar("incidencias", {"segmento": "ld"})
+    assert r.error is None and r.total == 2
+    obras = next(i for i in r.datos if i["titulo"] == "Obras en Ávila")
+    assert len(obras["texto"]) <= 300 < len(TEXTO_LARGO)
+    assert all("url" not in i for i in r.datos)  # A7: el LLM nunca escribe URLs
+    assert r.fuente == "ADIF"
+
+
+def test_historial_de_un_tren_que_ya_no_circula(herr):
+    r = herr.ejecutar("historial_tren", {"codigo": TREN_QUE_YA_LLEGO})
+    assert r.error is None and r.total == 12
+    retrasos = [e["retraso_min"] for e in r.datos]
+    assert retrasos == list(range(2, 12))  # los 10 últimos, en orden cronológico
+
+
+def test_historial_desde_sin_zona_es_hora_de_madrid(herr):
+    # 13:05 en Madrid = 12:05 UTC → eventos de los minutos 5 a 11.
+    r = herr.ejecutar("historial_tren", {"codigo": TREN_QUE_YA_LLEGO, "desde": "2026-12-09T13:05:00"})
+    assert r.error is None and [e["retraso_min"] for e in r.datos] == list(range(5, 12))
+
+
+def test_historial_de_tren_desconocido_no_es_error(herr):
+    r = herr.ejecutar("historial_tren", {"codigo": "4242"})
+    assert r.error is None and r.datos == []
+
+
+def test_buscar_expande_siglas_y_pasa_operador(herr, buscador):
+    r = herr.ejecutar("buscar_procedimientos", {"pregunta": "¿Qué es una LTV?", "operador": "Iryo"})
+    pregunta, k, filtros = buscador.llamadas[0]
+    assert "limitación temporal de velocidad" in pregunta  # A9: siglas expandidas ANTES de buscar()
+    assert k == 5 and filtros.operador == "Iryo" and filtros.solo_vigentes is False
+    assert r.error is None and len(r.fragmentos) == 1 and r.rag_rechazado is False
+
+
+def test_buscar_marca_el_rechazo(buscador):
+    rechazo = BuscadorFalso(rechazar=True)
+    r = Herramientas(cliente_sin_api(), rechazo, lambda: T0, glosario=GLOSARIO).ejecutar(
+        "buscar_procedimientos", {"pregunta": "¿Cuánto mide la luna?"}
+    )
+    assert r.error is None and r.rag_rechazado is True and r.fragmentos == []
+
+
+def test_buscar_que_falla_es_resultado_de_error():
+    def roto(pregunta, k, filtros):
+        raise RuntimeError("Qdrant bloqueado por otro proceso")
+
+    r = Herramientas(cliente_sin_api(), roto, lambda: T0, glosario=GLOSARIO).ejecutar(
+        "buscar_procedimientos", {"pregunta": "¿Qué es una LTV?"}
+    )
+    assert r.error is not None
+
+
+# -------------------------------------------------------------------------------------
+# Errores: nunca una excepción (foco de revisión 2)
+# -------------------------------------------------------------------------------------
+
+
+@pytest.mark.parametrize(
+    ("nombre", "args"),
+    [
+        ("estado_tren", {"codigo": "622"}),
+        ("trenes_con_retraso", {}),
+        ("estado_estacion", {"nombre": "avila"}),
+        ("alertas", {"activas": True}),
+        ("incidencias", {}),
+        ("historial_tren", {"codigo": "622"}),
+    ],
+)
+def test_api_caida_es_resultado_de_error(herr_sin_api, nombre, args):
+    assert herr_sin_api.ejecutar(nombre, args).error is not None
+
+
+def test_herramienta_inexistente_o_args_invalidos(herr):
+    assert herr.ejecutar("borrar_todo", {}).error
+    assert herr.ejecutar("estado_tren", {"codigo": 123, "extra": 1}).error  # sin excepción
+    assert herr.ejecutar("alertas", {"severidad_min": "apocaliptica"}).error
+
+
+def test_agentes_no_importa_storage():
+    # A4: el "solo lectura" lo garantiza la arquitectura; ccf.agentes solo llega a los datos por HTTP.
+    # Se miran las líneas de import (no cualquier texto: un comentario puede nombrar ccf.storage).
+    importa_storage = re.compile(r"^\s*(from|import)\s+ccf\.storage", re.MULTILINE)
+    for f in Path("src/ccf/agentes").rglob("*.py"):
+        assert not importa_storage.search(f.read_text(encoding="utf-8")), f

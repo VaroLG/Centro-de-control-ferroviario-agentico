@@ -25,6 +25,7 @@ import httpx
 
 from ccf.api.esquemas import (
     AlertaSalida,
+    EstacionSalida,
     EventoRetrasoSalida,
     IncidenciaSalida,
     Pagina,
@@ -188,6 +189,12 @@ class ClienteAPI:
             return None
         with _interpretando(respuesta):
             return [EventoRetrasoSalida.model_validate(e) for e in respuesta.json()]
+
+    def estaciones(self, q: str | None = None, cercanias: bool | None = None) -> list[EstacionSalida]:
+        """Catálogo de estaciones; `q` busca en nombre y ciudad sin tildes ni mayúsculas (mínimo 2 letras)."""
+        respuesta = self._pedir("GET", "/estaciones", params={"q": q, "cercanias": cercanias})
+        with _interpretando(respuesta):
+            return [EstacionSalida.model_validate(e) for e in respuesta.json()]
 
     def incidencias(
         self, segmento: Segmento | None = None, nucleo: str | None = None, estado: str = "activas"

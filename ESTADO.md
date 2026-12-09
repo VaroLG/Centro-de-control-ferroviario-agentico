@@ -1,5 +1,5 @@
 # Centro de Control Ferroviario — ESTADO
-Actualizado: 2026-12-09 (fase 7 en curso: Tareas 1-3 hechas)
+Actualizado: 2026-12-09 (fase 7 en curso: Tareas 1-4 hechas)
 
 ## Cómo trabajamos
 - Una conversación por fase; al cerrarla, Claude da el mensaje de arranque (plantilla en docs/plan_fases.md).
@@ -38,7 +38,7 @@ Paréntesis cerrado: auditoría ponytail 2026-12-09 subsanada (8 de 8 puntos, un
   si no, IndiceIncompatible) y crea el buscador con lock; una sola `copiar_validado` (processing/modelos.py)
 
 ## Estado
-- 697 tests rápidos (1 necesita torch: extra `rag-modelos`) + 10 `lento` en verde (2026-12-09), ruff limpio, 4 migraciones, CI con extra `rag` y `-m "not lento"`.
+- 722 tests rápidos (1 necesita torch: extra `rag-modelos`) + 10 `lento` en verde (2026-12-09), ruff limpio, 4 migraciones, CI con extra `rag` y `-m "not lento"`.
   Tests que necesiten Streamlit: `pytest.importorskip("streamlit")` (la CI no instala `ui`).
 - Panel y API probados con datos reales (2026-12-03/04). Corpus RAG en data/knowledge_base/; Renfe/Ouigo/Iryo solo en local.
 - Pendientes menores: /stops rechazados (ya no ocultan trenes: fecha por defecto; falta la causa, ver `error=`); núcleo "45" sin traducir; núcleo con dos nombres
@@ -51,8 +51,9 @@ Paréntesis cerrado: auditoría ponytail 2026-12-09 subsanada (8 de 8 puntos, un
 Fase 7: ejecutar docs/plan_agentes.md (cada tarea cierra filas de diseno_agentes §9).
 Tarea 1 ✅ (2026-12-09: extra `agentes`, LLM_*/CONVERSACIONES_* en config, src/ccf/agentes/llm.py). Tarea 2 ✅ (filtros
 `codigo` con zfill(5) y `estacion`, GET /trenes/{id}/eventos, ClienteAPI.eventos_tren y filtros de alertas). Tarea 3 ✅
-(guardrails capa 1-2, citas [F]/[D] + validador, glosario siglas.yaml; T04 era una pregunta, no una sigla). Sigue la
-Tarea 4 (herramientas). La prueba Ultra/Super es la tarea 5 (la lanza Álvaro). Siempre
+(guardrails capa 1-2, citas [F]/[D] + validador, glosario siglas.yaml; T04 era una pregunta, no una sigla). Tarea 4 ✅ (agentes/herramientas.py: 7 herramientas,
+≤ 10 + total, nunca lanzan; ClienteAPI.estaciones; dobles en tests/unit/agentes_falsos.py). Sigue la Tarea 5
+(prueba Ultra/Super, la lanza Álvaro) y la Tarea 6 (grafo). Siempre
 `uv sync --extra rag --extra rag-modelos --extra ui --extra agentes`.
 Fuera de la auditoría (anotado, sin hacer): `pydantic>=2.12` en pyproject (detection/modelos.py usa
 `exclude_computed_fields`, de la 2.12); el lock del buscador protege hilos, no dos procesos sobre el mismo
@@ -79,4 +80,6 @@ Qdrant embebido (API + evaluar_rag.py a la vez sigue fallando); avisos LF/CRLF a
 - `uv sync` sin un extra lo desinstala: pasar siempre todos los que se usen.
 - Git en la VM ve como modificados archivos con CRLF (no tiene autocrlf); no son cambios reales.
 - En la VM, el disco de /sessions está lleno: entorno y caché de uv en /tmp (UV_PROJECT_ENVIRONMENT=/tmp/venv-ccf,
-  UV_CACHE_DIR=/tmp/uv-cache, UV_LINK_MODE=copy); sin `rag-modelos` (torch+CUDA no cabe).
+  UV_CACHE_DIR=/tmp/uv-cache, UV_LINK_MODE=copy); sin `rag-modelos` (torch+CUDA no cabe). Si /tmp/venv-ccf es de
+  otra sesión (sin permiso de escritura), usar otro nombre y borrar la caché de uv tras el sync (el disco va justo).
+- Desde la VM no se puede borrar en la carpeta: nada de archivos de sonda temporales dentro del repo.

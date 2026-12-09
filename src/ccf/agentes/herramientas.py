@@ -1,0 +1,387 @@
+"""Herramientas de solo lectura del agente (docs/diseno_agentes.md A4, A5; plan_agentes.md Tarea 4).
+
+Cómo encaja:
+- El LLM ve las herramientas con `definiciones()` (nombre, descripción y esquema de argumentos, para
+  `bind_tools`) y pide una por su nombre con unos argumentos. El grafo (Tarea 6) la ejecuta con `ejecutar()`.
+- Los datos se leen de la API por HTTP con `ClienteAPI`, nunca de la base (A4): así el "solo lectura" lo
+  garantiza la arquitectura (solo hay métodos GET) y cada llamada queda medida en /metrics.
+- Resultados COMPACTOS (A5): solo los campos útiles y como mucho `MAX_ELEMENTOS`; `total` dice cuántos había,
+  para que el prompt añada "y N más". Menos tokens y menos ruido para el LLM.
+- `ejecutar()` NUNCA lanza (foco de revisión 2): herramienta inexistente, argumentos inválidos, API caída o RAG
+  roto → `ResultadoHerramienta(error=...)`. El grafo sigue y el LLM puede explicarlo o corregir los argumentos.
+"""
+
+from __future__ import annotations
+
+import logging
+from collections.abc import Callable
+from datetime import datetime
+from typing import Annotated, Any
+
+from langchain_core.tools import BaseTool, StructuredTool
+from pydantic import AfterValidator, Field, ValidationError
+from pydantic_core import to_jsonable_python
+
+from ccf.agentes.glosario import cargar_glosario, expandir_siglas
+from ccf.agentes.guardrails import normalizar
+from ccf.agentes.modelos import ResultadoHerramienta
+from ccf.api.esquemas import TipoAlerta, TrenSalida
+from ccf.cliente_api import APINoDisponible, ClienteAPI, ErrorAPI
+from ccf.detection.modelos import Severidad
+from ccf.processing.modelos import ModeloDominio, Segmento
+from ccf.processing.normalizacion import MADRID
+from ccf.rag.busqueda import K
+from ccf.rag.modelos import Filtros, OperadorRag, ResultadoBusqueda
+
+log = logging.getLogger(__name__)
+
+MAX_ELEMENTOS = 10  # por herramienta (A5); el resto se resume con `total` → "y N más"
+MAX_TEXTO_INCIDENCIA = 300  # caracteres: el texto de un aviso puede ser una página entera
+Buscar = Callable[[str, int, Filtros | None], ResultadoBusqueda]  # la firma de ccf.rag.busqueda.buscar
+
+
+def _con_zona(hora: datetime) -> datetime:
+    # El LLM suele escribir "2026-12-09T13:05:00" sin zona y piensa en hora de España. La API exige zona (una
+    # hora sin ella es ambigua), así que aquí se interpreta como hora de Madrid.
+    return hora if hora.tzinfo else hora.replace(tzinfo=MADRID)
+
+
+# Annotated + AfterValidator: un datetime normal al que pydantic aplica `_con_zona` tras validarlo.
+HoraMadrid = Annotated[datetime, AfterValidator(_con_zona)]
+
+
+# =====================================================================================
+# Argumentos de cada herramienta (A5)
+# =====================================================================================
+# Un modelo por herramienta, que sirve para dos cosas: su esquema JSON es lo que ve el LLM (con las
+# descripciones de los campos) y valida lo que el LLM pide. ModeloDominio trae extra="forbid": un argumento
+# inventado ("extra": 1) es un error que se le devuelve al LLM, no algo que se ignore en silencio.
+
+_SEGMENTO = "ld (larga distancia y media distancia) o cercanias"
+_NUCLEO = "Núcleo de Cercanías por su número, p. ej. '10' (Madrid) o '50' (Barcelona)"
+
+
+class ArgsEstadoTren(ModeloDominio):
+    codigo: str = Field(description="Código comercial del tren, p. ej. '622' o '00622'")
+
+
+class ArgsTrenesConRetraso(ModeloDominio):
+    segmento: Segmento | None = Field(None, description=_SEGMENTO)
+    nucleo: str | None = Field(None, description=_NUCLEO)
+    minimo: int = Field(5, ge=0, description="Solo trenes con al menos estos minutos de retraso")
+
+
+class ArgsEstadoEstacion(ModeloDominio):
+    nombre: str = Field(min_length=2, description="Nombre de la estación o de la ciudad, p. ej. 'Ávila' o 'Atocha'")
+
+
+class ArgsAlertas(ModeloDominio):
+    activas: bool = Field(True, description="true = solo las activas ahora; false = también las ya cerradas")
+    segmento: Segmento | None = Field(None, description=_SEGMENTO)
+    nucleo: str | None = Field(None, description=_NUCLEO)
+    tipo: TipoAlerta | None = Field(None, description="Tipo de anomalía")
+    severidad_min: Severidad | None = Field(None, description="Severidad mínima")
+    desde: HoraMadrid | None = Field(None, description="Activas en algún momento desde esta hora (ISO 8601)")
+    hasta: HoraMadrid | None = Field(None, description="… y hasta esta hora (ISO 8601)")
+
+
+class ArgsIncidencias(ModeloDominio):
+    segmento: Segmento | None = Field(None, description=_SEGMENTO)
+    nucleo: str | None = Field(None, description=_NUCLEO)
+
+
+class ArgsHistorialTren(ModeloDominio):
+    codigo: str = Field(description="Código comercial del tren, p. ej. '622'")
+    desde: HoraMadrid | None = Field(None, description="Solo eventos desde esta hora (ISO 8601)")
+
+
+class ArgsBuscarProcedimientos(ModeloDominio):
+    pregunta: str = Field(min_length=1, description="Pregunta autocontenida sobre normativa o condiciones de viaje")
+    operador: OperadorRag | None = Field(None, description="Operador con el que viaja el usuario, si lo ha dicho")
+    solo_vigentes: bool = Field(False, description="true = excluir artículos derogados")
+
+
+# Nombre → (argumentos, descripción). Las descripciones son para el LLM: qué devuelve y cuándo usarla.
+_CATALOGO: dict[str, tuple[type[ModeloDominio], str]] = {
+    "estado_tren": (
+        ArgsEstadoTren,
+        "Estado actual de un tren por su código: posición, retraso, próxima estación, hora y fuente del dato, y "
+        "qué dice cada fuente. Si el código circula en varias fechas (salió ayer y sale hoy), devuelve todas.",
+    ),
+    "trenes_con_retraso": (
+        ArgsTrenesConRetraso,
+        "Los trenes más retrasados ahora mismo, de mayor a menor retraso. Úsala para '¿qué trenes van con retraso?'.",
+    ),
+    "estado_estacion": (
+        ArgsEstadoEstacion,
+        "Situación de una estación: trenes que tienen esa estación como próxima parada, incidencias y alertas que "
+        "la afectan. Si el nombre es ambiguo devuelve las estaciones candidatas: pregunta al usuario cuál quiere.",
+    ),
+    "alertas": (
+        ArgsAlertas,
+        "Anomalías detectadas por el centro de control (retrasos graves, corredores con varios trenes retrasados, "
+        "fuentes caídas…), activas o históricas.",
+    ),
+    "incidencias": (
+        ArgsIncidencias,
+        "Avisos e incidencias publicados por Adif y Renfe (obras, averías…), con su fuente original.",
+    ),
+    "historial_tren": (
+        ArgsHistorialTren,
+        "Evolución del retraso de un tren a lo largo del día (también si ya llegó a destino).",
+    ),
+    "buscar_procedimientos": (
+        ArgsBuscarProcedimientos,
+        "Busca en la normativa ferroviaria y en las condiciones de viaje de los operadores. Devuelve fragmentos "
+        "con su cita, o un rechazo si no hay información fiable. Úsala como mucho una vez por pregunta.",
+    ),
+}
+NOMBRES: tuple[str, ...] = tuple(_CATALOGO)
+
+
+# =====================================================================================
+# Formas compactas (D5)
+# =====================================================================================
+
+
+def _tren(t: TrenSalida) -> dict[str, Any]:
+    """Lo mínimo de un tren para contestar; nombre si lo hay y, si no, el código de la estación."""
+    return {
+        "codigo_tren": t.codigo_tren,
+        "producto": t.producto,
+        "origen": t.origen_nombre or t.origen_codigo,
+        "destino": t.destino_nombre or t.destino_codigo,
+        "retraso_min": t.retraso_min,
+        "proxima_estacion": t.proxima_estacion_nombre or t.proxima_estacion_codigo,
+        "hora": t.ts_ingesta,
+        "fuente": t.fuente,
+    }
+
+
+def _recortar(texto: str) -> str:
+    return texto if len(texto) <= MAX_TEXTO_INCIDENCIA else texto[: MAX_TEXTO_INCIDENCIA - 1] + "…"
+
+
+def _resultado(herramienta: str, datos: list[dict[str, Any]], total: int, **extra: Any) -> ResultadoHerramienta:
+    # to_jsonable_python: fechas y horas → texto ISO. Así el grafo puede meter `datos` en el prompt con un
+    # json.dumps sin más, y los tests comparan con cadenas.
+    return ResultadoHerramienta(herramienta=herramienta, datos=to_jsonable_python(datos), total=total, **extra)
+
+
+def _error(herramienta: str, mensaje: str) -> ResultadoHerramienta:
+    return ResultadoHerramienta(herramienta=herramienta, error=mensaje)
+
+
+# =====================================================================================
+# Herramientas
+# =====================================================================================
+
+
+class Herramientas:
+    """Las 7 herramientas, con sus dependencias inyectadas (en los tests: TestClient, buscador falso, reloj fijo).
+
+    `buscar` tiene la firma de `ccf.rag.busqueda.buscar`; `ahora` da la hora actual (para el "hoy" de
+    `historial_tren`); `glosario` = None carga data/knowledge_base/siglas.yaml.
+    """
+
+    def __init__(
+        self,
+        cliente: ClienteAPI,
+        buscar: Buscar,
+        ahora: Callable[[], datetime],
+        glosario: dict[str, str] | None = None,
+    ) -> None:
+        self.cliente = cliente
+        self.buscar = buscar
+        self.ahora = ahora
+        self.glosario = cargar_glosario() if glosario is None else glosario
+
+    def definiciones(self) -> list[BaseTool]:
+        """Una `StructuredTool` por herramienta, para `llm.bind_tools(...)`. Su `func` llama a `ejecutar`."""
+        return [
+            StructuredTool(
+                name=nombre,
+                description=descripcion,
+                args_schema=modelo,
+                # n=nombre: fija el valor en cada vuelta del bucle (si no, todas las lambdas verían el último).
+                func=lambda n=nombre, **args: self.ejecutar(n, args),
+            )
+            for nombre, (modelo, descripcion) in _CATALOGO.items()
+        ]
+
+    def ejecutar(self, nombre: str, args: dict[str, Any]) -> ResultadoHerramienta:
+        """Valida los argumentos y ejecuta la herramienta. Nunca lanza: cualquier fallo esperado es `error`."""
+        if nombre not in _CATALOGO:
+            return _error(nombre, f"No existe la herramienta {nombre!r}. Disponibles: {', '.join(NOMBRES)}")
+        modelo, _ = _CATALOGO[nombre]
+        try:
+            validados = modelo.model_validate(args)
+        except ValidationError as error:
+            # Mensaje corto y legible ("codigo: Input should be a valid string") para que el LLM corrija.
+            detalle = "; ".join(f"{'.'.join(map(str, e['loc'])) or 'args'}: {e['msg']}" for e in error.errors())
+            return _error(nombre, f"Argumentos inválidos: {detalle}")
+        try:
+            # Cada herramienta es el método del mismo nombre (estado_tren → self.estado_tren).
+            return getattr(self, nombre)(validados)
+        except APINoDisponible:
+            return _error(nombre, "La API de datos del centro de control no responde ahora mismo.")
+        except ErrorAPI as error:  # incluye RespuestaInesperada (cuerpo que no cumple el contrato)
+            return _error(nombre, f"La API de datos respondió con un error ({error.codigo}).")
+
+    # ---------------------------------------------------------------------------------
+    # Una por herramienta. Reciben los argumentos ya validados.
+    # ---------------------------------------------------------------------------------
+
+    def estado_tren(self, args: ArgsEstadoTren) -> ResultadoHerramienta:
+        trenes = self.cliente.trenes(codigo=args.codigo)  # la API rellena los ceros ("622" → "00622")
+        datos = []
+        for t in trenes[:MAX_ELEMENTOS]:
+            detalle = self.cliente.tren(t.id)
+            if detalle is None:  # dejó de circular entre las dos llamadas
+                continue
+            datos.append({
+                **_tren(detalle),
+                "segmento": detalle.segmento,
+                "fecha_salida": detalle.fecha_salida,
+                "lat": detalle.lat,
+                "lon": detalle.lon,
+                "posicion_horario": detalle.posicion_horario,  # True = sacada del horario, no de tiempo real
+                "obsoleto": detalle.obsoleto,
+                "proxima_llegada": detalle.proxima_llegada,
+                "observaciones": [
+                    {"fuente": o.fuente, "retraso_min": o.retraso_min, "hora": o.ts_ingesta}
+                    for o in detalle.observaciones
+                ],
+            })
+        return self._con_lo_mas_reciente("estado_tren", datos, len(trenes), trenes)
+
+    def trenes_con_retraso(self, args: ArgsTrenesConRetraso) -> ResultadoHerramienta:
+        # retraso_min filtra "al menos N" en la API y deja fuera los de retraso desconocido (None).
+        trenes = self.cliente.trenes(segmento=args.segmento, nucleo=args.nucleo, retraso_min=args.minimo)
+        trenes.sort(key=lambda t: t.retraso_min or 0, reverse=True)
+        datos = [_tren(t) for t in trenes[:MAX_ELEMENTOS]]
+        return self._con_lo_mas_reciente("trenes_con_retraso", datos, len(trenes), trenes)
+
+    def estado_estacion(self, args: ArgsEstadoEstacion) -> ResultadoHerramienta:
+        candidatas = self.cliente.estaciones(q=args.nombre)
+        exactas = [e for e in candidatas if normalizar(e.nombre) == normalizar(args.nombre)]
+        if not candidatas:
+            return _error("estado_estacion", f"No hay ninguna estación que se llame {args.nombre!r}.")
+        if len(candidatas) > 1 and len(exactas) != 1:
+            # Ambigua ("Madrid"): se devuelven las candidatas para que el agente pregunte cuál (A5).
+            datos = [
+                {"codigo": e.codigo, "nombre": e.nombre, "ciudad": e.ciudad, "cercanias": e.es_cercanias}
+                for e in candidatas[:MAX_ELEMENTOS]
+            ]
+            return _resultado("estado_estacion", datos, len(candidatas))
+        estacion = exactas[0] if exactas else candidatas[0]
+
+        trenes = self.cliente.trenes(estacion=estacion.codigo)  # trenes cuya PRÓXIMA estación es esta
+        # La API no filtra incidencias ni alertas por estación: se filtran aquí por el código.
+        incidencias = [i for i in self.cliente.incidencias() if any(a.codigo == estacion.codigo for a in i.estaciones)]
+        alertas = [a for a in self.cliente.alertas().items if estacion.codigo in a.estaciones]
+        datos = [{
+            "estacion": {"codigo": estacion.codigo, "nombre": estacion.nombre, "ciudad": estacion.ciudad},
+            "trenes": [_tren(t) for t in trenes[:MAX_ELEMENTOS]],
+            "trenes_total": len(trenes),
+            "incidencias": [self._incidencia(i) for i in incidencias[:MAX_ELEMENTOS]],
+            "incidencias_total": len(incidencias),
+            "alertas": [self._alerta(a) for a in alertas[:MAX_ELEMENTOS]],
+            "alertas_total": len(alertas),
+        }]
+        return self._con_lo_mas_reciente("estado_estacion", datos, 1, trenes)
+
+    def alertas(self, args: ArgsAlertas) -> ResultadoHerramienta:
+        pagina = self.cliente.alertas(
+            estado="activas" if args.activas else "todas",
+            severidad_min=args.severidad_min,
+            limit=MAX_ELEMENTOS,  # la API ya pagina: pide solo las que se van a mostrar y da el total
+            segmento=args.segmento,
+            nucleo=args.nucleo,
+            tipo=args.tipo,
+            desde=args.desde,
+            hasta=args.hasta,
+        )
+        hora = max((a.ultima_vez for a in pagina.items), default=None)
+        return _resultado("alertas", [self._alerta(a) for a in pagina.items], pagina.total, hora=hora)
+
+    def incidencias(self, args: ArgsIncidencias) -> ResultadoHerramienta:
+        incidencias = self.cliente.incidencias(segmento=args.segmento, nucleo=args.nucleo)
+        reciente = max(incidencias, key=lambda i: i.ts_ingesta, default=None)
+        return _resultado(
+            "incidencias",
+            [self._incidencia(i) for i in incidencias[:MAX_ELEMENTOS]],
+            len(incidencias),
+            fuente=reciente.fuente_original if reciente else None,
+            hora=reciente.ts_ingesta if reciente else None,
+        )
+
+    def historial_tren(self, args: ArgsHistorialTren) -> ResultadoHerramienta:
+        ids = [t.id for t in self.cliente.trenes(codigo=args.codigo)]
+        if not ids:
+            # Ya no circula (llegó a destino): no está en /trenes, pero sus eventos sí. Se prueba su id de hoy
+            # en los dos segmentos (D4). zfill(5) como en la API: Cercanías ya trae 5 cifras y no cambia.
+            hoy = self.ahora().astimezone(MADRID).date()
+            codigo = args.codigo.zfill(5) if args.codigo.isdigit() else args.codigo
+            ids = [f"ld-{codigo}-{hoy}", f"cercanias-{codigo}-{hoy}"]
+        eventos = []
+        for tren_id in ids:
+            eventos += self.cliente.eventos_tren(tren_id, desde=args.desde) or []  # None = la API no lo conoce
+        eventos.sort(key=lambda e: e.ts)
+        campos = {"tren_id", "tipo", "ts", "retraso_anterior_min", "retraso_min", "proxima_estacion_codigo", "motivo"}
+        # Los ÚLTIMOS, en orden cronológico: para "¿cómo ha ido?" importa lo más reciente.
+        datos = [e.model_dump(include=campos) for e in eventos[-MAX_ELEMENTOS:]]
+        return _resultado("historial_tren", datos, len(eventos), hora=eventos[-1].ts if eventos else None)
+
+    def buscar_procedimientos(self, args: ArgsBuscarProcedimientos) -> ResultadoHerramienta:
+        # A9: el RAG no relaciona "LTV" con su forma larga; se añade antes de buscar (determinista).
+        pregunta = expandir_siglas(args.pregunta, self.glosario)
+        filtros = Filtros(operador=args.operador, solo_vigentes=args.solo_vigentes)
+        try:
+            resultado = self.buscar(pregunta, K, filtros)
+        except Exception:  # índice ausente o incompatible, Qdrant bloqueado por otro proceso… (D6)
+            log.exception("buscar_procedimientos: falló buscar()")
+            return _error("buscar_procedimientos", "La búsqueda en la documentación no está disponible ahora mismo.")
+        return ResultadoHerramienta(
+            herramienta="buscar_procedimientos",
+            fragmentos=resultado.fragmentos,
+            total=len(resultado.fragmentos),
+            rag_rechazado=resultado.rechazada,
+        )
+
+    # ---------------------------------------------------------------------------------
+    # Ayudantes
+    # ---------------------------------------------------------------------------------
+
+    @staticmethod
+    def _incidencia(i) -> dict[str, Any]:
+        # Sin `url`: el LLM nunca escribe URLs (A7).
+        return {
+            "titulo": i.titulo,
+            "texto": _recortar(i.texto),
+            "nivel": i.nivel,
+            "fuente_original": i.fuente_original,
+            "lineas": i.lineas,
+            "estaciones": [e.nombre for e in i.estaciones],
+            "inicio": i.inicio,
+            "fin": i.fin,
+        }
+
+    @staticmethod
+    def _alerta(a) -> dict[str, Any]:
+        # Sin `evidencia`: pesa mucho y el título ya resume lo que pasa.
+        campos = {"tipo", "titulo", "severidad", "activa", "segmento", "nucleo", "trenes", "estaciones",
+                  "primera_vez", "ultima_vez"}
+        return a.model_dump(include=campos)
+
+    @staticmethod
+    def _con_lo_mas_reciente(
+        herramienta: str, datos: list[dict[str, Any]], total: int, trenes: list[TrenSalida]
+    ) -> ResultadoHerramienta:
+        """`fuente` y `hora` del resultado = las del tren con el dato más reciente (plan, Tarea 4)."""
+        reciente = max(trenes, key=lambda t: t.ts_ingesta, default=None)
+        return _resultado(
+            herramienta, datos, total,
+            fuente=reciente.fuente if reciente else None,
+            hora=reciente.ts_ingesta if reciente else None,
+        )
