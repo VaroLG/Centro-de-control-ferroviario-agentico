@@ -16,6 +16,7 @@ from __future__ import annotations
 
 from collections.abc import Iterator
 from contextlib import contextmanager
+from datetime import datetime
 from functools import cache
 from typing import Any, get_args
 from urllib.parse import quote
@@ -24,9 +25,11 @@ import httpx
 
 from ccf.api.esquemas import (
     AlertaSalida,
+    EventoRetrasoSalida,
     IncidenciaSalida,
     Pagina,
     Salud,
+    TipoAlerta,
     TrenDetalle,
     TrenSalida,
     UmbralesSalida,
@@ -134,7 +137,8 @@ class ClienteAPI:
     ) -> httpx.Response:
         """Hace la petición. Los códigos de `aceptar` se devuelven tal cual; el resto de >= 400 es `ErrorAPI`."""
         # Los parámetros None no se envían: la API aplica sus valores por defecto.
-        params = {k: v for k, v in (params or {}).items() if v is not None}
+        # Las horas van en ISO 8601 ("2026-12-03T12:00:00+00:00"): str() pondría un espacio en vez de la "T".
+        params = {k: v.isoformat() if isinstance(v, datetime) else v for k, v in (params or {}).items() if v is not None}
         try:
             respuesta = self._http.request(
                 metodo, ruta, params=params, json=json, headers={"User-Agent": "ccf-ui", **(cabeceras or {})}
@@ -156,11 +160,15 @@ class ClienteAPI:
             return Salud.model_validate(respuesta.json())
 
     def trenes(
-        self, segmento: Segmento | None = None, nucleo: str | None = None, retraso_min: int | None = None
+        self,
+        segmento: Segmento | None = None,
+        nucleo: str | None = None,
+        retraso_min: int | None = None,
+        codigo: str | None = None,
+        estacion: str | None = None,
     ) -> list[TrenSalida]:
-        respuesta = self._pedir(
-            "GET", "/trenes", params={"segmento": segmento, "nucleo": nucleo, "retraso_min": retraso_min}
-        )
+        params = {"segmento": segmento, "nucleo": nucleo, "retraso_min": retraso_min, "codigo": codigo, "estacion": estacion}
+        respuesta = self._pedir("GET", "/trenes", params=params)
         with _interpretando(respuesta):
             return [TrenSalida.model_validate(t) for t in respuesta.json()]
 
@@ -172,6 +180,15 @@ class ClienteAPI:
         with _interpretando(respuesta):
             return TrenDetalle.model_validate(respuesta.json())
 
+    def eventos_tren(self, tren_id: str, desde: datetime | None = None) -> list[EventoRetrasoSalida] | None:
+        """Historial de un tren por orden de hora; None si la API no lo conoce (404). `desde` debe llevar zona."""
+        ruta = f"/trenes/{quote(tren_id, safe='')}/eventos"  # mismo escape que en `tren()`
+        respuesta = self._pedir("GET", ruta, params={"desde": desde}, aceptar=(404,))
+        if respuesta.status_code == 404:
+            return None
+        with _interpretando(respuesta):
+            return [EventoRetrasoSalida.model_validate(e) for e in respuesta.json()]
+
     def incidencias(
         self, segmento: Segmento | None = None, nucleo: str | None = None, estado: str = "activas"
     ) -> list[IncidenciaSalida]:
@@ -182,13 +199,22 @@ class ClienteAPI:
             return [IncidenciaSalida.model_validate(i) for i in respuesta.json()]
 
     def alertas(
-        self, estado: str = "activas", severidad_min: Severidad | None = None, limit: int = 500, offset: int = 0
+        self,
+        estado: str = "activas",
+        severidad_min: Severidad | None = None,
+        limit: int = 500,
+        offset: int = 0,
+        segmento: Segmento | None = None,
+        nucleo: str | None = None,
+        tipo: TipoAlerta | None = None,
+        desde: datetime | None = None,
+        hasta: datetime | None = None,
     ) -> Pagina[AlertaSalida]:
-        respuesta = self._pedir(
-            "GET",
-            "/alertas",
-            params={"estado": estado, "severidad_min": severidad_min, "limit": limit, "offset": offset},
-        )
+        params = {
+            "estado": estado, "severidad_min": severidad_min, "limit": limit, "offset": offset,
+            "segmento": segmento, "nucleo": nucleo, "tipo": tipo, "desde": desde, "hasta": hasta,
+        }
+        respuesta = self._pedir("GET", "/alertas", params=params)
         with _interpretando(respuesta):
             cuerpo = respuesta.json()
             # Pagina[AlertaSalida] (genérico ya concretado) en vez de validar el sobre entero:

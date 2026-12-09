@@ -106,6 +106,33 @@ class TrenDetalle(TrenSalida):
     observaciones: list[ObservacionSalida]
 
 
+class EventoRetrasoSalida(EsquemaSalida):
+    """Un hito del historial de un tren (lo usa la herramienta `historial_tren` del agente, A5).
+
+    Sin `id`: es el autoincremental de la base, no dice nada a quien consulta.
+    """
+
+    tren_id: str
+    codigo_tren: str
+    segmento: Segmento
+    producto: str | None = None
+    linea: str | None = None
+    tipo: Literal["aparece", "cambio_retraso", "desaparece"]
+    ts: datetime
+    retraso_anterior_min: int | None = None
+    retraso_min: int | None = None
+    ultima_estacion_codigo: str | None = None
+    proxima_estacion_codigo: str | None = None
+    lat: float | None = None
+    lon: float | None = None
+    # Solo en "desaparece": contexto para distinguir "llegó a destino" de "se perdió la señal".
+    motivo: Literal["llego_a_destino", "sin_senal"] | None = None
+    en_marcha: bool | None = None
+    velocidad_kmh: int | None = None
+    visto_por_ultima_vez: datetime | None = None
+    simultaneos: int | None = None
+
+
 # =====================================================================================
 # Estaciones e incidencias
 # =====================================================================================

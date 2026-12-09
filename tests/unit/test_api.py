@@ -15,7 +15,7 @@ from ccf.api.app import crear_app
 from ccf.api.dependencias import ahora
 from ccf.api.esquemas import TipoAlerta
 from ccf.detection.modelos import Alerta, Evidencia, EvidenciaRetraso, EvidenciaSaltoPosicion
-from ccf.processing.modelos import Estacion, EstadoFuente, Incidencia, ObservacionFuente, Tren
+from ccf.processing.modelos import Estacion, EstadoFuente, EventoRetraso, Incidencia, ObservacionFuente, Tren
 from ccf.storage import tablas
 from ccf.storage.conexion import crear_motor
 from ccf.storage.repositorio import upsert
@@ -163,6 +163,49 @@ def test_detalle_de_tren_con_observaciones_y_sin_campos_internos(cliente, motor)
 
 def test_detalle_de_tren_inexistente_da_404(cliente):
     assert cliente.get("/trenes/ld-0-2026-12-03").status_code == 404
+
+
+def test_trenes_filtro_codigo_y_estacion(cliente, motor):
+    guardar(motor, tablas.trenes, [tren("00622", proxima_estacion_codigo="04040"), tren("2")])
+    assert [t["codigo_tren"] for t in cliente.get("/trenes", params={"codigo": "622"}).json()] == ["00622"]
+    # La estación pasa por el mismo normalizador que el dominio: "4040" → "04040".
+    assert [t["codigo_tren"] for t in cliente.get("/trenes", params={"estacion": "4040"}).json()] == ["00622"]
+    assert cliente.get("/trenes", params={"estacion": "Atocha"}).status_code == 422
+
+
+def evento(t: Tren, tipo: str, minutos: int, **cambios) -> EventoRetraso:
+    datos = {"tren_id": t.id, "codigo_tren": t.codigo_tren, "segmento": t.segmento, "tipo": tipo,
+             "ts": T0 + timedelta(minutes=minutos)}
+    datos.update(cambios)
+    return EventoRetraso(**datos)
+
+
+def test_eventos_de_un_tren_ordenados_y_desde(cliente, motor):
+    t = tren("1")
+    guardar(motor, tablas.eventos_retraso, [
+        evento(t, "cambio_retraso", 10, retraso_anterior_min=0, retraso_min=7),
+        evento(t, "aparece", 0, retraso_min=0),
+    ])
+    cuerpo = cliente.get(f"/trenes/{t.id}/eventos").json()
+    assert [e["tipo"] for e in cuerpo] == ["aparece", "cambio_retraso"]
+    assert "id" not in cuerpo[0]  # autoincremental de la base: no se publica
+    desde = (T0 + timedelta(minutes=5)).isoformat()
+    assert [e["retraso_min"] for e in cliente.get(f"/trenes/{t.id}/eventos", params={"desde": desde}).json()] == [7]
+    # Con eventos pero ninguno desde esa hora: lista vacía, no 404 (el tren existe).
+    tarde = (T0 + timedelta(hours=1)).isoformat()
+    assert cliente.get(f"/trenes/{t.id}/eventos", params={"desde": tarde}).json() == []
+    # Hora sin zona: ambigua → 422, como en /alertas.
+    assert cliente.get(f"/trenes/{t.id}/eventos", params={"desde": "2026-12-03T12:00:00"}).status_code == 422
+
+
+def test_eventos_tren_en_circulacion_sin_eventos_es_lista_vacia(cliente, motor):
+    t = tren("1")
+    guardar(motor, tablas.trenes, [t])
+    assert cliente.get(f"/trenes/{t.id}/eventos").json() == []
+
+
+def test_eventos_tren_inexistente_404(cliente):
+    assert cliente.get("/trenes/ld-0-2026-12-03/eventos").status_code == 404
 
 
 # -------------------------------------------------------------------------------------

@@ -28,7 +28,7 @@ from ccf.detection.modelos import (
     EvidenciaSaltoPosicion,
     TrenRetrasado,
 )
-from ccf.processing.modelos import Tren
+from ccf.processing.modelos import EventoRetraso, Tren
 from ccf.storage import tablas
 from ccf.storage.conexion import crear_motor
 from ccf.storage.repositorio import upsert
@@ -154,6 +154,39 @@ def test_tren_con_detalle(cliente_api, motor):
 
 def test_tren_inexistente_devuelve_none(cliente_api):
     assert cliente_api.tren("ld-0-2026-12-03") is None
+
+
+def test_trenes_por_codigo_y_estacion(cliente_api, motor):
+    guardar(motor, tablas.trenes, [tren("00622", proxima_estacion_codigo="04040"), tren("2")])
+    assert [t.codigo_tren for t in cliente_api.trenes(codigo="622")] == ["00622"]
+    assert [t.codigo_tren for t in cliente_api.trenes(estacion="04040")] == ["00622"]
+
+
+def test_cliente_eventos_tren_y_none_si_404(cliente_api, motor):
+    # Id con espacio y ñ: quote(safe="") los codifica y "/eventos" detrás debe seguir resolviendo.
+    t = tren("Ñ 1")
+    ev = EventoRetraso(tren_id=t.id, codigo_tren=t.codigo_tren, segmento="ld", tipo="aparece", ts=T0, retraso_min=3)
+    guardar(motor, tablas.eventos_retraso, [ev])
+    eventos = cliente_api.eventos_tren(t.id)
+    assert eventos is not None and [e.retraso_min for e in eventos] == [3]
+    assert cliente_api.eventos_tren(t.id, desde=T0 + timedelta(minutes=1)) == []  # datetime con zona viaja bien
+    assert cliente_api.eventos_tren("ld-0-2026-12-03") is None
+
+
+def test_cliente_alertas_pasa_filtros_nuevos(cliente_api, motor):
+    retraso, corredor = una_evidencia_de_cada_tipo()[:2]
+    guardar(motor, tablas.alertas, [
+        Alerta(evidencia=retraso, severidad="aviso", titulo="r", segmento="ld", primera_vez=T0, ultima_vez=T0),
+        Alerta(evidencia=corredor, severidad="aviso", titulo="c", segmento="cercanias", nucleo="10",
+               primera_vez=T0, ultima_vez=T0),
+    ])
+    assert [a.titulo for a in cliente_api.alertas(segmento="cercanias").items] == ["c"]
+    assert [a.titulo for a in cliente_api.alertas(nucleo="10").items] == ["c"]
+    assert [a.titulo for a in cliente_api.alertas(tipo="retraso").items] == ["r"]
+    # Intervalo que no toca T0 → ninguna (desde/hasta, datetimes con zona, llegan bien a la API).
+    despues = T0 + timedelta(hours=1)
+    assert cliente_api.alertas(desde=despues, hasta=despues + timedelta(hours=1)).items == []
+    assert len(cliente_api.alertas(desde=T0 - timedelta(hours=1), hasta=despues).items) == 2
 
 
 def test_incidencias_vacias(cliente_api):

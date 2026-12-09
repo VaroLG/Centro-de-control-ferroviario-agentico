@@ -220,7 +220,7 @@ Tipo: **T** = test en la CI (con `falso`, sin red) · **E** = evaluación con el
 | A3 | Proveedor, modelo y tokens aparecen en cada respuesta de `/consulta` | T | |
 | A4 | Las herramientas solo usan métodos GET de `ClienteAPI` (ningún import de `storage` en `ccf.agentes`) | T | |
 | A5 | Cada herramienta, contra `TestClient`: resultado compacto (≤ ~10 elementos + "y N más"), tren con varios resultados, estación ambigua, API caída → resultado de error sin excepción | T | |
-| A5 | Filtros `codigo` y `estacion` en `/trenes` y ruta `/trenes/{id}/eventos`, con tests y documentadas en `/docs` | T | |
+| A5 | Filtros `codigo` y `estacion` en `/trenes` y ruta `/trenes/{id}/eventos`, con tests y documentadas en `/docs` | T | 2026-12-09, test_api / test_repositorio_api / test_cliente_api (codigo con zfill, estacion CodigoEstacion, 404 solo si tren desconocido) |
 | A6 | Capa 1: pregunta demasiado larga y patrones de inyección → rechazo sin llamar al LLM | T | |
 | A6 | Capa 2: los resultados de herramientas llegan al LLM delimitados y marcados como datos no confiables | T | |
 | A6 | Inyección indirecta (incidencia con texto malicioso) no cambia el comportamiento | E | |

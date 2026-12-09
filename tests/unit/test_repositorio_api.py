@@ -8,6 +8,7 @@ from ccf.detection.modelos import Alerta, EvidenciaRetraso
 from ccf.processing.modelos import (
     Estacion,
     EstadoFuente,
+    EventoRetraso,
     Incidencia,
     ObservacionFuente,
     Tren,
@@ -18,6 +19,7 @@ from ccf.storage.repositorio import (
     buscar_trenes,
     leer_alerta,
     leer_estaciones,
+    leer_eventos,
     leer_incidencias,
     leer_observaciones,
     leer_tren,
@@ -109,6 +111,48 @@ def test_leer_tren_y_sus_observaciones(motor):
         assert leer_tren(con, t.id) == t
         assert leer_tren(con, "ld-no-existe-2026-12-03") is None
         assert [o.fuente for o in leer_observaciones(con, t.id)] == ["radar", "trenalia"]
+
+
+def test_filtro_codigo_devuelve_todas_sus_fechas(motor):
+    # Mismo código, dos días (p. ej. el de anoche aún en marcha y el de hoy): el agente decide cuál quiere.
+    hoy, ayer = date(2026, 12, 3), date(2026, 12, 2)
+    with motor.begin() as con:
+        upsert(con, tablas.trenes, [tren("00622", fecha_salida=hoy), tren("00622", fecha_salida=ayer), tren("1")])
+        assert [t.fecha_salida for t in buscar_trenes(con, codigo="00622")] == [ayer, hoy]
+        # Sin ceros a la izquierda (como lo diría una persona) encuentra lo mismo: "622" → "00622".
+        assert len(buscar_trenes(con, codigo="622")) == 2
+        assert buscar_trenes(con, codigo="999") == []
+
+
+def test_filtro_estacion_es_la_proxima(motor):
+    with motor.begin() as con:
+        upsert(con, tablas.trenes, [
+            tren("1", proxima_estacion_codigo="04040"),
+            tren("2", ultima_estacion_codigo="04040"),  # ya pasó por ella: no cuenta
+        ])
+        assert [t.codigo_tren for t in buscar_trenes(con, estacion="04040")] == ["1"]
+
+
+def evento(t: Tren, tipo: str, minutos: int, **cambios) -> EventoRetraso:
+    """Evento de `t` a T0 + `minutos`."""
+    datos = {"tren_id": t.id, "codigo_tren": t.codigo_tren, "segmento": t.segmento, "tipo": tipo,
+             "ts": T0 + timedelta(minutes=minutos)}
+    datos.update(cambios)
+    return EventoRetraso(**datos)
+
+
+def test_eventos_de_un_tren_ordenados_y_desde(motor):
+    t, otro = tren("1"), tren("2")
+    eventos = [
+        evento(t, "cambio_retraso", 10, retraso_anterior_min=0, retraso_min=7),  # insertado antes, pero va después
+        evento(t, "aparece", 0, retraso_min=0),
+        evento(otro, "aparece", 5),
+    ]
+    with motor.begin() as con:
+        upsert(con, tablas.eventos_retraso, eventos)
+        assert [e.tipo for e in leer_eventos(con, t.id)] == ["aparece", "cambio_retraso"]
+        assert [e.tipo for e in leer_eventos(con, t.id, desde=T0 + timedelta(minutes=10))] == ["cambio_retraso"]
+        assert leer_eventos(con, "ld-no-existe-2026-12-03") == []
 
 
 # -------------------------------------------------------------------------------------

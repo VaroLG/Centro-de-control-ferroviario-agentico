@@ -40,7 +40,15 @@ from ccf.detection.modelos import (
 )
 from ccf.detection.referencia import Referencias
 from ccf.processing.eventos import PlanCambios
-from ccf.processing.modelos import Cancelacion, Estacion, Incidencia, ObservacionFuente, Segmento, Tren
+from ccf.processing.modelos import (
+    Cancelacion,
+    Estacion,
+    EventoRetraso,
+    Incidencia,
+    ObservacionFuente,
+    Segmento,
+    Tren,
+)
 from ccf.storage import tablas
 
 M = TypeVar("M", bound=BaseModel)
@@ -218,10 +226,14 @@ def buscar_trenes(
     segmento: Segmento | None = None,
     nucleo: str | None = None,
     retraso_min: int | None = None,
+    codigo: str | None = None,
+    estacion: str | None = None,
 ) -> list[Tren]:
     """Trenes en circulación, ordenados por id. `retraso_min`: solo los que llevan AL MENOS ese retraso.
 
     Es un filtro de VISTA (plan_fases §5): no tiene nada que ver con los umbrales de alerta.
+    `codigo` devuelve el tren de TODAS sus fechas en circulación (el de anoche y el de hoy): elige quien pregunta.
+    `estacion` = código ya normalizado (5 dígitos) de la PRÓXIMA estación, no de la última por la que pasó.
     """
     c = tablas.trenes.c
     consulta = select(tablas.trenes).order_by(c.id)
@@ -232,6 +244,12 @@ def buscar_trenes(
     if retraso_min is not None:
         # Un tren sin dato de retraso (NULL) no cumple "≥ X": en SQL, NULL >= 15 no es verdadero.
         consulta = consulta.where(c.retraso_min >= retraso_min)
+    if codigo is not None:
+        # Los códigos LD se guardan con ceros a la izquierda ("00622"), pero una persona dice "622".
+        # zfill(5) no toca los de 5 o más cifras, así que Cercanías (siempre 5) y los LD largos quedan igual.
+        consulta = consulta.where(c.codigo_tren == (codigo.zfill(5) if codigo.isdigit() else codigo))
+    if estacion is not None:
+        consulta = consulta.where(c.proxima_estacion_codigo == estacion)
     return [de_fila(Tren, f) for f in con.execute(consulta)]
 
 
@@ -246,6 +264,19 @@ def leer_observaciones(con: Connection, tren_id: str) -> list[ObservacionFuente]
     c = tablas.observaciones_fuente.c
     filas = con.execute(select(tablas.observaciones_fuente).where(c.tren_id == tren_id).order_by(c.fuente))
     return [de_fila(ObservacionFuente, f) for f in filas]
+
+
+def leer_eventos(con: Connection, tren_id: str, desde: datetime | None = None) -> list[EventoRetraso]:
+    """Historial de un tren (aparece, cambios de retraso, desaparece) por orden de hora; `desde` incluida.
+
+    Sale de `eventos_retraso`, que guarda también los trenes que ya terminaron: sirve aunque el tren ya no
+    esté en circulación. Un tren tiene pocas decenas de eventos (máx. medido: 35), así que no se pagina.
+    """
+    c = tablas.eventos_retraso.c
+    consulta = select(tablas.eventos_retraso).where(c.tren_id == tren_id).order_by(c.ts, c.id)
+    if desde is not None:
+        consulta = consulta.where(c.ts >= desde)
+    return [de_fila(EventoRetraso, f) for f in con.execute(consulta)]
 
 
 def _sin_tildes(texto: str) -> str:

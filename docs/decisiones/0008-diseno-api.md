@@ -23,8 +23,9 @@ prueba real (unas 6.000 al día).
 - `ccf/api/esquemas.py`: esquemas `...Salida` (`from_attributes`, se construyen desde el dominio) y
   `...Entrada` (`extra="forbid"`). Se reutiliza la unión `Evidencia` del dominio, que ya es el "por qué"
   estructurado de cada alerta. No sale `Tren.retraso_registrado_min`, que es interno de la histéresis.
-- Endpoints: `GET /trenes?segmento=&nucleo=&retraso_min=`, `GET /trenes/{id}` (con lo que dice cada
-  fuente), `GET /estaciones?cercanias=&q=`, `GET /incidencias?estado=&segmento=&nucleo=`,
+- Endpoints: `GET /trenes?segmento=&nucleo=&retraso_min=&codigo=&estacion=` (los dos últimos, fase 7),
+  `GET /trenes/{id}` (con lo que dice cada fuente), `GET /trenes/{id}/eventos?desde=` (historial; fase 7; 404
+  solo si ni eventos ni tren), `GET /estaciones?cercanias=&q=`, `GET /incidencias?estado=&segmento=&nucleo=`,
   `GET /alertas?estado=&segmento=&nucleo=&tipo=&severidad_min=&desde=&hasta=&limit=&offset=`,
   `GET /alertas/{id}`, `GET /umbrales`, `PUT /umbrales/{segmento}` y `GET /health`.
 - `estado` = `activas` (por defecto) | `cerradas` | `todas`, igual en alertas e incidencias.

@@ -123,13 +123,13 @@ Cierra §9: A5 (parte API).
   `ClienteAPI.alertas(estado="activas", severidad_min=None, limit=500, offset=0, segmento=None, nucleo=None, tipo=None,
   desde=None, hasta=None)`.
 
-- [ ] **Paso 1: tests que fallan** — `test_filtro_codigo_devuelve_todas_sus_fechas`, `test_filtro_estacion_es_la_proxima`,
+- [x] **Paso 1: tests que fallan** — `test_filtro_codigo_devuelve_todas_sus_fechas`, `test_filtro_estacion_es_la_proxima`,
   `test_eventos_de_un_tren_ordenados_y_desde`, `test_eventos_tren_inexistente_404`, y en el cliente
   `test_cliente_eventos_tren_none_si_404` y `test_cliente_alertas_pasa_filtros_nuevos` (con `TestClient`, como el resto).
-- [ ] **Paso 2:** ejecutar esos tests → FALLAN.
-- [ ] **Paso 3:** implementar. `/{tren_id}/eventos` convive con `/{tren_id}`; añadir al test del cliente un id con
+- [x] **Paso 2:** ejecutar esos tests → FALLAN.
+- [x] **Paso 3:** implementar. `/{tren_id}/eventos` convive con `/{tren_id}`; añadir al test del cliente un id con
   caracteres que `quote(safe="")` codifica, para comprobar que `/eventos` detrás sigue resolviendo bien.
-- [ ] **Paso 4:** `uv run pytest -q -m "not lento"` en verde (no romper la UI ni la API existentes).
+- [x] **Paso 4:** `uv run pytest -q -m "not lento"` en verde (no romper la UI ni la API existentes).
 - [ ] **Paso 5:** commit (Álvaro): `feat(api): filtros codigo/estacion y eventos de un tren`.
 
 ### Tarea 3: Guardrails deterministas, citas y glosario
