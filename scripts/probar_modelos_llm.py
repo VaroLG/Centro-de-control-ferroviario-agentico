@@ -1,4 +1,4 @@
-"""Prueba Nemotron 3 Ultra frente a Super antes de fijar el modelo por defecto (diseno_agentes A2; ADR 0012).
+"""Compara modelos LLM (Ultra frente a otros) antes de fijar el modelo por defecto (diseno_agentes A2; ADR 0012).
 
 Qué mide: para 5 preguntas fijas, si el modelo pide las herramientas correctas, cuánto tarda y cuántos tokens
 gasta. Es UNA llamada por pregunta, con un prompt provisional (los definitivos llegan con el grafo, Tarea 6):
@@ -6,7 +6,7 @@ no se ejecuta ninguna herramienta, solo se mira cuáles pide. Por eso el resulta
 
 Uso (con LLM_PROVIDER=nvidia y LLM_API_KEY en el .env):
     uv run python scripts/probar_modelos_llm.py --modelos nvidia/nemotron-3-ultra-550b-a55b \
-        nvidia/nemotron-3-super-120b-a12b --repeticiones 3
+        nvidia/nemotron-3.5-super-vl-120b-a12b --repeticiones 3
 
 Deja una fila por llamada en data/evaluacion/resultados/modelos_llm_<fecha>.csv e imprime un resumen por
 modelo. Una llamada que falla (tiempo agotado, 429 tras los reintentos) queda como fila con `error`: no corta

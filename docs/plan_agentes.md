@@ -259,8 +259,10 @@ Cierra §9: A2.
   (solo se mira qué herramientas pide); modelo por LLM_MODEL antes de crear_llm(); acierto = exactamente las
   esperadas, parcial = subconjunto (la mixta), error = fila con `error`; test con `falso` en
   tests/unit/test_probar_modelos_llm.py.
-- [ ] **Paso 3:** Álvaro lo lanza con su clave; se anota el resultado en el ADR 0012 y, si gana Super, se cambia el
+- [x] **Paso 3:** Álvaro lo lanza con su clave; se anota el resultado en el ADR 0012 y, si gana Super, se cambia el
   modelo por defecto (con su test de la Tarea 1).
+- Resultado 2026-12-09 (ADR 0012): Ultra se queda por defecto; el 3 Super da 410 y la alternativa pasa a
+  `nvidia/nemotron-3.5-super-vl-120b-a12b`; Mistral Large 4 descartado (tiempos agotados).
 - [ ] **Paso 4:** commit (Álvaro): `chore(agentes): prueba de modelos Ultra/Super`.
 
 ### Tarea 6: Grafo

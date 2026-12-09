@@ -37,7 +37,8 @@ de los guardrails. Detalle del criterio en A15.
 ### LLM
 **A1 · Proveedor y modelo [Á].** NVIDIA (build.nvidia.com, endpoint gratuito compatible con OpenAI,
 `https://integrate.api.nvidia.com/v1`) con **Nemotron 3 Ultra** (`nvidia/nemotron-3-ultra-550b-a55b`) como
-principal; **Nemotron 3 Super** (`nvidia/nemotron-3-super-120b-a12b`) como alternativa si Ultra es lento;
+principal; **Nemotron 3.5 Super VL** (`nvidia/nemotron-3.5-super-vl-120b-a12b`; el 3 Super responde 410 desde
+2026-12) como alternativa si Ultra es lento;
 **Groq** como respaldo manual; **Ollama/LM Studio** en local; **`falso`** para tests y CI.
 Por qué NVIDIA: sin tope diario de tokens publicado (~40 peticiones/min), aguanta evaluaciones; Groq limita a
 8.000 tokens/min en su capa gratuita (≈1 pregunta/min). xAI no tiene capa gratuita; Gemini gratuito usa los datos
@@ -215,7 +216,7 @@ Tipo: **T** = test en la CI (con `falso`, sin red) · **E** = evaluación con el
 | Decisión | Qué tiene que cumplirse | Tipo | Hecho |
 |---|---|---|---|
 | A1 | Proveedor y modelo salen de la configuración; no hay ningún cambio automático de proveedor en el código | T + R | T: 2026-12-09, test_agentes_llm (proveedor vacío/desconocido/sin clave → LLMNoConfigurado); R pendiente |
-| A2 | Prueba Ultra/Super lanzada y resultado anotado en el ADR 0012 antes de fijar `LLM_MODEL` por defecto | E | |
+| A2 | Prueba Ultra/Super lanzada y resultado anotado en el ADR 0012 antes de fijar `LLM_MODEL` por defecto | E | 2026-12-09, ADR 0012 (Ultra por defecto; alt. 3.5 Super VL; CSV en resultados/) |
 | A3 | `crear_llm()` da un `ChatOpenAI` con la URL correcta para cada proveedor; `falso` sirve guion con llamadas a herramientas; reintento ante 429 en el mismo modelo; proveedor vacío → 503 | T | 2026-12-09, test_agentes_llm (URL, guion, max_retries=3); el 503 queda para la Tarea 8 |
 | A3 | Proveedor, modelo y tokens aparecen en cada respuesta de `/consulta` | T | |
 | A4 | Las herramientas solo usan métodos GET de `ClienteAPI` (ningún import de `storage` en `ccf.agentes`) | T | 2026-12-09, test_agentes_no_importa_storage (líneas de import; tampoco indirectos) |

@@ -37,7 +37,7 @@ URLS: dict[str, str] = {
 
 # Modelo si LLM_MODEL está vacía. `local` no tiene: depende de lo que cada uno haya descargado.
 MODELOS_POR_DEFECTO: dict[str, str] = {
-    "nvidia": "nvidia/nemotron-3-ultra-550b-a55b",  # alternativa: nvidia/nemotron-3-super-120b-a12b (A1, A2)
+    "nvidia": "nvidia/nemotron-3-ultra-550b-a55b",  # alternativa: nvidia/nemotron-3.5-super-vl-120b-a12b (A2, ADR 0012)
     "groq": "openai/gpt-oss-120b",
 }
 

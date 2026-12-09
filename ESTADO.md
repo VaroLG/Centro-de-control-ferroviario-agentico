@@ -1,5 +1,5 @@
 # Centro de Control Ferroviario — ESTADO
-Actualizado: 2026-12-09 (fase 7 en curso: Tareas 1-4 hechas, Tarea 5 lista para lanzar)
+Actualizado: 2026-12-09 (fase 7 en curso: Tareas 1-5 hechas)
 
 ## Cómo trabajamos
 - Una conversación por fase; al cerrarla, Claude da el mensaje de arranque (plantilla en docs/plan_fases.md).
@@ -52,9 +52,9 @@ Fase 7: ejecutar docs/plan_agentes.md (cada tarea cierra filas de diseno_agentes
 Tarea 1 ✅ (2026-12-09: extra `agentes`, LLM_*/CONVERSACIONES_* en config, src/ccf/agentes/llm.py). Tarea 2 ✅ (filtros
 `codigo` con zfill(5) y `estacion`, GET /trenes/{id}/eventos, ClienteAPI.eventos_tren y filtros de alertas). Tarea 3 ✅
 (guardrails capa 1-2, citas [F]/[D] + validador, glosario siglas.yaml; T04 era una pregunta, no una sigla). Tarea 4 ✅ (agentes/herramientas.py: 7 herramientas,
-≤ 10 + total, nunca lanzan; ClienteAPI.estaciones; dobles en tests/unit/agentes_falsos.py). Tarea 5: script
-scripts/probar_modelos_llm.py listo y probado con `falso`; falta que Álvaro lo lance con su clave y anotar el
-resultado en el ADR 0012 (paso 3). Sigue la Tarea 6 (grafo), que no depende de la 5. Siempre
+≤ 10 + total, nunca lanzan; ClienteAPI.estaciones; dobles en tests/unit/agentes_falsos.py). Tarea 5 ✅ (ADR 0012:
+Ultra por defecto, 12/15 + 3 parciales, p50 4,5 s; alt. nemotron-3.5-super-vl; el 3 Super da 410). Sigue la
+Tarea 6 (grafo): la mixta necesita 2 rondas (Nemotron pide una herramienta por llamada). Siempre
 `uv sync --extra rag --extra rag-modelos --extra ui --extra agentes`.
 Fuera de la auditoría (anotado, sin hacer): `pydantic>=2.12` en pyproject (detection/modelos.py usa
 `exclude_computed_fields`, de la 2.12); el lock del buscador protege hilos, no dos procesos sobre el mismo
