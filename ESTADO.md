@@ -1,5 +1,5 @@
 # Centro de Control Ferroviario — ESTADO
-Actualizado: 2026-12-09 (auditoría ponytail subsanada; fase 7 en curso: diseño aprobado)
+Actualizado: 2026-12-09 (fase 7 en curso: Tarea 1 hecha, extra `agentes` y crear_llm())
 
 ## Cómo trabajamos
 - Una conversación por fase; al cerrarla, Claude da el mensaje de arranque (plantilla en docs/plan_fases.md).
@@ -38,7 +38,7 @@ Paréntesis cerrado: auditoría ponytail 2026-12-09 subsanada (8 de 8 puntos, un
   si no, IndiceIncompatible) y crea el buscador con lock; una sola `copiar_validado` (processing/modelos.py)
 
 ## Estado
-- 642 tests rápidos (1 necesita torch: extra `rag-modelos`) + 10 `lento` en verde (2026-12-09), ruff limpio, 4 migraciones, CI con extra `rag` y `-m "not lento"`.
+- 656 tests rápidos (1 necesita torch: extra `rag-modelos`) + 10 `lento` en verde (2026-12-09), ruff limpio, 4 migraciones, CI con extra `rag` y `-m "not lento"`.
   Tests que necesiten Streamlit: `pytest.importorskip("streamlit")` (la CI no instala `ui`).
 - Panel y API probados con datos reales (2026-12-03/04). Corpus RAG en data/knowledge_base/; Renfe/Ouigo/Iryo solo en local.
 - Pendientes menores: /stops rechazados (ya no ocultan trenes: fecha por defecto; falta la causa, ver `error=`); núcleo "45" sin traducir; núcleo con dos nombres
@@ -49,8 +49,9 @@ Paréntesis cerrado: auditoría ponytail 2026-12-09 subsanada (8 de 8 puntos, un
 
 ## Próximo paso concreto
 Fase 7: ejecutar docs/plan_agentes.md (cada tarea cierra filas de diseno_agentes §9).
-Tarea 1 (extra agentes + crear_llm); la prueba Ultra/Super es la tarea 5 (la lanza Álvaro). Siempre
-`uv sync --extra rag --extra rag-modelos --extra ui` (+ `--extra agentes` cuando exista).
+Tarea 1 ✅ (2026-12-09: extra `agentes`, LLM_*/CONVERSACIONES_* en config, src/ccf/agentes/llm.py). Sigue la
+Tarea 2 (filtros `codigo`/`estacion` en la API). La prueba Ultra/Super es la tarea 5 (la lanza Álvaro). Siempre
+`uv sync --extra rag --extra rag-modelos --extra ui --extra agentes`.
 Fuera de la auditoría (anotado, sin hacer): `pydantic>=2.12` en pyproject (detection/modelos.py usa
 `exclude_computed_fields`, de la 2.12); el lock del buscador protege hilos, no dos procesos sobre el mismo
 Qdrant embebido (API + evaluar_rag.py a la vez sigue fallando); avisos LF/CRLF al commitear en Windows
@@ -75,3 +76,5 @@ Qdrant embebido (API + evaluar_rag.py a la vez sigue fallando); avisos LF/CRLF a
 - No editar un notebook que Álvaro tenga abierto en VS Code (su Ctrl+S lo pisa): avisar y esperar.
 - `uv sync` sin un extra lo desinstala: pasar siempre todos los que se usen.
 - Git en la VM ve como modificados archivos con CRLF (no tiene autocrlf); no son cambios reales.
+- En la VM, el disco de /sessions está lleno: entorno y caché de uv en /tmp (UV_PROJECT_ENVIRONMENT=/tmp/venv-ccf,
+  UV_CACHE_DIR=/tmp/uv-cache, UV_LINK_MODE=copy); sin `rag-modelos` (torch+CUDA no cabe).

@@ -54,6 +54,13 @@ rag-modelos = [
     # su entorno llegan a download.pytorch.org (2026-12-04), por eso no se fija aquí ese índice.
     "torch>=2.2",
 ]
+# Agentes (fase 7, diseno_agentes A13; ADR 0012). Ligero (sin modelos): lo instala también la CI, que usa
+# LLM_PROVIDER=falso y no llama a ningún proveedor real.
+agentes = [
+    "langgraph>=1.3",                   # el grafo del agente: entender → herramientas → validar → responder
+    "langchain-openai>=1.8",            # ChatOpenAI con base_url: un solo cliente para NVIDIA, Groq y local (A3)
+    "langgraph-checkpoint-sqlite>=3.1", # guarda las conversaciones en data/conversaciones.db (A10)
+]
 
 [dependency-groups]
 # Solo para desarrollo: `uv sync` las instala por defecto, no entran en la imagen de producción.

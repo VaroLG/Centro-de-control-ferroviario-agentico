@@ -159,3 +159,39 @@ def rag_reordenador() -> str:
     gte-multilingual-reranker-base: misma calidad que bge-reranker-v2-m3 y 2,8 veces más rápido en CPU
     (notebook 06 §4: ~10 s frente a ~27 s por pregunta)."""
     return os.environ.get("RAG_REORDENADOR") or "Alibaba-NLP/gte-multilingual-reranker-base"
+
+
+# --- Agentes: modelo de lenguaje (ccf/agentes/llm.py, fase 7, diseno_agentes A1, A3) --------------
+def llm_proveedor() -> str:
+    """'nvidia', 'groq', 'local' o 'falso' (tests y CI), en minúsculas. "" si no está configurado.
+
+    A diferencia de EMBEDDINGS_PROVIDER, aquí NO hay valor por defecto: sin proveedor el agente no arranca
+    (/consulta responde 503). Así nunca se acaba llamando a un proveedor que nadie eligió (A3).
+    """
+    return (os.environ.get("LLM_PROVIDER") or "").strip().lower()
+
+
+def llm_modelo() -> str | None:
+    """Nombre del modelo. None = el de partida del proveedor (llm.MODELOS_POR_DEFECTO)."""
+    return os.environ.get("LLM_MODEL") or None
+
+
+def llm_api_clave() -> str | None:
+    """Clave del proveedor. Obligatoria en nvidia y groq; los servidores locales no la piden."""
+    return os.environ.get("LLM_API_KEY") or None
+
+
+def llm_base_url() -> str | None:
+    """URL que sustituye a la del proveedor (p. ej. LM Studio en :1234). None = la de llm.URLS."""
+    return os.environ.get("LLM_BASE_URL") or None
+
+
+# --- Agentes: conversaciones persistentes (diseno_agentes A10) ------------------------------------
+def conversaciones_ruta() -> str:
+    """Fichero SQLite del checkpointer de LangGraph. Separado de ccf.db; ignorado por git."""
+    return os.environ.get("CONVERSACIONES_RUTA") or "data/conversaciones.db"
+
+
+def conversaciones_retencion_dias() -> int:
+    """Días que se guarda una conversación sin uso antes de que la limpieza la borre."""
+    return int(os.environ.get("CONVERSACIONES_RETENCION_DIAS") or 7)

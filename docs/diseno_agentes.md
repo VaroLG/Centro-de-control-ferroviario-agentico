@@ -214,9 +214,9 @@ Tipo: **T** = test en la CI (con `falso`, sin red) · **E** = evaluación con el
 
 | Decisión | Qué tiene que cumplirse | Tipo | Hecho |
 |---|---|---|---|
-| A1 | Proveedor y modelo salen de la configuración; no hay ningún cambio automático de proveedor en el código | T + R | |
+| A1 | Proveedor y modelo salen de la configuración; no hay ningún cambio automático de proveedor en el código | T + R | T: 2026-12-09, test_agentes_llm (proveedor vacío/desconocido/sin clave → LLMNoConfigurado); R pendiente |
 | A2 | Prueba Ultra/Super lanzada y resultado anotado en el ADR 0012 antes de fijar `LLM_MODEL` por defecto | E | |
-| A3 | `crear_llm()` da un `ChatOpenAI` con la URL correcta para cada proveedor; `falso` sirve guion con llamadas a herramientas; reintento ante 429 en el mismo modelo; proveedor vacío → 503 | T | |
+| A3 | `crear_llm()` da un `ChatOpenAI` con la URL correcta para cada proveedor; `falso` sirve guion con llamadas a herramientas; reintento ante 429 en el mismo modelo; proveedor vacío → 503 | T | 2026-12-09, test_agentes_llm (URL, guion, max_retries=3); el 503 queda para la Tarea 8 |
 | A3 | Proveedor, modelo y tokens aparecen en cada respuesta de `/consulta` | T | |
 | A4 | Las herramientas solo usan métodos GET de `ClienteAPI` (ningún import de `storage` en `ccf.agentes`) | T | |
 | A5 | Cada herramienta, contra `TestClient`: resultado compacto (≤ ~10 elementos + "y N más"), tren con varios resultados, estación ambigua, API caída → resultado de error sin excepción | T | |
@@ -235,7 +235,7 @@ Tipo: **T** = test en la CI (con `falso`, sin red) · **E** = evaluación con el
 | A10 | `data/conversaciones.db` en `.gitignore`; se crea sola en un clon limpio | R | |
 | A11 | Esquema de entrada y salida de `/consulta`; `/consulta` declarado con `def`; `GET /conversaciones/{id}` devuelve los turnos; tiempo máximo total | T | |
 | A12 | Chat: recargar con `?conversacion=` repinta la conversación; citas con enlace; desplegable con herramientas, modelo, latencia y tokens | R | |
-| A13 | Extra `agentes` en `pyproject.toml` y en la CI; `uv sync` con todos los extras en un clon limpio | R | |
+| A13 | Extra `agentes` en `pyproject.toml` y en la CI; `uv sync` con todos los extras en un clon limpio | R | Extra y CI: 2026-12-09; falta el `uv sync` en clon limpio (Álvaro) |
 | A14 | Las métricas aparecen en `/metrics` tras una consulta (respondida, rechazada por cada capa, error) | T | |
 | A15 | Evaluación completa con el modelo elegido, resultados en `data/evaluacion/resultados/` y resumen en el ADR 0012 | E | |
 | Todas | Tests en verde, ruff limpio, ESTADO.md actualizado | R | |

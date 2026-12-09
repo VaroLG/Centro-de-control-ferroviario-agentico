@@ -19,8 +19,9 @@ jobs:
           enable-cache: true
 
       # Extra `rag`: lectores de PDF y HTML (pequeños). Los modelos no se instalan ni se descargan en CI.
+      # Extra `agentes`: LangGraph y ChatOpenAI; los tests usan el modelo falso (sin red ni clave).
       - name: Instalar dependencias (exactas, de uv.lock)
-        run: uv sync --frozen --extra rag
+        run: uv sync --frozen --extra rag --extra agentes
 
       - name: Linter (ruff, versión fijada en pyproject)
         run: uv run ruff check .

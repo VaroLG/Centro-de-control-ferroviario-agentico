@@ -71,7 +71,7 @@ Cierra §9: A1 (parte T), A3, A13 (parte).
   devuelve el propio modelo, cada respuesta lleva `usage_metadata` de 10 entrada / 5 salida),
   `limpiar_razonamiento(texto: str) -> str`, `tokens_de(mensaje: AIMessage) -> tuple[int, int]`.
 
-- [ ] **Paso 1: tests que fallan**
+- [x] **Paso 1: tests que fallan**
 ```python
 def test_nvidia_usa_su_url_y_el_modelo_por_defecto(monkeypatch):
     monkeypatch.setenv("LLM_PROVIDER", "nvidia"); monkeypatch.setenv("LLM_API_KEY", "x"); monkeypatch.delenv("LLM_MODEL", raising=False)
@@ -94,13 +94,13 @@ def test_limpiar_razonamiento():
     assert limpiar_razonamiento("<think>pienso</think>\nRespuesta [F1]") == "Respuesta [F1]"
     assert limpiar_razonamiento("Sin etiquetas") == "Sin etiquetas"
 ```
-- [ ] **Paso 2:** `uv run pytest tests/unit/test_agentes_llm.py -q` → FALLA (no existe `ccf.agentes`).
-- [ ] **Paso 3:** extra `agentes = ["langgraph>=…", "langchain-openai>=…", "langgraph-checkpoint-sqlite>=…"]` (versiones
+- [x] **Paso 2:** `uv run pytest tests/unit/test_agentes_llm.py -q` → FALLA (no existe `ccf.agentes`).
+- [x] **Paso 3:** extra `agentes = ["langgraph>=…", "langchain-openai>=…", "langgraph-checkpoint-sqlite>=…"]` (versiones
   actuales al instalar); funciones de config siguiendo el patrón existente; `crear_llm()` lee `LLM_PROVIDER` en
   minúsculas: `falso` → `ModeloFalso(guion or [])`; el resto → `ChatOpenAI(model, base_url, api_key, temperature=0,
   timeout=30, max_retries=3)`. `local` acepta `api_key` vacía (usa "no-necesaria"). Docstring del módulo: por qué una
   sola clase (A3) y el antiobjetivo del cambio silencioso.
-- [ ] **Paso 4:** tests en verde; `uv run ruff check .` limpio.
+- [x] **Paso 4:** tests en verde; `uv run ruff check .` limpio.
 - [ ] **Paso 5:** commit (Álvaro): `feat(agentes): extra agentes y capa del LLM`.
 
 ### Tarea 2: API — filtros `codigo` y `estacion`, eventos de un tren y cliente
