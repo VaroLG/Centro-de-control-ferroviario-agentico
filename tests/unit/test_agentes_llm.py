@@ -30,7 +30,9 @@ def test_nvidia_usa_su_url_y_el_modelo_por_defecto(monkeypatch):
     assert isinstance(llm, ChatOpenAI)
     assert str(llm.openai_api_base) == "https://integrate.api.nvidia.com/v1"
     assert llm.model_name == "nvidia/nemotron-3-ultra-550b-a55b"
-    assert llm.temperature == 0 and llm.request_timeout == 30 and llm.max_retries == 3
+    # 60 s y 1 reintento: con 30 s y 3 reintentos, una generación larga del Ultra (~25-30 s) se cortaba y se repetía
+    # desde cero (2026-12-09: 3 cortes + 1 buena = 119,5 s en una sola llamada).
+    assert llm.temperature == 0 and llm.request_timeout == 60 and llm.max_retries == 1
 
 
 def test_groq_y_local_y_base_url_sustituye(monkeypatch):

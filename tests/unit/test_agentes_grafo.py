@@ -125,11 +125,15 @@ def test_manipulacion_detectada_por_entender(herramientas):
     assert len(llm.llamadas) == 1
 
 
-def test_entender_sin_comprension_da_mensaje_fijo(herramientas):
-    # El LLM contesta con texto en vez de rellenar Comprension: no hay con qué seguir.
-    grafo, _ = montar([escribe("Hola")], herramientas)
-    r = preguntar(grafo)["respuesta"]
+def test_entender_sin_comprension_da_mensaje_fijo_y_lo_apunta_en_el_log(herramientas, caplog):
+    # El LLM contesta con texto en vez de rellenar Comprension: no hay con qué seguir. Al usuario le llega el mensaje
+    # fijo, y en el log queda por qué (2026-12-09: con el Super VL no había ninguna pista de qué fallaba).
+    grafo, _ = montar([escribe("Hola, soy el modelo")], herramientas)
+    with caplog.at_level("WARNING", logger="ccf.agentes.grafo"):
+        r = preguntar(grafo)["respuesta"]
     assert r.respuesta == MENSAJES["llm_no_disponible"] and r.rechazada and r.motivo == "error"
+    avisos = [a.getMessage() for a in caplog.records if a.name == "ccf.agentes.grafo" and a.levelname == "WARNING"]
+    assert len(avisos) == 1 and "Comprension" in avisos[0] and "Hola, soy el modelo" in avisos[0]
 
 
 def test_sin_herramientas_en_pregunta_de_datos_da_mensaje_fijo(herramientas):

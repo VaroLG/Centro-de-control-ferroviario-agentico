@@ -24,7 +24,9 @@ es la lista de verificación y cada tarea dice qué filas cierra.
   (alternativa `nvidia/nemotron-3-super-120b-a12b`; en Groq `openai/gpt-oss-120b`).
 - Variables: `LLM_PROVIDER`, `LLM_MODEL`, `LLM_API_KEY`, `LLM_BASE_URL` (sustituye a `LLM_LOCAL_BASE_URL`),
   `CONVERSACIONES_RUTA` (por defecto `data/conversaciones.db`), `CONVERSACIONES_RETENCION_DIAS` (por defecto `7`).
-- LLM: temperatura 0, `timeout=30` s por llamada, `max_retries=3` (reintentos de `ChatOpenAI` en el mismo modelo).
+- LLM: temperatura 0, `timeout=60` s por llamada, `max_retries=1` (reintentos de `ChatOpenAI` en el mismo modelo).
+  Eran 30 s y 3: con el Ultra una generación larga rozaba los 30 s y se repetía desde cero (2026-12-09, 119,5 s en
+  una llamada; ver src/ccf/agentes/llm.py). Las Tareas 1 y 8 ya hechas citan los valores antiguos.
 - Límites: pregunta ≤ 1.000 caracteres (capa 1); ≤ 10 elementos por herramienta + "y N más"; ≤ 2 rondas de
   herramientas; `buscar_procedimientos` ≤ 1 ejecución por pregunta; 3 turnos de contexto; 90 s por consulta.
 - Las herramientas solo usan GET de `ClienteAPI`; `ccf.agentes` no importa nada de `ccf.storage` (A4).

@@ -24,6 +24,7 @@
 from __future__ import annotations
 
 import json
+import logging
 import time
 from collections.abc import Callable
 from datetime import datetime
@@ -46,6 +47,8 @@ from ccf.agentes.llm import limpiar_razonamiento, tokens_de
 from ccf.agentes.modelos import Comprension, MotivoRechazo, RespuestaAgente, ResultadoHerramienta
 from ccf.config import llm_proveedor
 from ccf.rag.modelos import OperadorRag
+
+log = logging.getLogger(__name__)
 
 MAX_RONDAS = 2  # de herramientas (A9): la mixta con Nemotron necesita las dos (una herramienta por llamada)
 MAX_INTENTOS = 2  # de redacción (A7): el 2.º fallo del validador acaba en mensaje fijo
@@ -106,6 +109,12 @@ def construir_grafo(
         comprension: Comprension | None = salida["parsed"]  # None si no rellenó Comprension (o lo hizo mal)
         cambios: dict[str, Any] = {"comprension": comprension, "tokens": _sumar(estado, salida["raw"])}
         if comprension is None:
+            # Sin esta línea el fallo no deja rastro: el usuario ve "el modelo no responde" y el log, nada. El texto
+            # va recortado: basta para ver si el modelo contestó en prosa, en otro formato o con razonamiento.
+            log.warning(
+                "entender: el modelo no rellenó Comprension (error de lectura: %s; respondió: %.300r)",
+                salida.get("parsing_error"), salida["raw"].content,
+            )
             cambios |= {"rechazo": "error", "mensaje_fijo": "llm_no_disponible"}
         elif comprension.manipulacion:
             cambios |= {"rechazo": "entender", "mensaje_fijo": "manipulacion"}
