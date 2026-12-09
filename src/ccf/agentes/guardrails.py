@@ -94,4 +94,6 @@ MENSAJES: dict[str, str] = {
     "llm_no_disponible": "El modelo de lenguaje no responde en este momento. Inténtalo de nuevo en unos minutos.",
     "llm_no_configurado": "El asistente no está configurado (falta el proveedor del modelo de lenguaje).",
     "tiempo_agotado": "La consulta ha tardado demasiado y se ha cancelado. Inténtalo de nuevo o simplifica la pregunta.",
+    "consulta_en_marcha": "Todavía estoy terminando tu pregunta anterior de esta conversación. Espera un momento y "
+    "vuelve a preguntar, o empieza una conversación nueva.",
 }

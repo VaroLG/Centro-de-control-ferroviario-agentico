@@ -121,6 +121,19 @@ def test_tiempo_agotado():
         assert muestras(http, "ccf_agente_consultas_total")[(("resultado", "error"),)] == 1
 
 
+def test_una_consulta_a_la_vez_por_conversacion():
+    # Tras agotar el tiempo, el grafo sigue en su hilo. Si se vuelve a preguntar en la MISMA conversación antes de que
+    # acabe, no se lanza otro grafo (escribirían los dos a la vez en sus checkpoints): mensaje fijo y no se guarda.
+    with api_con_agente(grafo=GrafoLento(), tiempo_maximo_s=0.2) as (http, _):
+        assert consultar(http, "Hola", "c1").json()["respuesta"] == MENSAJES["tiempo_agotado"]
+        r = consultar(http, "¿Sigues?", "c1").json()
+        assert r["respuesta"] == MENSAJES["consulta_en_marcha"] and r["rechazada"] and r["motivo"] == "entrada"
+        # Otra conversación no espera: su grafo se lanza (y también agota el tiempo).
+        assert consultar(http, "Hola", "c2").json()["respuesta"] == MENSAJES["tiempo_agotado"]
+        time.sleep(1.2)  # el grafo de c1 ya ha acabado: la conversación queda libre otra vez
+        assert consultar(http, "Ya", "c1").json()["respuesta"] == MENSAJES["tiempo_agotado"]
+
+
 def test_llm_caido_mensaje_fijo_y_la_conversacion_sigue():
     with api_con_agente() as (http, llm):  # guion vacío: la primera llamada al LLM lanza
         r = consultar(http, "Hola", "c1").json()

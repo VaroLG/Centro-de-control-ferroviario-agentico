@@ -13,6 +13,7 @@ Añade al grafo lo que el grafo no hace por sí mismo:
 from __future__ import annotations
 
 import logging
+import threading
 import time
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass
@@ -31,7 +32,7 @@ from ccf.agentes.grafo import construir_grafo
 from ccf.agentes.guardrails import MENSAJES
 from ccf.agentes.herramientas import Herramientas
 from ccf.agentes.llm import crear_llm
-from ccf.agentes.modelos import RespuestaAgente, TurnoGuardado
+from ccf.agentes.modelos import MotivoRechazo, RespuestaAgente, TurnoGuardado
 from ccf.cliente_api import ClienteAPI
 from ccf.rag.busqueda import buscar
 
@@ -84,19 +85,35 @@ class ServicioAgente:
         self.modelo = modelo
         self.tiempo_maximo_s = tiempo_maximo_s
         self._hilos = ThreadPoolExecutor(max_workers=HILOS, thread_name_prefix="agente")
+        # Conversaciones con un grafo en marcha. Un grafo que agota el tiempo SIGUE en su hilo; si en ese rato llega
+        # otra pregunta de la misma conversación, no se lanza un segundo grafo: los dos escribirían a la vez en los
+        # checkpoints del mismo thread_id. El cerrojo hace atómico "¿está ocupada? → márcala".
+        self._en_marcha: set[str] = set()
+        self._cerrojo = threading.Lock()
 
     def consultar(self, pregunta: str, conversacion_id: str | None = None) -> Consulta:
         conversacion_id = conversacion_id or uuid4().hex
         contador = _ContadorLLM()
         configuracion = {"configurable": {"thread_id": conversacion_id}, "callbacks": [contador]}
         inicio = time.perf_counter()
-        futuro = self._hilos.submit(self.grafo.invoke, {"pregunta": pregunta}, configuracion)
+        with self._cerrojo:
+            if conversacion_id in self._en_marcha:
+                # No se guarda en la conversación: el grafo anterior aún escribe en ella.
+                return Consulta(self._fija("consulta_en_marcha", conversacion_id, inicio, motivo="entrada"), {}, 0, 0)
+            self._en_marcha.add(conversacion_id)
+        try:
+            futuro = self._hilos.submit(self.grafo.invoke, {"pregunta": pregunta}, configuracion)
+        except BaseException:  # p. ej. el pool ya cerrado al parar la API: que la conversación no quede ocupada
+            self._liberar(conversacion_id)
+            raise
         try:
             estado = futuro.result(timeout=self.tiempo_maximo_s)
         except TimeoutError:
             # No se escribe en la conversación: el grafo sigue en su hilo y los dos escribirían a la vez. Si acaba,
-            # su respuesta queda guardada (aunque el usuario no la viera).
+            # su respuesta queda guardada (aunque el usuario no la viera). Hasta entonces la conversación sigue
+            # ocupada: la libera el propio grafo al terminar (el callback se ejecuta cuando el futuro acaba).
             log.warning("Consulta %s: más de %s s, se responde con el mensaje fijo", conversacion_id, self.tiempo_maximo_s)
+            futuro.add_done_callback(lambda _: self._liberar(conversacion_id))
             respuesta = self._fija("tiempo_agotado", conversacion_id, inicio)
         except Exception:
             log.exception("Consulta %s: falló el grafo (normalmente el LLM)", conversacion_id)
@@ -104,14 +121,22 @@ class ServicioAgente:
             # Aquí el grafo ya paró: se guarda el turno con el mensaje fijo, igual que lo vio el usuario, para que el
             # repintado y los 3 turnos de contexto no se desalineen. as_node="rechazar": como si lo hubiera escrito
             # ese nodo, que acaba en END, así no queda ningún paso pendiente para la próxima pregunta.
-            self.grafo.update_state(
-                {"configurable": {"thread_id": conversacion_id}},
-                {"respuesta": respuesta, "mensajes": [mensaje_final(respuesta)]},
-                as_node="rechazar",
-            )
+            try:
+                self.grafo.update_state(
+                    {"configurable": {"thread_id": conversacion_id}},
+                    {"respuesta": respuesta, "mensajes": [mensaje_final(respuesta)]},
+                    as_node="rechazar",
+                )
+            finally:
+                self._liberar(conversacion_id)  # después de guardar: nadie más escribe mientras tanto
         else:
+            self._liberar(conversacion_id)
             return Consulta(estado["respuesta"], estado["tiempos"], contador.ok, contador.error)
         return Consulta(respuesta, {}, contador.ok, contador.error)
+
+    def _liberar(self, conversacion_id: str) -> None:
+        with self._cerrojo:
+            self._en_marcha.discard(conversacion_id)
 
     def conversacion(self, conversacion_id: str) -> list[TurnoGuardado] | None:
         return turnos_guardados(self.checkpointer, conversacion_id)
@@ -123,9 +148,9 @@ class ServicioAgente:
         if conexion is not None:
             conexion.close()
 
-    def _fija(self, clave: str, conversacion_id: str, inicio: float) -> RespuestaAgente:
+    def _fija(self, clave: str, conversacion_id: str, inicio: float, motivo: MotivoRechazo = "error") -> RespuestaAgente:
         return RespuestaAgente(
-            conversacion_id=conversacion_id, respuesta=MENSAJES[clave], rechazada=True, motivo="error",
+            conversacion_id=conversacion_id, respuesta=MENSAJES[clave], rechazada=True, motivo=motivo,
             proveedor=self.proveedor, modelo=self.modelo, latencia_ms=int((time.perf_counter() - inicio) * 1000),
         )
 
