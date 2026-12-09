@@ -34,7 +34,7 @@ from ccf.processing.desaparicion import (
     evento_desaparece,
     ha_desaparecido,
 )
-from ccf.processing.modelos import EventoRetraso, Segmento, Tren
+from ccf.processing.modelos import EventoRetraso, Segmento, Tren, copiar_validado
 
 # Histéresis del histórico (decidido 2026-12-02, notebook 02 §13). Medido: el 76 % de los cambios son de
 # ±1 min y casi nunca vaivenes (4 %): es retraso real que crece o baja de minuto en minuto. Registrar cada
@@ -52,15 +52,6 @@ class PlanCambios:
     trenes: list[Tren] = field(default_factory=list)  # filas de `trenes` a insertar o actualizar
     eventos: list[EventoRetraso] = field(default_factory=list)  # filas nuevas de `eventos_retraso`
     ids_a_borrar: list[str] = field(default_factory=list)  # trenes desaparecidos (salen de `trenes`)
-
-
-def _copiar(base: Tren, cambios: dict) -> Tren:
-    """Copia VALIDADA de `base` con `cambios` (mismo criterio que consolidacion._copiar).
-
-    model_copy(update=...) no valida: un valor erróneo pasaría sin aviso. `id` se excluye porque
-    es calculado y se recalcula solo.
-    """
-    return Tren.model_validate({**base.model_dump(exclude={"id"}), **cambios})
 
 
 def esta_vivo(tren: Tren) -> bool:
@@ -144,7 +135,7 @@ def calcular_cambios(
         else:
             tipo_evento, registrado = None, referencia  # dentro de ±1 min: no se registra
 
-        actualizado = _copiar(
+        actualizado = copiar_validado(
             tren,
             {
                 "en_marcha": esta_en_marcha(anterior, tren),
@@ -167,7 +158,7 @@ def calcular_cambios(
         if anterior.codigo_tren in descartados:
             # Llegó mal formado: conservamos el último dato bueno y lo marcamos. Si el mismo código
             # lo comparten dos trenes (Cercanías y MD), se marcan los dos: mejor que un falso desaparece.
-            plan.trenes.append(_copiar(anterior, {"dato_incompleto": True}))
+            plan.trenes.append(copiar_validado(anterior, {"dato_incompleto": True}))
             continue
 
         viajes = viajes_renfe.get(anterior.segmento)
@@ -184,7 +175,7 @@ def calcular_cambios(
             cambios: dict = {"obsoleto": True}  # se muestra con su último dato, marcado
             if cubierto:
                 cambios["visto_por_ultima_vez"] = ahora  # Renfe dice que su viaje sigue en servicio
-            plan.trenes.append(_copiar(anterior, cambios))
+            plan.trenes.append(copiar_validado(anterior, cambios))
 
     # Trenes del mismo segmento y núcleo que se dan por desaparecidos en este mismo sondeo.
     simultaneos = contar_simultaneos(perdidos)

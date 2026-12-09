@@ -37,7 +37,7 @@ from collections import defaultdict
 from collections.abc import Iterable
 from datetime import datetime, timedelta
 
-from ccf.processing.modelos import Tren
+from ccf.processing.modelos import Tren, copiar_validado
 from ccf.processing.normalizacion import distancia_m
 
 log = logging.getLogger(__name__)
@@ -114,15 +114,6 @@ def emparejar(radar: Iterable[Tren], trenalia: Iterable[Tren]) -> list[tuple[Tre
     return pares
 
 
-def _copiar(base: Tren, cambios: dict) -> Tren:
-    """Copia de `base` con `cambios`, VALIDADA de nuevo.
-
-    No se usa `base.model_copy(update=...)` porque esa copia no valida: un valor erróneo pasaría
-    sin aviso. Se excluye `id` porque es calculado (se recalcula solo).
-    """
-    return Tren.model_validate({**base.model_dump(exclude={"id"}), **cambios})
-
-
 def _solo_trenalia(trenalia: Tren) -> dict:
     """Campos exclusivos de Trenalia que traen valor (no se pisa nada con None)."""
     return {c: getattr(trenalia, c) for c in CAMPOS_SOLO_TRENALIA if getattr(trenalia, c) is not None}
@@ -154,19 +145,19 @@ def consolidar(
             cambios |= _solo_trenalia(trenalia)  # |= une diccionarios (Python 3.9+)
             if radar.velocidad_kmh is None and trenalia.velocidad_kmh is not None:
                 cambios["velocidad_kmh"] = trenalia.velocidad_kmh
-        return _copiar(radar, cambios)
+        return copiar_validado(radar, cambios)
 
     # Regla 2: respaldo. Si Radar lo marca congelado, solo si Trenalia lo ha visto moverse.
     if radar is not None and trenalia_sirve and (not radar.obsoleto or se_ha_movido(radar, trenalia)):
         cambios = {c: getattr(trenalia, c) for c in CAMPOS_VIVOS}
         cambios |= _solo_trenalia(trenalia)
         cambios |= {"fuente": "trenalia", "obsoleto": False}
-        return _copiar(radar, cambios)
+        return copiar_validado(radar, cambios)
 
     # Regla 3: solo Trenalia (en tiempo real o de horario).
     if radar is None and trenalia_ok:
-        return _copiar(trenalia, {"obsoleto": False})
+        return copiar_validado(trenalia, {"obsoleto": False})
 
     # Regla 4: nada mejor. Se prefiere Radar como base (tiene más campos estables).
     base = radar if radar is not None else trenalia
-    return _copiar(base, {"obsoleto": True})
+    return copiar_validado(base, {"obsoleto": True})

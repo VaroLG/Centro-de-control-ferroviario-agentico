@@ -17,9 +17,9 @@ from __future__ import annotations
 from collections.abc import Iterable, Mapping
 from dataclasses import dataclass, field
 from datetime import datetime, timedelta
-from typing import Any
 
 from ccf.detection.modelos import ORDEN_SEVERIDAD, Alerta
+from ccf.processing.modelos import copiar_validado
 
 GRACIA = timedelta(minutes=2)
 
@@ -34,14 +34,6 @@ class CambiosAlertas:
     nuevas: int = 0
     cerradas: int = 0
     activas: int = 0  # activas al terminar la vuelta
-
-
-def _con_cambios(alerta: Alerta, **cambios: Any) -> Alerta:
-    """Copia VALIDADA de la alerta con algunos campos cambiados.
-
-    (`model_copy(update=...)` no valida: una severidad mal escrita pasaría sin aviso.)
-    """
-    return Alerta.model_validate({**alerta.model_dump(exclude_computed_fields=True), **cambios})
 
 
 def ciclo_de_vida(activas: Mapping[Clave, Alerta], detectadas: Iterable[Alerta], ahora: datetime) -> CambiosAlertas:
@@ -60,17 +52,19 @@ def ciclo_de_vida(activas: Mapping[Clave, Alerta], detectadas: Iterable[Alerta],
             continue
         peor = max(previa.severidad_max, d.severidad, key=ORDEN_SEVERIDAD.__getitem__)
         cambios.a_guardar.append(
-            _con_cambios(
+            copiar_validado(
                 previa,
-                severidad=d.severidad,
-                severidad_max=peor,
-                titulo=d.titulo,
-                evidencia=d.evidencia,
-                segmento=d.segmento,
-                nucleo=d.nucleo,
-                trenes=d.trenes,
-                estaciones=d.estaciones,
-                ultima_vez=max(previa.ultima_vez, d.ultima_vez),  # nunca hacia atrás
+                {
+                    "severidad": d.severidad,
+                    "severidad_max": peor,
+                    "titulo": d.titulo,
+                    "evidencia": d.evidencia,
+                    "segmento": d.segmento,
+                    "nucleo": d.nucleo,
+                    "trenes": d.trenes,
+                    "estaciones": d.estaciones,
+                    "ultima_vez": max(previa.ultima_vez, d.ultima_vez),  # nunca hacia atrás
+                },
             )
         )
 
@@ -78,7 +72,7 @@ def ciclo_de_vida(activas: Mapping[Clave, Alerta], detectadas: Iterable[Alerta],
         if clave in vistas:
             continue
         if ahora - alerta.ultima_vez >= GRACIA:
-            cambios.a_guardar.append(_con_cambios(alerta, cerrada_en=max(ahora, alerta.ultima_vez)))
+            cambios.a_guardar.append(copiar_validado(alerta, {"cerrada_en": max(ahora, alerta.ultima_vez)}))
             cambios.cerradas += 1
         # si no, sigue activa sin cambios: no hace falta guardarla
 

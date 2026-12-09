@@ -3,6 +3,7 @@
 from datetime import UTC, date, datetime, timedelta
 
 import pytest
+from pydantic import computed_field
 
 from ccf.processing.consolidacion import consolidar, emparejar, es_el_mismo_tren, es_reciente
 from ccf.processing.modelos import Tren
@@ -47,6 +48,27 @@ def test_regla_1_manda_radar_y_trenalia_enriquece():
     assert t.operador == "Renfe" and t.rumbo == 45  # lo que solo tiene Trenalia
     assert t.velocidad_kmh == 90  # Radar no la daba: se completa
     assert t.segmento == "cercanias" and t.id == "cercanias-15030-2026-12-02"  # segmento e id de Radar
+
+
+
+class TrenConOtroCalculado(Tren):
+    """Tren con un campo calculado más, como si mañana se añadiera uno al modelo."""
+
+    @computed_field
+    @property
+    def retraso_h(self) -> float:
+        return (self.retraso_min or 0) / 60
+
+
+def test_un_campo_calculado_nuevo_no_rompe_la_consolidacion():
+    """Auditoría 2026-12-09, punto 6: la copia validada debe excluir TODOS los campos calculados.
+
+    Si solo excluyera `id`, el nuevo llegaría a model_validate y extra="forbid" lo rechazaría:
+    fallarían todas las vueltas del sondeo y no se guardaría nada.
+    """
+    base = TrenConOtroCalculado(**radar(10).model_dump(exclude={"id"}))
+    t = consolidar(base, trenalia(5), ahora=AHORA)
+    assert t.operador == "Renfe" and t.retraso_h == pytest.approx(22 / 60)
 
 
 def test_regla_1_no_pisa_la_velocidad_de_radar():

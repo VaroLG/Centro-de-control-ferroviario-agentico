@@ -16,7 +16,7 @@ from collections.abc import Iterable
 from datetime import datetime, timedelta
 
 from ccf.detection.modelos import Alerta, EvidenciaSaltoPosicion
-from ccf.processing.modelos import Tren
+from ccf.processing.modelos import Tren, copiar_validado
 
 VELOCIDAD_MAX_KMH = 420
 SALTO_MIN_KM = 20
@@ -52,6 +52,6 @@ def saltos_que_siguen(activas: Iterable[Alerta], ahora: datetime) -> list[Alerta
     for a in activas:
         ev = a.evidencia
         if isinstance(ev, EvidenciaSaltoPosicion) and ahora - ev.ts_hasta < MEMORIA:
-            siguen.append(Alerta.model_validate({**a.model_dump(exclude_computed_fields=True), "ultima_vez": ahora}))
+            siguen.append(copiar_validado(a, {"ultima_vez": ahora}))
     return siguen
 

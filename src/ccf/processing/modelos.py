@@ -18,7 +18,7 @@ Las tablas de `storage/` (SQLAlchemy) se construirán a partir de estos modelos.
 from __future__ import annotations
 
 from datetime import UTC, date, datetime
-from typing import Annotated, Literal
+from typing import Annotated, Any, Literal, TypeVar
 
 from pydantic import (
     AfterValidator,
@@ -100,6 +100,18 @@ class ModeloDominio(BaseModel):
         # Valida también al modificar un campo (tren.lat = 200 -> error), no solo al crear el objeto.
         validate_assignment=True,
     )
+
+
+M = TypeVar("M", bound=BaseModel)
+
+
+def copiar_validado(base: M, cambios: dict[str, Any]) -> M:
+    """Copia de `base` con `cambios`, VALIDADA de nuevo (la única del proyecto: auditoría 2026-12-09, punto 6).
+
+    `model_copy(update=...)` no valida: un valor erróneo pasaría sin aviso. Se excluyen TODOS los campos
+    calculados (se recalculan solos): con extra="forbid", uno que se colara haría fallar la copia.
+    """
+    return type(base).model_validate({**base.model_dump(exclude=set(type(base).model_computed_fields)), **cambios})
 
 
 # =====================================================================================

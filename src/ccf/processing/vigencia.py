@@ -24,22 +24,9 @@ from __future__ import annotations
 
 from collections import defaultdict
 from collections.abc import Iterable, Mapping
-from typing import TypeVar
 
-from pydantic import BaseModel
-
-from ccf.processing.modelos import Cancelacion, Incidencia, Segmento, Tren
+from ccf.processing.modelos import Cancelacion, Incidencia, Segmento, Tren, copiar_validado
 from ccf.processing.validacion import Resultado
-
-M = TypeVar("M", bound=BaseModel)
-
-
-def _copiar(base: M, cambios: dict) -> M:
-    """Copia VALIDADA (model_copy no valida). Se excluyen los campos calculados, que se recalculan."""
-    return type(base).model_validate(
-        {**base.model_dump(exclude=set(type(base).model_computed_fields)), **cambios}
-    )
-
 
 # =====================================================================================
 # Cancelaciones
@@ -91,13 +78,13 @@ def plan_cancelaciones(
             if len(candidatos) == 1:
                 cambios["tren_id"] = candidatos[0].id
                 cambios["codigo_tren"] = nueva.codigo_tren or candidatos[0].codigo_tren
-            salida.append(_copiar(nueva, cambios) if cambios else nueva)
+            salida.append(copiar_validado(nueva, cambios) if cambios else nueva)
 
         if resultado.descartados:
             continue  # con descartes no se sabe si "falta" o "llegó roto": no se marca ninguna ausencia
         for g in guardadas.values():
             if g.segmento == segmento and g.vigente and g.id not in ids_actuales:
-                salida.append(_copiar(g, {"vigente": False}))
+                salida.append(copiar_validado(g, {"vigente": False}))
     return salida
 
 
@@ -124,7 +111,7 @@ def plan_incidencias(
         return salida
     ids_actuales = {i.id for i in resultado.validos}
     salida += [
-        _copiar(g, {"activa": False})
+        copiar_validado(g, {"activa": False})
         for g in guardadas.values()
         if g.activa and g.id not in ids_actuales
     ]

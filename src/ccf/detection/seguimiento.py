@@ -18,7 +18,7 @@ from collections.abc import Iterable, Mapping
 from datetime import datetime, timedelta
 
 from ccf.detection.modelos import Alerta, EvidenciaFalloFuente, EvidenciaPerdidaSeguimiento
-from ccf.processing.modelos import EventoRetraso, Tren
+from ccf.processing.modelos import EventoRetraso, Tren, copiar_validado
 
 HUECO_MIN = 10  # notebook 03 §5c: las desapariciones normales quedan por debajo; los huecos, muy por encima
 # notebook 03 §5a: los trenes que vuelven lo hacen todos en menos de 17 min -> 20 min con margen.
@@ -84,7 +84,7 @@ def siguen_activas(activas: Iterable[Alerta], trenes: Iterable[Tren], ahora: dat
         else:
             continue  # otros tipos: los vuelve a detectar su propia regla
         if vigente:
-            siguen.append(Alerta.model_validate({**a.model_dump(exclude_computed_fields=True), "ultima_vez": ahora}))
+            siguen.append(copiar_validado(a, {"ultima_vez": ahora}))
     return siguen
 
 
