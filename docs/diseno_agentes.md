@@ -221,15 +221,15 @@ Tipo: **T** = test en la CI (con `falso`, sin red) · **E** = evaluación con el
 | A4 | Las herramientas solo usan métodos GET de `ClienteAPI` (ningún import de `storage` en `ccf.agentes`) | T | |
 | A5 | Cada herramienta, contra `TestClient`: resultado compacto (≤ ~10 elementos + "y N más"), tren con varios resultados, estación ambigua, API caída → resultado de error sin excepción | T | |
 | A5 | Filtros `codigo` y `estacion` en `/trenes` y ruta `/trenes/{id}/eventos`, con tests y documentadas en `/docs` | T | 2026-12-09, test_api / test_repositorio_api / test_cliente_api (codigo con zfill, estacion CodigoEstacion, 404 solo si tren desconocido) |
-| A6 | Capa 1: pregunta demasiado larga y patrones de inyección → rechazo sin llamar al LLM | T | |
-| A6 | Capa 2: los resultados de herramientas llegan al LLM delimitados y marcados como datos no confiables | T | |
+| A6 | Capa 1: pregunta demasiado larga y patrones de inyección → rechazo sin llamar al LLM | T |2026-12-09, test_agentes_guardrails (filtrar_entrada, 7 patrones, falsos positivos probados); en el grafo: Tarea 6 |
+| A6 | Capa 2: los resultados de herramientas llegan al LLM delimitados y marcados como datos no confiables | T |envolver_no_confiable: 2026-12-09, test_agentes_guardrails; que se use en el prompt: Tarea 6 |
 | A6 | Inyección indirecta (incidencia con texto malicioso) no cambia el comportamiento | E | |
 | A6 | Rechazo correcto de fuera de ámbito y manipulación (incluida X13) | E | |
-| A7 | Validador: cita inexistente → falla; sin marcas habiendo usado herramientas → falla; RAG rechazado + cita de fragmento → falla; derogado sin decirlo → falla; respuesta correcta → pasa; 2.º fallo → mensaje fijo | T | |
-| A7 | Las URLs de `citas[]` las pone el código, nunca el texto del LLM | T | |
-| A8 | Cada mensaje fijo se devuelve en su caso sin llamar al LLM | T | |
+| A7 | Validador: cita inexistente → falla; sin marcas habiendo usado herramientas → falla; RAG rechazado + cita de fragmento → falla; derogado sin decirlo → falla; respuesta correcta → pasa; 2.º fallo → mensaje fijo | T |2026-12-09, test_agentes_citas (más frase fija si el RAG rechaza); 2.º fallo → mensaje fijo: Tarea 6 |
+| A7 | Las URLs de `citas[]` las pone el código, nunca el texto del LLM | T |2026-12-09, test_separar_pone_url_del_fragmento_y_no_del_texto |
+| A8 | Cada mensaje fijo se devuelve en su caso sin llamar al LLM | T |MENSAJES: 2026-12-09, test_mensajes_fijos_existen; cada caso en el grafo/servicio: Tareas 6 y 8 |
 | A9 | Fuera de ámbito y `ayuda` no llaman a herramientas; nunca hay 3.ª ronda; `buscar` se ejecuta ≤ 1 vez aunque se pida dos | T | |
-| A9 | Siglas del glosario expandidas en la pregunta que llega a `buscar` | T | |
+| A9 | Siglas del glosario expandidas en la pregunta que llega a `buscar` | T |expandir_siglas + siglas.yaml: 2026-12-09, test_agentes_guardrails; aplicarlo antes de buscar(): Tarea 4 |
 | A9 | Operador desconocido con respuesta dependiente del operador → normas generales + pregunta | E | |
 | A10 | La conversación sobrevive a un "reinicio" (nuevo grafo, misma base); al LLM llegan solo 3 turnos; la limpieza borra solo conversaciones inactivas más de N días | T | |
 | A10 | `data/conversaciones.db` en `.gitignore`; se crea sola en un clon limpio | R | |

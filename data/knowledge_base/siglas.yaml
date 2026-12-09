@@ -1,0 +1,14 @@
+# Siglas que el agente expande antes de buscar en los documentos (src/ccf/agentes/glosario.py; diseno_agentes A9).
+# Formas largas tomadas del propio corpus para que coincidan con su vocabulario: las del RCF (BOE-A-2015-8042,
+# relación de siglas) y, para ASFA y ADIF, la forma desarrollada que aparece en el texto. ERTMS y ETCS: nombre en español.
+# Este archivo NO se indexa (el índice solo lee los 7 documentos de src/ccf/rag/catalogo.py).
+LTV: limitación temporal de velocidad
+CTC: control de tráfico centralizado
+ASFA: anuncio de señales y frenado automático
+ERTMS: sistema europeo de gestión del tráfico ferroviario
+ETCS: sistema europeo de control de trenes
+BAB: bloqueo automático de vía banalizada
+BAU: bloqueo automático de vía única
+ADIF: Administrador de Infraestructuras Ferroviarias
+RCF: Reglamento de Circulación Ferroviaria
+LSF: Ley del Sector Ferroviario

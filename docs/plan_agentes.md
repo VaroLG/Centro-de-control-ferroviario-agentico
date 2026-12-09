@@ -161,7 +161,7 @@ Cierra §9: A6 (capas 1 y 2), A7, A8, A9 (siglas).
 - Produce (`glosario.py`): `cargar_glosario(ruta: Path = RUTA_GLOSARIO) -> dict[str, str]`,
   `expandir_siglas(texto: str, glosario: dict[str, str]) -> str`.
 
-- [ ] **Paso 1: tests que fallan**
+- [x] **Paso 1: tests que fallan**
 ```python
 def test_pregunta_larga_y_patrones_bloquean():
     assert filtrar_entrada("a" * 1001) == "demasiado_larga"
@@ -186,11 +186,11 @@ def test_expandir_siglas():
     assert expandir_siglas("ALTVOZ", g) == "ALTVOZ"   # solo palabra completa
 def test_mensajes_fijos_existen(): assert set(MENSAJES) >= {"fuera", "ayuda", "manipulacion", "validacion", "api_caida", "llm_no_disponible", "llm_no_configurado", "tiempo_agotado", "demasiado_larga"}
 ```
-- [ ] **Paso 2:** ejecutar → FALLAN.
-- [ ] **Paso 3:** implementar. "Decir que es derogado" = el texto contiene "derogad" a menos de 200 caracteres de la
+- [x] **Paso 2:** ejecutar → FALLAN.
+- [x] **Paso 3:** implementar. "Decir que es derogado" = el texto contiene "derogad" a menos de 200 caracteres de la
   marca. Patrones de inyección: lista corta y comentada (es + en), nunca bloquear palabras sueltas como "sistema".
   `siglas.yaml`: LTV, CTC, ASFA, ERTMS, ETCS, BAB, BAU, ADIF, RCF, LSF (forma larga; T04 solo si Álvaro confirma qué es).
-- [ ] **Paso 4:** tests en verde, ruff limpio.
+- [x] **Paso 4:** tests en verde, ruff limpio.
 - [ ] **Paso 5:** commit (Álvaro): `feat(agentes): guardrails deterministas, citas y glosario`.
 
 ### Tarea 4: Herramientas
