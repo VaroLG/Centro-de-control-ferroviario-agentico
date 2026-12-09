@@ -423,8 +423,8 @@ def cancelaciones_desde_feed(feed: FeedTripUpdates, *, segmento: Segmento, ts_in
     - segmento: lo decide quien llama según el feed (trip_updates_LD -> "ld"; trip_updates -> "cercanias").
     - fecha_salida = día (Madrid) del timestamp del feed, en LD y en Cercanías (decisión 2026-12-02:
       la fecha del tripId LD no es la del tren). Si el tren está en Radar, `tren_id` enlaza con él.
-    - primera_vez_vista = ts_ingesta: al guardar, storage conserva la más antigua (no la sobrescribe).
-    - vigente = True: está en el feed ahora. Storage marca False las que dejen de aparecer.
+    - primera_vez_vista = ts_ingesta: vigencia.plan_cancelaciones conserva la más antigua (no la sobrescribe).
+    - vigente = True: está en el feed ahora. vigencia.plan_cancelaciones marca False las que dejen de aparecer.
     """
     ts_fuente = datetime.fromtimestamp(feed.header.timestamp, tz=UTC)  # epoch en SEGUNDOS
     fecha = dia_en_madrid(ts_fuente)

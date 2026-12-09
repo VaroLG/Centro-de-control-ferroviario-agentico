@@ -80,19 +80,6 @@ def test_upsert_inserta_y_luego_actualiza(motor):
         assert leer_trenes(con)[tren(T0).id].retraso_min == 9
 
 
-def test_upsert_respeta_no_actualizar(motor):
-    with motor.begin() as con:
-        upsert(con, tablas.trenes, [tren(T0)])
-        upsert(
-            con,
-            tablas.trenes,
-            [tren(T0, retraso_min=9, producto="Alvia")],
-            no_actualizar=["producto"],
-        )
-        guardado = leer_trenes(con)[tren(T0).id]
-    assert (guardado.retraso_min, guardado.producto) == (9, "AVE")
-
-
 def test_upsert_sin_filas_no_hace_nada(motor):
     with motor.begin() as con:
         assert upsert(con, tablas.trenes, []) == 0

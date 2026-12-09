@@ -22,7 +22,7 @@ ven siempre un sondeo completo.
 from __future__ import annotations
 
 import unicodedata
-from collections.abc import Iterable, Sequence
+from collections.abc import Iterable
 from datetime import datetime
 from typing import Any, Literal, TypeVar
 
@@ -86,31 +86,21 @@ def _insert_del_dialecto(con: Connection, tabla: Table) -> Any:
     raise NotImplementedError(f"upsert no soportado en {con.dialect.name}")
 
 
-def upsert(
-    con: Connection,
-    tabla: Table,
-    modelos: Iterable[BaseModel],
-    *,
-    no_actualizar: Sequence[str] = (),
-) -> int:
+def upsert(con: Connection, tabla: Table, modelos: Iterable[BaseModel]) -> int:
     """Inserta cada fila o, si su clave primaria ya existe, la actualiza. Devuelve cuántas filas.
 
     SQL generado (SQLite y PostgreSQL):
         INSERT INTO trenes (...) VALUES (...)
         ON CONFLICT (id) DO UPDATE SET retraso_min = excluded.retraso_min, ...
-    `excluded` es la fila que se intentaba insertar. `no_actualizar`: columnas que se quedan con el
-    valor ya guardado (p. ej. `primera_vez_vista` de una cancelación).
+    `excluded` es la fila que se intentaba insertar. Se actualizan todas las columnas salvo la clave:
+    lo que deba conservarse (p. ej. `primera_vez_vista`) lo decide el plan antes (processing/vigencia.py).
     """
     filas = [a_fila(m) for m in modelos]
     if not filas:
         return 0  # un INSERT sin filas es un error en SQL
     clave = [c.name for c in tabla.primary_key.columns]
     stmt = _insert_del_dialecto(con, tabla)
-    actualizar = {
-        c.name: stmt.excluded[c.name]
-        for c in tabla.columns
-        if c.name not in clave and c.name not in no_actualizar
-    }
+    actualizar = {c.name: stmt.excluded[c.name] for c in tabla.columns if c.name not in clave}
     stmt = stmt.on_conflict_do_update(index_elements=clave, set_=actualizar)
     # Pasar una LISTA de filas = "executemany": SQLAlchemy las agrupa en lotes eficientes
     # (y respeta el límite de parámetros por sentencia de SQLite).
