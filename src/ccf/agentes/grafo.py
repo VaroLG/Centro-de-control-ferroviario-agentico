@@ -18,7 +18,7 @@
 - rechazar: devuelve el mensaje fijo del caso. También la presentación de `ayuda`, que no es un rechazo.
 
 `mensajes` es lo único que se acumula entre turnos (pregunta y respuesta final de cada uno): es lo que ve
-`entender` de la conversación, y lo que la Tarea 7 devolverá en GET /conversaciones/{id}.
+`entender` de la conversación, y lo que la Tarea 8 devolverá en GET /conversaciones/{id}.
 """
 
 from __future__ import annotations
@@ -183,7 +183,11 @@ def construir_grafo(
             tokens_salida=salida,
             **campos,
         )
-        return {"respuesta": respuesta, "mensajes": [AIMessage(texto)]}
+        # La respuesta viaja también en el mensaje: así queda guardada en la conversación y GET
+        # /conversaciones/{id} repinta cada turno con sus citas. Como dict JSON, que es como vuelve del
+        # checkpointer (ChatOpenAI no manda additional_kwargs al proveedor: no gasta tokens).
+        final = AIMessage(texto, additional_kwargs={"respuesta": respuesta.model_dump(mode="json")})
+        return {"respuesta": respuesta, "mensajes": [final]}
 
     # ----------------------------------------------------------------------------------------------
     # Aristas. Cada función de enrutado mira el estado tras el nodo y dice cuál va después.

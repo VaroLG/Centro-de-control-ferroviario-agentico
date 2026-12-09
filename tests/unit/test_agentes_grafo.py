@@ -4,7 +4,7 @@ Todo sin red:
 - El LLM es `ModeloFalso`: cada mensaje del guion es la respuesta a UNA llamada, en orden. En una consulta
   normal el orden es: entender → planificar (una por ronda) → redactar (una por intento).
 - Las herramientas son las REALES contra la API en memoria (agentes_falsos.py); el RAG es `BuscadorFalso`.
-- Las conversaciones viven en un checkpointer en memoria (la Tarea 7 lo cambia por SQLite).
+- Las conversaciones viven en un checkpointer en memoria (SQLite se prueba en test_agentes_conversaciones.py).
 
 Cómo se lee un guion:
     entiende(...)  → lo que devuelve `entender` (Comprension, por llamada a función)

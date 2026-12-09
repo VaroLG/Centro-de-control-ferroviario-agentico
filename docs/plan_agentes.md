@@ -331,7 +331,7 @@ Cierra §9: A10 (parte T y R).
   (`TurnoGuardado(pregunta: str, respuesta: RespuestaAgente)`; la `RespuestaAgente` de cada turno se guarda en
   `additional_kwargs["respuesta"]` del `AIMessage` final — hacerlo en el nodo final del grafo de la Tarea 6).
 
-- [ ] **Paso 1: tests que fallan**
+- [x] **Paso 1: tests que fallan** (+ `test_pregunta_sin_respuesta_se_omite`; el de .gitignore usa `git check-ignore`)
 ```python
 def test_sobrevive_a_reiniciar(tmp_path):  # grafo 1 responde; se cierra; grafo 2 con abrir_checkpointer(misma ruta) ve 1 turno
 def test_al_llm_llegan_tres_turnos(): ...  # 5 turnos previos → el prompt de entender contiene solo las 3 últimas preguntas
@@ -340,11 +340,15 @@ def test_turnos_guardados_none_si_no_existe(tmp_path): ...
 def test_conversaciones_db_ignorada():
     assert "data/conversaciones.db" in Path(".gitignore").read_text(encoding="utf-8")
 ```
-- [ ] **Paso 2:** ejecutar → FALLAN.
-- [ ] **Paso 3:** implementar (comprobar en la versión instalada el método para borrar un hilo del checkpointer;
+- [x] **Paso 2:** ejecutar → FALLAN.
+- [x] **Paso 3:** implementar (comprobar en la versión instalada el método para borrar un hilo del checkpointer;
   si no lo hay, borrar por `thread_id` en las tablas del `SqliteSaver`, con un comentario que lo explique).
-- [ ] **Paso 4:** tests en verde, ruff limpio.
-- [ ] **Paso 5:** commit (Álvaro): `feat(agentes): conversaciones persistentes con limpieza`.
+  Hecho (2026-12-09): `delete_thread` existe en `BaseCheckpointSaver` (checkpoint-sqlite 3.1.3), sin SQL a mano;
+  última actividad = `ts` más reciente de `checkpointer.list(None)` (vale para memoria, SQLite y Postgres);
+  `.gitignore` sin tocar (`data/*.db` y `data/*.db-wal` ya la cubren); la `RespuestaAgente` va como dict JSON
+  (así vuelve del checkpointer) y se reconstruye con `model_validate`; una pregunta sin respuesta final se omite.
+- [x] **Paso 4:** tests en verde, ruff limpio.
+- [x] **Paso 5:** commit (Álvaro): `feat(agentes): conversaciones persistentes con limpieza`.
 
 ### Tarea 8: Servicio, `/consulta`, `/conversaciones` y métricas
 Cierra §9: A3 (503 y datos en la respuesta), A11, A14.

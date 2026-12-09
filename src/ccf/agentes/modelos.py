@@ -79,3 +79,10 @@ class RespuestaAgente(ModeloDominio):
     latencia_ms: int
     tokens_entrada: int = 0
     tokens_salida: int = 0
+
+
+class TurnoGuardado(ModeloDominio):
+    """Un turno de una conversación guardada (GET /conversaciones/{id}, Tarea 8): para repintar el chat."""
+
+    pregunta: str
+    respuesta: RespuestaAgente

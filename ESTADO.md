@@ -1,5 +1,5 @@
 # Centro de Control Ferroviario — ESTADO
-Actualizado: 2026-12-09 (fase 7 en curso: Tareas 1-6 hechas)
+Actualizado: 2026-12-09 (fase 7 en curso: Tareas 1-7 hechas)
 
 ## Cómo trabajamos
 - Una conversación por fase; al cerrarla, Claude da el mensaje de arranque (plantilla en docs/plan_fases.md).
@@ -38,7 +38,7 @@ Paréntesis cerrado: auditoría ponytail 2026-12-09 subsanada (8 de 8 puntos, un
   si no, IndiceIncompatible) y crea el buscador con lock; una sola `copiar_validado` (processing/modelos.py)
 
 ## Estado
-- 748 tests rápidos (1 necesita torch: extra `rag-modelos`) + 10 `lento` en verde (2026-12-09), ruff limpio, 4 migraciones, CI con extra `rag` y `-m "not lento"`.
+- 754 tests rápidos (1 necesita torch: extra `rag-modelos`) + 10 `lento` en verde (2026-12-09), ruff limpio, 4 migraciones, CI con extra `rag` y `-m "not lento"`.
   Tests que necesiten Streamlit: `pytest.importorskip("streamlit")` (la CI no instala `ui`).
 - Panel y API probados con datos reales (2026-12-03/04). Corpus RAG en data/knowledge_base/; Renfe/Ouigo/Iryo solo en local.
 - Pendientes menores: /stops rechazados (ya no ocultan trenes: fecha por defecto; falta la causa, ver `error=`); núcleo "45" sin traducir; núcleo con dos nombres
@@ -56,7 +56,9 @@ Tarea 1 ✅ (2026-12-09: extra `agentes`, LLM_*/CONVERSACIONES_* en config, src/
 Ultra por defecto, 12/15 + 3 parciales, p50 4,5 s; alt. nemotron-3.5-super-vl; el 3 Super da 410). Tarea 6 ✅ (agentes/grafo.py, prompts.py,
 conversaciones.ultimos_turnos: planificar ve los resultados reconstruidos y envueltos; sin herramientas en datos/
 documentos → mensaje fijo; RespuestaAgente la monta el grafo; operador: usuario > tren, buscar la última de la
-ronda; tras 2 rondas no se vuelve a planificar). Sigue la Tarea 7 (conversaciones en SQLite). Siempre
+ronda; tras 2 rondas no se vuelve a planificar). Tarea 7 ✅ (conversaciones.py: abrir_checkpointer, turnos_guardados,
+limpiar_inactivas con `delete_thread` de la API común; RespuestaAgente como dict en additional_kwargs del AIMessage final;
+.gitignore ya la cubría con data/*.db). Sigue la Tarea 8 (servicio, /consulta, /conversaciones, métricas). Siempre
 `uv sync --extra rag --extra rag-modelos --extra ui --extra agentes`.
 Fuera de la auditoría (anotado, sin hacer): `pydantic>=2.12` en pyproject (detection/modelos.py usa
 `exclude_computed_fields`, de la 2.12); el lock del buscador protege hilos, no dos procesos sobre el mismo

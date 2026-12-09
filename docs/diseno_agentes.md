@@ -232,8 +232,8 @@ Tipo: **T** = test en la CI (con `falso`, sin red) · **E** = evaluación con el
 | A9 | Fuera de ámbito y `ayuda` no llaman a herramientas; nunca hay 3.ª ronda; `buscar` se ejecuta ≤ 1 vez aunque se pida dos | T | 2026-12-09, test_agentes_grafo (fuera/ayuda, nunca_tercera_ronda, buscar_una_sola_vez) |
 | A9 | Siglas del glosario expandidas en la pregunta que llega a `buscar` | T |expandir_siglas + siglas.yaml: 2026-12-09, test_agentes_guardrails; antes de buscar(): 2026-12-09, test_buscar_expande_siglas_y_pasa_operador; en el grafo: test_siglas_expandidas_llegan_a_buscar |
 | A9 | Operador desconocido con respuesta dependiente del operador → normas generales + pregunta | E | |
-| A10 | La conversación sobrevive a un "reinicio" (nuevo grafo, misma base); al LLM llegan solo 3 turnos; la limpieza borra solo conversaciones inactivas más de N días | T | |
-| A10 | `data/conversaciones.db` en `.gitignore`; se crea sola en un clon limpio | R | |
+| A10 | La conversación sobrevive a un "reinicio" (nuevo grafo, misma base); al LLM llegan solo 3 turnos; la limpieza borra solo conversaciones inactivas más de N días | T | 2026-12-09, test_agentes_conversaciones (sobrevive_a_reiniciar, al_llm_llegan_tres_turnos, limpieza_solo_inactivas); la limpieza al arrancar la API: Tarea 8 |
+| A10 | `data/conversaciones.db` en `.gitignore`; se crea sola en un clon limpio | R | Ignorada (`data/*.db`): 2026-12-09, test_conversaciones_db_ignorada; abrir_checkpointer crea la carpeta (test_sobrevive_a_reiniciar); falta probarlo en un clon limpio con la API (Tarea 8) |
 | A11 | Esquema de entrada y salida de `/consulta`; `/consulta` declarado con `def`; `GET /conversaciones/{id}` devuelve los turnos; tiempo máximo total | T | |
 | A12 | Chat: recargar con `?conversacion=` repinta la conversación; citas con enlace; desplegable con herramientas, modelo, latencia y tokens | R | |
 | A13 | Extra `agentes` en `pyproject.toml` y en la CI; `uv sync` con todos los extras en un clon limpio | R | Extra y CI: 2026-12-09; falta el `uv sync` en clon limpio (Álvaro) |

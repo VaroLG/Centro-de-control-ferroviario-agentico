@@ -1,11 +1,27 @@
 """Conversaciones del agente (docs/diseno_agentes.md A10).
 
-De momento solo el recorte del contexto que ve el LLM; la Tarea 7 añade el guardado en SQLite y la limpieza.
+Se guardan con el checkpointer de LangGraph: cada conversación es un *hilo* (thread_id = conversacion_id) y cada
+paso del grafo deja en él un *checkpoint* con el estado completo. Al invocar el grafo con el mismo thread_id,
+LangGraph carga el último checkpoint y sigue desde ahí: así "recuerda" la conversación.
+
+- `abrir_checkpointer`: el SqliteSaver de data/conversaciones.db (separada de ccf.db, A10).
+- `ultimos_turnos`: lo poco que ve el LLM de esa conversación (3 turnos).
+- `turnos_guardados`: la conversación entera, para que la UI repinte el chat (GET /conversaciones/{id}, Tarea 8).
+- `limpiar_inactivas`: al arrancar la API borra las conversaciones sin uso en N días.
 """
 
 from __future__ import annotations
 
-from langchain_core.messages import AnyMessage
+import sqlite3
+from datetime import datetime, timedelta
+from itertools import pairwise
+from pathlib import Path
+
+from langchain_core.messages import AIMessage, AnyMessage, HumanMessage
+from langgraph.checkpoint.base import BaseCheckpointSaver
+from langgraph.checkpoint.sqlite import SqliteSaver
+
+from ccf.agentes.modelos import RespuestaAgente, TurnoGuardado
 
 TURNOS_CONTEXTO = 3  # A10: el LLM ve los 3 últimos turnos; más contexto = más tokens y más latencia
 
@@ -14,3 +30,44 @@ def ultimos_turnos(mensajes: list[AnyMessage], n: int = TURNOS_CONTEXTO) -> list
     """Los últimos n turnos de la conversación. Un turno = pregunta + respuesta final = 2 mensajes, porque
     `mensajes` solo guarda eso (lo intermedio de cada consulta no se acumula)."""
     return mensajes[-2 * n:] if n > 0 else []  # ojo: mensajes[-0:] devolvería TODA la lista
+
+
+def abrir_checkpointer(ruta: str) -> SqliteSaver:
+    """Abre (o crea) la base de conversaciones; las tablas las crea SqliteSaver al primer uso (sin Alembic).
+    Quien la abre la cierra con `checkpointer.conn.close()`."""
+    Path(ruta).parent.mkdir(parents=True, exist_ok=True)  # en un clon limpio la carpeta puede no existir
+    # check_same_thread=False: FastAPI atiende cada petición `def` en un hilo distinto y todas comparten esta
+    # conexión. Es seguro porque SqliteSaver ya pasa cada operación por su propio lock.
+    return SqliteSaver(sqlite3.connect(ruta, check_same_thread=False))
+
+
+def turnos_guardados(checkpointer: BaseCheckpointSaver, conversacion_id: str) -> list[TurnoGuardado] | None:
+    """Los turnos completos de una conversación, o None si no existe (nunca existió o ya la borró la limpieza)."""
+    tupla = checkpointer.get_tuple({"configurable": {"thread_id": conversacion_id}})  # sin id = el último
+    if tupla is None:
+        return None
+    mensajes = tupla.checkpoint["channel_values"].get("mensajes", [])
+    # Turno = pregunta seguida de su AIMessage final, que lleva la RespuestaAgente (la pone el nodo final del
+    # grafo). Una pregunta sin respuesta (corte a mitad de consulta) no forma par y se omite.
+    return [
+        TurnoGuardado(pregunta=pregunta.content, respuesta=RespuestaAgente.model_validate(final.additional_kwargs["respuesta"]))
+        for pregunta, final in pairwise(mensajes)  # (m0, m1), (m1, m2)…: cada mensaje con el siguiente
+        if isinstance(pregunta, HumanMessage) and isinstance(final, AIMessage) and "respuesta" in final.additional_kwargs
+    ]
+
+
+def limpiar_inactivas(checkpointer: BaseCheckpointSaver, dias: int, ahora: datetime) -> int:
+    """Borra las conversaciones ENTERAS cuyo último checkpoint es anterior a `ahora - dias`; devuelve cuántas.
+    `ahora` con zona horaria: el `ts` de los checkpoints lo pone LangGraph en UTC con zona."""
+    # Solo la API común a todos los checkpointers (memoria, SQLite y, en la fase 9, Postgres).
+    # shortcut: lee y deserializa TODOS los checkpoints; basta una vez al arrancar, pasar a SQL si tarda en arrancar.
+    ultimo: dict[str, datetime] = {}
+    for tupla in checkpointer.list(None):  # None = de todas las conversaciones
+        hilo = tupla.config["configurable"]["thread_id"]
+        ts = datetime.fromisoformat(tupla.checkpoint["ts"])
+        ultimo[hilo] = max(ts, ultimo.get(hilo, ts))  # cuenta el ÚLTIMO: una conversación vieja pero en uso se queda
+    limite = ahora - timedelta(days=dias)
+    viejas = [hilo for hilo, ts in ultimo.items() if ts < limite]
+    for hilo in viejas:  # después de recorrer `list`: no se borra con su cursor todavía abierto
+        checkpointer.delete_thread(hilo)  # checkpoints y escrituras pendientes del hilo
+    return len(viejas)
