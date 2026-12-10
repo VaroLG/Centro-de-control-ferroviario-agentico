@@ -1,0 +1,83 @@
+{
+  "detail": {
+    "trainCode": "00605",
+    "launchingDate": 1796906984000,
+    "originCode": "60000",
+    "destinationCode": "80100",
+    "trafficType": "AVLDMD",
+    "operator": "RF",
+    "product": "Alvia",
+    "stops": [
+      {
+        "stationCode": "60000",
+        "stationName": "Madrid-Puerta de Atocha-Almudena Grandes",
+        "stopType": "COMMERCIAL_STOP",
+        "departureTime": 1796895120000,
+        "departureDelay": 7,
+        "actualDeparture": 1796895517602,
+        "departureDelaySource": "observed"
+      },
+      {
+        "stationCode": "4007",
+        "stationName": "Guadalajara-Yebes",
+        "stopType": "COMMERCIAL_STOP",
+        "arrivalTime": 1796896980000,
+        "arrivalDelay": 1,
+        "departureTime": 1796897040000,
+        "departureDelay": 2,
+        "actualArrival": 1796897062101,
+        "actualDeparture": 1796897159000,
+        "arrivalDelaySource": "observed",
+        "departureDelaySource": "observed"
+      },
+      {
+        "stationCode": "70600",
+        "stationName": "Calatayud",
+        "stopType": "COMMERCIAL_STOP",
+        "arrivalTime": 1796900220000,
+        "arrivalDelay": 6,
+        "departureTime": 1796900280000,
+        "departureDelay": 7,
+        "actualArrival": 1796900581294,
+        "actualDeparture": 1796900706000,
+        "arrivalDelaySource": "observed",
+        "departureDelaySource": "observed"
+      },
+      {
+        "stationCode": "81202",
+        "stationName": "Tudela de Navarra",
+        "stopType": "COMMERCIAL_STOP",
+        "arrivalTime": 1796903760000,
+        "arrivalDelay": 15,
+        "departureTime": 1796903820000,
+        "departureDelay": 16,
+        "actualArrival": 1796904631455,
+        "actualDeparture": 1796904809000,
+        "arrivalDelaySource": "observed",
+        "departureDelaySource": "observed"
+      },
+      {
+        "stationCode": "80108",
+        "stationName": "Tafalla",
+        "stopType": "COMMERCIAL_STOP",
+        "arrivalTime": 1796905800000,
+        "arrivalDelay": 19,
+        "departureTime": 1796905860000,
+        "departureDelay": 19,
+        "actualArrival": 1796906968843,
+        "predictedDeparture": 1796907000000,
+        "arrivalDelaySource": "observed",
+        "departureDelaySource": "predicted"
+      },
+      {
+        "stationCode": "80100",
+        "stationName": "Pamplona/Iruña",
+        "stopType": "COMMERCIAL_STOP",
+        "arrivalTime": 1796907540000,
+        "arrivalDelay": 19,
+        "predictedArrival": 1796908680000,
+        "arrivalDelaySource": "predicted"
+      }
+    ]
+  }
+}

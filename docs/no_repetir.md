@@ -4,8 +4,10 @@ Se lee cuando se toca el área correspondiente (ESTADO.md solo guarda las que af
 ## Fuentes de datos (ingesta)
 - updatedAt de Radar se renueva aunque el tren esté congelado: mirar `stale` + detector. El mismo número puede ser Cercanías y MD.
 - La fecha del tripId LD de Renfe y el launchingDate de Radar no son la del tren. Radar manda códigos vacíos (""): vacio_a_none.
-- /stops de Radar: horas PREVISTAS (ms) y retraso en minutos solo en las paradas aún no pasadas (foto del momento:
-  se pide una vez por tren). Para la hora de paso, usar el retraso vivo del tren, no el de /stops.
+- /stops de Radar (2026-12-10): el origen no trae `arrivalTime` ni el destino `departureTime`, y hay trenes sin
+  ninguna hora prevista. Con esos campos obligatorios se rechazaba /stops de TODOS los LD (fecha por defecto, sin
+  recorrido) y los fixtures no lo veían: un cambio de formato solo se ve en el log (`fecha_por_defecto`, `error=`); /stops no tiene fila en estado_fuentes.
+  Trae también la hora real observada (`actualDeparture`) y la estimada (`predictedDeparture`); retraso en minutos.
 - Ninguna fuente da trenes de Iryo (Trenalia no tiene su horario, confirmado 2026-12-04); los de Ouigo son posición por horario.
 
 ## Detección

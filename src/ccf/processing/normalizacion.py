@@ -110,22 +110,30 @@ def estacion_desde_radar(e: EstacionRadar) -> Estacion:
     )
 
 
-def fecha_salida_desde_paradas(paradas: ParadasTrenRadar) -> date:
-    """Día (Madrid) en que el tren sale de su origen: la salida de la primera parada.
+def _desde_ms(ms: int | None) -> datetime | None:
+    """Hora de Radar (MILISEGUNDOS desde 1970) en UTC; fromtimestamp espera segundos -> / 1000."""
+    return None if ms is None else datetime.fromtimestamp(ms / 1000, tz=UTC)
 
-    Radar da los tiempos en MILISEGUNDOS desde 1970; fromtimestamp espera segundos -> / 1000.
+
+def fecha_salida_desde_paradas(paradas: ParadasTrenRadar) -> date:
+    """Día (Madrid) en que el tren sale de su origen: la primera salida prevista del recorrido.
+
+    Normalmente es la del origen; desde 2026-12-10 hay trenes cuyo origen no trae horas, y entonces se toma la
+    siguiente parada que la tenga (solo cambiaría el día si sale justo antes de medianoche). Sin ninguna salida
+    prevista, ValueError: el bucle lo cuenta como fallo de /stops.
     """
-    primera = paradas.detail.stops[0]
-    salida = datetime.fromtimestamp(primera.departure_time / 1000, tz=UTC)
-    return dia_en_madrid(salida)
+    salida = next((p.departure_time for p in paradas.detail.stops if p.departure_time is not None), None)
+    if salida is None:
+        raise ValueError("ninguna parada con hora de salida prevista")
+    return dia_en_madrid(_desde_ms(salida))
 
 
 def recorrido_desde_paradas(paradas: ParadasTrenRadar, *, tren_id: str) -> list[ParadaRecorrido]:
     """Recorrido del tren en orden (1 = origen), con las horas previstas en UTC (Radar: milisegundos).
 
-    El retraso por parada se ignora a propósito: solo viene en las paradas aún no pasadas y es una foto del
-    momento de la consulta (ver ParadaRecorrido). Una parada inválida lanza ValueError: el bucle descarta
-    el recorrido entero.
+    Retrasos y horas reales o estimadas de /stops se ignoran de momento (ver ParadaRecorrido). Una hora que
+    falta queda en None (el origen no trae llegada; el destino, salida). Una parada inválida lanza ValueError:
+    el bucle descarta el recorrido entero.
     """
     return [
         ParadaRecorrido(
@@ -134,8 +142,8 @@ def recorrido_desde_paradas(paradas: ParadasTrenRadar, *, tren_id: str) -> list[
             estacion_codigo=p.station_code,
             estacion_nombre=p.station_name,
             tipo_parada=p.stop_type,
-            llegada_prevista=datetime.fromtimestamp(p.arrival_time / 1000, tz=UTC),
-            salida_prevista=datetime.fromtimestamp(p.departure_time / 1000, tz=UTC),
+            llegada_prevista=_desde_ms(p.arrival_time),
+            salida_prevista=_desde_ms(p.departure_time),
         )
         for orden, p in enumerate(paradas.detail.stops, start=1)
     ]

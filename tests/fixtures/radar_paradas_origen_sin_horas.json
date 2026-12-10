@@ -1,0 +1,34 @@
+{
+  "detail": {
+    "trainCode": "00606",
+    "launchingDate": 1796906984000,
+    "originCode": "80100",
+    "destinationCode": "60000",
+    "trafficType": "AVLDMD",
+    "operator": "RF",
+    "product": "Alvia",
+    "stops": [
+      {
+        "stationCode": "80100",
+        "stationName": "Pamplona/Iruña",
+        "stopType": "COMMERCIAL_STOP"
+      },
+      {
+        "stationCode": "81202",
+        "stationName": "Tudela de Navarra",
+        "stopType": "COMMERCIAL_STOP",
+        "arrivalDelay": 0,
+        "departureDelay": 0,
+        "predictedArrival": 1796909040000,
+        "predictedDeparture": 1796909040000,
+        "arrivalDelaySource": "predicted",
+        "departureDelaySource": "predicted"
+      },
+      {
+        "stationCode": "60000",
+        "stationName": "Madrid Pta.Atocha - Almudena Grandes",
+        "stopType": "COMMERCIAL_STOP"
+      }
+    ]
+  }
+}

@@ -109,13 +109,19 @@ def main() -> None:
             lambda e: e.get("isCommuter") is True,
         ],
     )
-    # --- RadarDeTrenes: paradas de un tren (de aquí sale fecha_salida) ---------------------
-    # Es pequeño (unas 10 paradas): se copia entero, sin recortar.
-    paradas = leer("2026-12-02_punta/radar_trains_*_stops_*.json")
-    (DESTINO / "radar_paradas_tren.json").write_text(
-        json.dumps(paradas, ensure_ascii=False, indent=2) + "\n", encoding="utf-8"
-    )
-    print(f"{'radar_paradas_tren.json':42s} copiado entero")
+    # --- RadarDeTrenes: paradas de un tren (de aquí salen fecha_salida y el recorrido) --------
+    # Son pequeñas (≤ 20 paradas): se copian enteras, sin recortar.
+    # 2026-12-10: Radar dejó de dar la llegada del origen y la salida del destino ("normal"), y hay
+    # trenes sin ninguna hora prevista ("origen_sin_horas"). La captura del 2026-12-02 las tenía todas.
+    for origen, destino in [
+        ("2026-12-02_punta/radar_trains_*_stops_*.json", "radar_paradas_tren.json"),
+        ("2026-12-10_stops/radar_stops_normal_*.json", "radar_paradas_tren_2026-12-10.json"),
+        ("2026-12-10_stops/radar_stops_origen_sin_horas_*.json", "radar_paradas_origen_sin_horas.json"),
+    ]:
+        (DESTINO / destino).write_text(
+            json.dumps(leer(origen), ensure_ascii=False, indent=2) + "\n", encoding="utf-8"
+        )
+        print(f"{destino:42s} copiado entero")
 
     # --- Trenalia: trenes ----------------------------------------------------------------
     recortar(

@@ -196,6 +196,38 @@ def test_recorrido_desde_paradas_reales(cargar_fixture):
     assert destino.llegada_prevista == datetime(2026, 12, 2, 10, 34, tzinfo=UTC)
 
 
+def test_paradas_sin_llegada_en_origen_ni_salida_en_destino(cargar_fixture):
+    # 00605 Madrid -> Pamplona (2026-12-10): Radar ya no da la llegada del origen ni la salida del destino.
+    # Antes eran obligatorias y se rechazaba /stops entero: ningún LD tenía fecha de /stops ni recorrido.
+    paradas = ParadasTrenRadar.model_validate(cargar_fixture("radar_paradas_tren_2026-12-10.json"))
+    assert fecha_salida_desde_paradas(paradas) == date(2026, 12, 10)
+
+    recorrido = recorrido_desde_paradas(paradas, tren_id="ld-00605-2026-12-10")
+    origen, destino = recorrido[0], recorrido[-1]
+    assert origen.llegada_prevista is None
+    assert origen.salida_prevista == datetime(2026, 12, 10, 9, 32, tzinfo=UTC)
+    assert destino.llegada_prevista == datetime(2026, 12, 10, 12, 59, tzinfo=UTC)
+    assert destino.salida_prevista is None
+    assert recorrido[1].estacion_codigo == "04007"  # Radar lo da con 4 cifras
+
+
+def test_fecha_salida_de_la_primera_parada_con_salida(cargar_fixture):
+    datos = cargar_fixture("radar_paradas_tren_2026-12-10.json")
+    del datos["detail"]["stops"][0]["departureTime"]  # origen sin ninguna hora, como en el 00606
+    paradas = ParadasTrenRadar.model_validate(datos)
+    assert fecha_salida_desde_paradas(paradas) == date(2026, 12, 10)  # la de Guadalajara (10:03 UTC)
+
+
+def test_sin_ninguna_salida_prevista_no_hay_fecha(cargar_fixture):
+    # 00606: ninguna parada trae hora prevista. ValueError -> el bucle lo cuenta como fallo de /stops.
+    paradas = ParadasTrenRadar.model_validate(cargar_fixture("radar_paradas_origen_sin_horas.json"))
+    with pytest.raises(ValueError, match="salida"):
+        fecha_salida_desde_paradas(paradas)
+    recorrido = recorrido_desde_paradas(paradas, tren_id="ld-00606-2026-12-10")
+    assert [p.estacion_codigo for p in recorrido] == ["80100", "81202", "60000"]
+    assert all(p.llegada_prevista is None and p.salida_prevista is None for p in recorrido)
+
+
 def test_dia_en_madrid_cruza_la_medianoche():
     # 23:30 UTC del día 1 son las 00:30 del día 2 en Madrid: el tren es "del día 2".
     assert dia_en_madrid(datetime(2026, 12, 1, 23, 30, tzinfo=UTC)) == HOY

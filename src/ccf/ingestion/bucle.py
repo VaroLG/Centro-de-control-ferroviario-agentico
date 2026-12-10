@@ -198,7 +198,7 @@ def _fecha_radar(
         return memoria.fechas[clave], None
     if segmento == "ld":
         r = fuentes.paradas_radar(cliente, t.id)
-        try:  # petición fallida, sin paradas o primera parada sin hora: los tres cuentan como fallo
+        try:  # petición fallida, sin paradas o ninguna con hora de salida: los tres cuentan como fallo
             fecha = fecha_salida_desde_paradas(r.datos) if r.ok and r.datos.detail.stops else None
         except (TypeError, ValueError):
             fecha = None

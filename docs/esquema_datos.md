@@ -87,9 +87,11 @@ Cercanías no tiene /stops: sigue con `ultima_estacion_codigo`.
 | `estacion_codigo` | str | sí | R `stationCode` | 5 dígitos |
 | `estacion_nombre` | str | sí | R `stationName` | |
 | `tipo_parada` | str | no | R `stopType` | Tal cual (`COMMERCIAL_STOP`…) |
-| `llegada_prevista` / `salida_prevista` | datetime | sí | R `arrivalTime` / `departureTime` | Previstas (ms → UTC) |
+| `llegada_prevista` / `salida_prevista` | datetime | no | R `arrivalTime` / `departureTime` | Previstas (ms → UTC); el origen no trae llegada, el destino no trae salida (2026-12-10) |
 
-Sin retraso por parada: Radar solo lo da en las paradas aún no pasadas y es una foto del momento de la petición.
+Sin retraso ni horas reales: /stops se pide una vez por tren. Desde 2026-12-10 trae la hora real observada de las
+paradas pasadas (`actualDeparture`…) y estimada de las que faltan (`predicted…`): se decide al usar el recorrido.
+`fecha_salida` = día (Madrid) de la primera salida prevista del recorrido; sin ninguna, fallo de /stops.
 Hora de paso aproximada = `salida_prevista` + `Tren.retraso_min` (vivo). Una parada inválida descarta el recorrido
 entero (log `recorrido_descartado`); el tren se guarda igual.
 

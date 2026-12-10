@@ -113,8 +113,11 @@ class ParadaRadar(ModeloFuente):
     station_code: str
     station_name: str
     stop_type: str | None = None
-    arrival_time: int  # epoch en MILISEGUNDOS (no segundos): se convierte en dominio
-    departure_time: int
+    # Epoch en MILISEGUNDOS (no segundos): se convierte en dominio. Opcionales desde 2026-12-10: Radar no da la
+    # llegada del origen ni la salida del destino, y hay trenes sin ninguna (si fueran obligatorias, se
+    # rechazaría /stops entero).
+    arrival_time: int | None = None
+    departure_time: int | None = None
     arrival_delay: int | None = None
     departure_delay: int | None = None
 

@@ -235,6 +235,26 @@ def test_guarda_el_recorrido_de_los_ld_de_radar(motor):
     assert contar(motor, tablas.paradas_recorrido) == 15 * len(con_recorrido)
 
 
+def test_paradas_con_el_formato_de_2026_12_10_dan_fecha_y_recorrido(motor):
+    """Radar quitó la llegada del origen y la salida del destino: /stops se rechazaba y los LD esperaban
+    3 vueltas a la fecha por defecto, sin recorrido."""
+    red = Red()
+    nuevas = fixture("radar_paradas_tren_2026-12-10.json")
+
+    def paradas_nuevas(request):
+        ruta = request.url.raw_path.decode()
+        return httpx.Response(200, json=nuevas) if ruta.endswith("/stops") else red(request)
+
+    c = ClienteHTTP("ccf-test", transport=httpx.MockTransport(paradas_nuevas), dormir=lambda _: None)
+    r = una_vuelta(motor, c, Memoria(), AHORA, reloj=0.0)
+
+    assert r.sin_fecha == 0  # la fecha sale de /stops en la primera vuelta
+    with motor.connect() as con:
+        con_recorrido = set(con.execute(select(tablas.paradas_recorrido.c.tren_id)).scalars())
+    assert con_recorrido
+    assert contar(motor, tablas.paradas_recorrido) == 6 * len(con_recorrido)  # las 6 del 00605, cada tren
+
+
 def test_parada_mala_tren_sin_recorrido(motor, caplog):
     """Una parada que el dominio rechaza descarta el recorrido entero (un hueco engañaría), no el tren."""
     red = Red()

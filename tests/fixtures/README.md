@@ -15,6 +15,8 @@ no dependan de `data/raw/` (ignorado en git) ni llamen nunca a las APIs reales (
 | `radar_flota_cercanias.json` | RadarDeTrenes `/fleet?type=commuter` | 2026-12-02 10:40 |
 | `radar_estaciones.json` | RadarDeTrenes `/stations` | 2026-12-02 hora punta |
 | `radar_paradas_tren.json` | RadarDeTrenes `/trains/{id}/stops` | 2026-12-02 hora punta |
+| `radar_paradas_tren_2026-12-10.json` | RadarDeTrenes `/trains/{id}/stops` (00605: origen sin llegada, destino sin salida) | 2026-12-10 13:50 |
+| `radar_paradas_origen_sin_horas.json` | RadarDeTrenes `/trains/{id}/stops` (00606: sin horas previstas) | 2026-12-10 13:50 |
 | `trenalia_trenes.json` | Trenalia `/trains` | 2026-12-02 hora punta |
 | `trenalia_incidencias.json` | Trenalia `/incidents` | 2026-12-02 hora punta |
 | `trenalia_avisos_servicio.json` | Trenalia `/service-alerts` | 2026-12-02 hora punta |

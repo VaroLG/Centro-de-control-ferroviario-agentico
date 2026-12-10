@@ -205,8 +205,8 @@ paradas_recorrido = Table(
     _obl("estacion_codigo", String),
     _obl("estacion_nombre", String),
     _opc("tipo_parada", String),
-    _obl("llegada_prevista", HoraUTCSQL),
-    _obl("salida_prevista", HoraUTCSQL),
+    _opc("llegada_prevista", HoraUTCSQL),
+    _opc("salida_prevista", HoraUTCSQL),
 )
 
 # =====================================================================================

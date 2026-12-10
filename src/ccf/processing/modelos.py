@@ -208,8 +208,9 @@ class ObservacionFuente(ModeloDominio):
 class ParadaRecorrido(ModeloDominio):
     """Una parada del recorrido de un tren LD, de Radar `/trains/{id}/stops`. Clave: (tren_id, orden).
 
-    Solo horas PREVISTAS: el retraso por parada de /stops es una foto del momento en que se pidió (una vez por
-    tren) y se queda viejo enseguida. Hora de paso aproximada = salida prevista + `Tren.retraso_min` (vivo).
+    Solo horas PREVISTAS (/stops se pide una vez por tren). Desde 2026-12-10 /stops trae también la hora real
+    observada de las paradas ya pasadas (actualDeparture…); guardarla o pedirla al consultar se decide al usar el
+    recorrido. Hora de paso aproximada = salida prevista + `Tren.retraso_min` (vivo).
     """
 
     tren_id: str
@@ -217,8 +218,8 @@ class ParadaRecorrido(ModeloDominio):
     estacion_codigo: CodigoEstacion
     estacion_nombre: str
     tipo_parada: str | None = None  # tal cual lo da Radar (p. ej. "COMMERCIAL_STOP")
-    llegada_prevista: HoraUTC
-    salida_prevista: HoraUTC
+    llegada_prevista: HoraUTC | None = None  # el origen no tiene llegada (y algunos trenes no traen ninguna hora)
+    salida_prevista: HoraUTC | None = None  # el destino no tiene salida
 
 
 # =====================================================================================
