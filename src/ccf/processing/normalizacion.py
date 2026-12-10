@@ -17,7 +17,9 @@ import logging
 import math
 import re
 from collections.abc import Mapping, Sequence
+from dataclasses import dataclass
 from datetime import UTC, date, datetime, timedelta
+from itertools import pairwise
 from zoneinfo import ZoneInfo
 
 from ccf.ingestion.modelos_fuente import (
@@ -40,6 +42,7 @@ from ccf.processing.modelos import (
     ParadaRecorrido,
     Segmento,
     Tren,
+    copiar_validado,
 )
 from ccf.processing.validacion import Resultado, normalizar_cada
 
@@ -110,6 +113,11 @@ def estacion_desde_radar(e: EstacionRadar) -> Estacion:
     )
 
 
+# Más que esto entre dos paradas seguidas no es un tren, es un error de fecha: el 15702 (2026-12-10) llegó con el
+# origen el día 10 y el resto el 11 (+23,6 h). Entre paradas de un LD hay minutos, como mucho un par de horas.
+SALTO_MAX_PARADAS = timedelta(hours=6)
+
+
 def _desde_ms(ms: int | None) -> datetime | None:
     """Hora de Radar (MILISEGUNDOS desde 1970) en UTC; fromtimestamp espera segundos -> / 1000."""
     return None if ms is None else datetime.fromtimestamp(ms / 1000, tz=UTC)
@@ -133,9 +141,10 @@ def recorrido_desde_paradas(paradas: ParadasTrenRadar, *, tren_id: str) -> list[
 
     Retrasos y horas reales o estimadas de /stops se ignoran de momento (ver ParadaRecorrido). Una hora que
     falta queda en None (el origen no trae llegada; el destino, salida). Una parada inválida lanza ValueError:
-    el bucle descarta el recorrido entero.
+    el bucle descarta el recorrido entero. Si las horas no van en orden (paso atrás o salto > SALTO_MAX_PARADAS
+    entre paradas seguidas), se guarda sin horas: estaciones y orden siguen sirviendo para "ya ha pasado".
     """
-    return [
+    recorrido = [
         ParadaRecorrido(
             tren_id=tren_id,
             orden=orden,
@@ -147,6 +156,14 @@ def recorrido_desde_paradas(paradas: ParadasTrenRadar, *, tren_id: str) -> list[
         )
         for orden, p in enumerate(paradas.detail.stops, start=1)
     ]
+    horas = [h for p in recorrido if (h := p.salida_prevista or p.llegada_prevista) is not None]
+    if any(not timedelta(0) <= despues - antes <= SALTO_MAX_PARADAS for antes, despues in pairwise(horas)):
+        log.warning(
+            "recorrido con horas incoherentes: se guarda sin horas",
+            extra={"evento": "recorrido_horas_incoherentes", "tren_id": tren_id},
+        )
+        return [copiar_validado(p, {"llegada_prevista": None, "salida_prevista": None}) for p in recorrido]
+    return recorrido
 
 
 # Detector de trenes congelados que no se fía de la hora (Renfe la renueva aunque la posición esté
@@ -170,6 +187,42 @@ def parece_congelado(
     if not ultima_estacion or ultima_estacion != proxima_estacion or llegada_prevista is None:
         return False
     return ahora - llegada_prevista > umbral
+
+
+# Cercanías "congelados" de Radar (notebook 07, 2026-12-10): coordenadas idénticas y retraso que sube al ritmo del
+# reloj. parece_congelado no los ve (exige última = próxima y Radar va empujando la llegada prevista). En el historial,
+# con 20 min salen 180 tramos y ningún LD; de ellos, 97 acabaron desapareciendo y 77 siguieron con el retraso inflado.
+UMBRAL_QUIETO = timedelta(minutes=20)
+RITMO_CONGELADO = 0.8  # minutos de retraso por minuto de reloj (un tren congelado da 1,0)
+
+
+@dataclass(frozen=True)
+class Quietud:
+    """Desde cuándo un tren tiene exactamente las mismas coordenadas, y con qué retraso empezó."""
+
+    lat: float
+    lon: float
+    desde: datetime
+    retraso_desde: int | None
+
+
+def seguir_quietud(previa: Quietud | None, lat: float, lon: float, retraso_min: int | None, ahora: datetime) -> Quietud:
+    """La misma `previa` si el tren no se ha movido nada; si se movió (o es nuevo), empieza a contar ahora."""
+    if previa is not None and (previa.lat, previa.lon) == (lat, lon):
+        return previa
+    return Quietud(lat, lon, ahora, retraso_min)
+
+
+def congelado_por_posicion(
+    quietud: Quietud, retraso_min: int | None, ahora: datetime,
+    umbral: timedelta = UMBRAL_QUIETO, ritmo: float = RITMO_CONGELADO,
+) -> bool:
+    """¿Lleva ≥ `umbral` sin moverse y con el retraso subiendo al ritmo del reloj? Un tren parado de verdad se ve igual:
+    es el riesgo aceptado (notebook 07), por eso solo se aplica a Cercanías."""
+    minutos = (ahora - quietud.desde).total_seconds() / 60
+    if minutos < umbral.total_seconds() / 60 or retraso_min is None or quietud.retraso_desde is None:
+        return False
+    return retraso_min - quietud.retraso_desde >= ritmo * minutos
 
 
 def tren_desde_radar(

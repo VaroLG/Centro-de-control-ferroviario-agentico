@@ -21,6 +21,7 @@ from ccf.processing.normalizacion import (
     UMBRAL_CONGELADO,
     cancelaciones_desde_feed,
     codigo_por_coordenadas,
+    congelado_por_posicion,
     dia_en_madrid,
     distancia_m,
     estacion_desde_radar,
@@ -30,6 +31,7 @@ from ccf.processing.normalizacion import (
     observacion_desde_trenalia,
     parece_congelado,
     recorrido_desde_paradas,
+    seguir_quietud,
     tren_desde_radar,
     tren_desde_trenalia,
 )
@@ -211,6 +213,22 @@ def test_paradas_sin_llegada_en_origen_ni_salida_en_destino(cargar_fixture):
     assert recorrido[1].estacion_codigo == "04007"  # Radar lo da con 4 cifras
 
 
+def test_recorrido_con_horas_incoherentes_se_guarda_sin_horas(cargar_fixture, caplog):
+    # 15702 (2026-12-10): Radar dio el origen el día 10 y el resto de paradas el 11, fuera de orden. Con esas horas
+    # el agente veía "ya pasó por Sils" a una hora de mañana y se contradecía (155 s razonando). Estaciones y orden
+    # siguen valiendo ("ya ha pasado" no usa la hora); las horas no.
+    datos = cargar_fixture("radar_paradas_tren_2026-12-10.json")
+    un_dia = 24 * 3600 * 1000
+    for parada in datos["detail"]["stops"][1:]:
+        for campo in ("arrivalTime", "departureTime"):
+            if campo in parada:
+                parada[campo] += un_dia
+    recorrido = recorrido_desde_paradas(ParadasTrenRadar.model_validate(datos), tren_id="ld-00605-2026-12-10")
+    assert [p.estacion_codigo for p in recorrido][:2] == ["60000", "04007"] and len(recorrido) == 6
+    assert all(p.llegada_prevista is None and p.salida_prevista is None for p in recorrido)
+    assert any(getattr(r, "evento", None) == "recorrido_horas_incoherentes" for r in caplog.records)
+
+
 def test_fecha_salida_de_la_primera_parada_con_salida(cargar_fixture):
     datos = cargar_fixture("radar_paradas_tren_2026-12-10.json")
     del datos["detail"]["stops"][0]["departureTime"]  # origen sin ninguna hora, como en el 00606
@@ -226,6 +244,20 @@ def test_sin_ninguna_salida_prevista_no_hay_fecha(cargar_fixture):
     recorrido = recorrido_desde_paradas(paradas, tren_id="ld-00606-2026-12-10")
     assert [p.estacion_codigo for p in recorrido] == ["80100", "81202", "60000"]
     assert all(p.llegada_prevista is None and p.salida_prevista is None for p in recorrido)
+
+
+def test_congelado_misma_posicion_20_min_con_retraso_al_ritmo_del_reloj():
+    # Notebook 07: Radar da Cercanías "congelados" (coordenadas fijas y retraso que sube con el reloj).
+    q = seguir_quietud(None, 41.77, 2.67, 2, AHORA)
+    q = seguir_quietud(q, 41.77, 2.67, 12, AHORA + timedelta(minutes=10))  # misma posición: no reinicia
+    assert q.desde == AHORA and q.retraso_desde == 2
+    assert not congelado_por_posicion(q, 21, AHORA + timedelta(minutes=19))  # aún no son 20 min
+    assert congelado_por_posicion(q, 22, AHORA + timedelta(minutes=20))  # +20 en 20 min
+    assert not congelado_por_posicion(q, 12, AHORA + timedelta(minutes=20))  # +10 en 20: quieto, no congelado
+    assert not congelado_por_posicion(q, None, AHORA + timedelta(minutes=30))  # sin retraso no se sabe
+
+    movido = seguir_quietud(q, 41.78, 2.67, 30, AHORA + timedelta(minutes=25))  # se movió: vuelve a contar
+    assert movido.desde == AHORA + timedelta(minutes=25) and movido.retraso_desde == 30
 
 
 def test_dia_en_madrid_cruza_la_medianoche():

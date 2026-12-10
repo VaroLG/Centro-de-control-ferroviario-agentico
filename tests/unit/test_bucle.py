@@ -7,6 +7,7 @@ consolidar -> planes -> una transacción.
 
 import copy
 import json
+import socket
 from datetime import timedelta
 from pathlib import Path
 
@@ -14,7 +15,7 @@ import httpx
 import pytest
 from sqlalchemy import func, select
 
-from ccf.ingestion.bucle import Memoria, recuperar_memoria, una_vuelta
+from ccf.ingestion.bucle import Memoria, SondeoEnMarcha, recuperar_memoria, reservar_sondeo, una_vuelta
 from ccf.ingestion.cliente import ClienteHTTP
 from ccf.ingestion.modelos_fuente import FlotaRadar
 from ccf.processing.normalizacion import dia_en_madrid
@@ -220,6 +221,37 @@ def test_paradas_caidas_tres_vueltas_fecha_por_defecto(motor):
     assert paradas_pedidas == []  # fecha ya fijada: no se insiste
 
 
+def test_cercanias_quieto_20_min_con_retraso_subiendo_queda_obsoleto(motor):
+    """Notebook 07: un Cercanías con las mismas coordenadas ≥ 20 min y el retraso subiendo al ritmo del reloj es un
+    dato congelado de Radar: obsoleto (sin alertas). Uno quieto sin que suba el retraso (esperando) no.
+
+    Y sigue obsoleto aunque Trenalia lo dé "en vivo" en otro sitio: las dos fuentes beben de Renfe, y el respaldo de
+    Trenalia (con el mismo retraso inflado) reabría la alerta grave del 15255 una y otra vez (2026-12-10)."""
+    flota = fixture("radar_flota_cercanias.json")
+    congelado, quieto = flota["trains"][0]["trainCode"], flota["trains"][1]["trainCode"]
+    memoria = Memoria()
+    una_vuelta(motor, cliente(Red()), memoria, AHORA, reloj=0.0)
+
+    luego = AHORA + timedelta(minutes=21)
+    flota["updatedAt"] = luego.isoformat()  # la flota de esa vuelta, al día
+    flota["trains"][0]["delayMinutes"] += 21  # misma posición, +21 min de retraso en 21 min
+    red = Red(hora=luego)
+    red.respuestas["/api/v1/fleet?type=commuter"] = flota
+    r = flota["trains"][0]  # su gemelo en Trenalia: mismo código, origen y destino; en vivo, a ~33 km
+    gemelo = {**red.respuestas["/api/v1/trains?limit=500"]["trains"][0], "id": r["trainCode"], "live": True,
+              "origin": {"code": int(r["originCode"]), "name": r["originName"]},
+              "dest": {"code": int(r["destinationCode"]), "name": r["destinationName"]},
+              "lat": r["latitude"] + 0.3, "lon": r["longitude"], "delay": r["delayMinutes"]}
+    red.respuestas["/api/v1/trains?limit=500"]["trains"].append(gemelo)
+    una_vuelta(motor, cliente(red), memoria, luego, reloj=21 * 60.0)
+
+    t = tablas.trenes.c
+    with motor.connect() as con:
+        obsoleto = dict(con.execute(select(t.codigo_tren, t.obsoleto).where(t.segmento == "cercanias")).all())
+    assert obsoleto[congelado] is True
+    assert obsoleto[quieto] is False
+
+
 def test_guarda_el_recorrido_de_los_ld_de_radar(motor):
     """El /stops que ya se pide para la fecha trae el recorrido: se guarda una vez, sin duplicar en vueltas siguientes."""
     memoria, c = Memoria(), cliente(Red())
@@ -271,6 +303,18 @@ def test_parada_mala_tren_sin_recorrido(motor, caplog):
     assert contar(motor, tablas.trenes, tablas.trenes.c.segmento == "ld") > 0  # los trenes sí están
     assert contar(motor, tablas.paradas_recorrido) == 0
     assert any(getattr(r, "evento", None) == "recorrido_descartado" for r in caplog.records)
+
+
+def test_no_puede_haber_dos_sondeos_a_la_vez():
+    # 2026-12-10: un ccf-sondeo olvidado + el de ccf-todo pedían el doble a Radar (429) y se pisaban en la base.
+    with socket.socket() as libre:  # un puerto libre cualquiera, para no chocar con un sondeo de verdad
+        libre.bind(("127.0.0.1", 0))
+        puerto = libre.getsockname()[1]
+    primero = reservar_sondeo(puerto)
+    with pytest.raises(SondeoEnMarcha):
+        reservar_sondeo(puerto)
+    primero.close()  # el sondeo termina (o muere): el puerto queda libre
+    reservar_sondeo(puerto).close()
 
 
 def test_al_reiniciar_recupera_las_fechas(motor):

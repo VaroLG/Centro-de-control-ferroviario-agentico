@@ -29,13 +29,21 @@ Decisiones (2026-12-02)
 - Memoria entre vueltas: caché de fechas y último tren de Radar en memoria; al arrancar, las fechas
   se recuperan de los trenes guardados (el "último Radar" se pierde: una vuelta sin respaldo completo).
 - Sin flota de Radar en un segmento, la regla D no se evalúa para ese segmento (eventos.py).
+- Cercanías congelados (2026-12-10, notebook 07): mismas coordenadas ≥ 20 min con el retraso subiendo al ritmo
+  del reloj → obsoleto (sin alertas), sin respaldo de Trenalia (mismo retraso inflado, bebe de Renfe). Solo
+  Cercanías: un LD parado 20 min es una avería cuya alerta no se calla.
+  La quietud se recuerda en memoria: al reiniciar, vuelve a contar desde cero.
 - Un error en una vuelta se registra y el bucle sigue: la transacción se deshace y la vuelta se pierde.
+- Un solo sondeo a la vez (2026-12-11): ocupa PUERTO_SONDEO en 127.0.0.1; si está ocupado, no arranca. Dos sondeos
+  pedían el doble a Radar (429) y, con memorias distintas, se pisaban en la base.
 """
 
 from __future__ import annotations
 
 import argparse
 import logging
+import socket
+import sys
 import time
 from collections.abc import Callable
 from dataclasses import dataclass, field
@@ -61,9 +69,12 @@ from ccf.processing.modelos import (
     ParadaRecorrido,
     Segmento,
     Tren,
+    copiar_validado,
 )
 from ccf.processing.normalizacion import (
+    Quietud,
     cancelaciones_desde_feed,
+    congelado_por_posicion,
     dia_en_madrid,
     estacion_desde_radar,
     fecha_salida_desde_paradas,
@@ -72,6 +83,7 @@ from ccf.processing.normalizacion import (
     observacion_desde_trenalia,
     recorrido_desde_paradas,
     segmento_radar,
+    seguir_quietud,
     tren_desde_radar,
     tren_desde_trenalia,
 )
@@ -113,6 +125,30 @@ REINTENTO_FALLIDO = timedelta(seconds=60)
 FALLOS_PARADAS_MAX = 3
 FLOTAS: dict[str, Segmento] = {"radar_ld": "ld", "radar_cercanias": "cercanias"}
 FEEDS_RENFE: dict[str, Segmento] = {"renfe_ld": "ld", "renfe_cercanias": "cercanias"}
+PUERTO_SONDEO = 47811  # cualquiera libre y fijo: solo sirve de "cerrojo" entre procesos
+
+
+class SondeoEnMarcha(RuntimeError):
+    """Ya hay otro ccf-sondeo en este ordenador."""
+
+
+def reservar_sondeo(puerto: int = PUERTO_SONDEO) -> socket.socket:
+    """Ocupa un puerto local mientras viva el sondeo; si ya está ocupado, hay otro sondeo: SondeoEnMarcha.
+
+    Un puerto y no un fichero .lock: el sistema lo libera cuando el proceso muere, aunque sea de golpe, así que no
+    queda un bloqueo colgado que haya que borrar a mano. No se escucha en él: basta con tenerlo ocupado.
+    """
+    reserva = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
+    if sys.platform == "win32":  # en Windows, sin esto otro proceso podría compartir el puerto (SO_REUSEADDR)
+        reserva.setsockopt(socket.SOL_SOCKET, socket.SO_EXCLUSIVEADDRUSE, 1)
+    try:
+        reserva.bind(("127.0.0.1", puerto))
+    except OSError as e:
+        reserva.close()
+        raise SondeoEnMarcha(
+            f"Ya hay un ccf-sondeo en marcha (puerto {puerto} ocupado): ciérralo antes de lanzar otro"
+        ) from e
+    return reserva
 
 
 @dataclass
@@ -124,6 +160,7 @@ class Memoria:
     fechas: dict[tuple[str, str], date] = field(default_factory=dict)  # (origen, código) -> fecha_salida
     fallos_paradas: dict[tuple[str, str], int] = field(default_factory=dict)  # (segmento, código) -> vueltas
     ultimo_radar: dict[str, Tren] = field(default_factory=dict)  # id -> último Tren visto en Radar
+    quietos: dict[str, Quietud] = field(default_factory=dict)  # id -> desde cuándo no se mueve (Cercanías)
     estaciones: list[Estacion] = field(default_factory=list)
     # Referencia de retrasos LD (se carga al arrancar: tras `ccf-referencia`, reiniciar el sondeo).
     referencias: Referencias = field(default_factory=lambda: Referencias([]))
@@ -246,6 +283,8 @@ def una_vuelta(motor: Engine, cliente: ClienteHTTP, memoria: Memoria, ahora: dat
     radar_ahora: list[Tren] = []
     observaciones: list[ObservacionFuente] = []
     recorridos: list[ParadaRecorrido] = []
+    quietos: dict[str, Quietud] = {}  # solo los vistos en esta vuelta: el resto se olvida
+    congelados: set[str] = set()  # ids marcados por congelado_por_posicion: sin respaldo de Trenalia
     sin_radar: list[Segmento] = []
     for nombre, segmento in FLOTAS.items():
         if not disponible.get(nombre):
@@ -269,6 +308,11 @@ def una_vuelta(motor: Engine, cliente: ClienteHTTP, memoria: Memoria, ahora: dat
             except ValueError:  # incluye ValidationError: el tren no cabe en el modelo de dominio
                 descartados.append(t.train_code)
                 continue
+            if segmento == "cercanias":
+                quietos[tren.id] = seguir_quietud(memoria.quietos.get(tren.id), tren.lat, tren.lon, tren.retraso_min, ahora)
+                if not tren.obsoleto and congelado_por_posicion(quietos[tren.id], tren.retraso_min, ahora):
+                    tren = copiar_validado(tren, {"obsoleto": True})
+                    congelados.add(tren.id)
             radar_ahora.append(tren)
             observaciones.append(
                 observacion_desde_radar(t, tren_id=tren.id, ts_fuente=flota.updated_at, ts_ingesta=ahora)
@@ -281,6 +325,9 @@ def una_vuelta(motor: Engine, cliente: ClienteHTTP, memoria: Memoria, ahora: dat
                         "recorrido descartado",
                         extra={"evento": "recorrido_descartado", "codigo": t.train_code},
                     )
+
+    if "cercanias" not in sin_radar:  # sin flota de Cercanías esta vuelta no se ha visto a nadie: no olvidar
+        memoria.quietos = quietos
 
     # --- Trenalia ---------------------------------------------------------------------------
     trenalia_ahora: list[Tren] = []
@@ -315,7 +362,10 @@ def una_vuelta(motor: Engine, cliente: ClienteHTTP, memoria: Memoria, ahora: dat
         # Presente = Radar lo da AHORA, o Trenalia lo da y (es solo suyo o lo da en tiempo real).
         # Un tren que Radar perdió y Trenalia solo sitúa por horario NO está presente: decide la regla D.
         if (r is not None and r.id in ids_radar_ahora) or (x is not None and (r is None or not x.posicion_horario)):
-            consolidado = consolidar(r, x, ahora=ahora)
+            # Un congelado por posición no se rescata con Trenalia: bebe de Renfe como Radar y trae el mismo retraso
+            # inflado (el 15255 reabría su alerta grave en cada vuelta en que Trenalia "servía", 2026-12-10).
+            respaldo = None if r is not None and r.id in congelados else x
+            consolidado = consolidar(r, respaldo, ahora=ahora)
             if consolidado.id in vistos:
                 # calcular_cambios rechaza ids repetidos (romperían el upsert); aquí se avisa y se sigue
                 # para que un dato raro de una fuente no tumbe todas las vueltas.
@@ -448,6 +498,11 @@ def main(argv: list[str] | None = None) -> None:
     args = parser.parse_args(argv)
     cargar_env()  # .env -> variables de entorno (antes de leer cualquier ajuste)
     configurar_logging()
+    try:
+        reserva = reservar_sondeo()  # hay que guardarla en una variable: si no, se cerraría y liberaría el puerto
+    except SondeoEnMarcha as e:
+        log.error(str(e), extra={"evento": "sondeo_duplicado"})
+        sys.exit(1)
 
     motor = crear_motor()
     comprobar_esquema(motor)
@@ -496,6 +551,7 @@ def main(argv: list[str] | None = None) -> None:
         except KeyboardInterrupt:
             log.info("sondeo detenido")
     motor.dispose()
+    reserva.close()
 
 
 if __name__ == "__main__":

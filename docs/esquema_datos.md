@@ -41,7 +41,7 @@ Solo trenes en circulación: al registrar su `desaparece` la fila se borra (el h
 | `retraso_proyectado_min` | int | no | T `projectedDelay` | |
 | `accesible` | bool | no | R `accessible` | |
 | `material` | list[str] | no | R `rollingStock` | |
-| `obsoleto` | bool | sí | R `stale` · N | `stale` de Radar **o** detector de congelados (anterior = siguiente y llegada prevista pasada > 60 min; notebook 02 §7c). La UI lo marca |
+| `obsoleto` | bool | sí | R `stale` · N | `stale` de Radar **o** detector de congelados (anterior = siguiente y llegada prevista pasada > 60 min; notebook 02 §7c) **o**, en Cercanías, mismas coordenadas ≥ 20 min con el retraso subiendo ≥ 0,8 min/min (notebook 07). La UI lo marca; la detección no lo evalúa |
 | `dato_incompleto` | bool | sí | N | El tren llegó mal formado en la última instantánea: se conserva el último dato bueno; vuelve a `False` al llegar bien |
 | `en_marcha` | bool | no | N | Velocidad ≥ 5 km/h o desplazamiento > 150 m desde la actualización anterior; `None` si no se sabe |
 | `visto_por_ultima_vez` | datetime | no | N | Último momento en que alguna fuente lo daba por vivo (Radar, Trenalia en tiempo real o su viaje en Renfe). Regla de desaparición |
@@ -93,7 +93,9 @@ Sin retraso ni horas reales: /stops se pide una vez por tren. Desde 2026-12-10 t
 paradas pasadas (`actualDeparture`…) y estimada de las que faltan (`predicted…`): se decide al usar el recorrido.
 `fecha_salida` = día (Madrid) de la primera salida prevista del recorrido; sin ninguna, fallo de /stops.
 Hora de paso aproximada = `salida_prevista` (en el destino, `llegada_prevista`) + `Tren.retraso_min` (vivo). Una parada
-inválida descarta el recorrido entero (log `recorrido_descartado`); el tren se guarda igual.
+inválida descarta el recorrido entero (log `recorrido_descartado`); el tren se guarda igual. Si las horas no van en
+orden (paso atrás o > 6 h entre paradas seguidas: el 15702 llegó con el origen el día 10 y el resto el 11), se guarda
+sin horas (log `recorrido_horas_incoherentes`): estaciones y orden siguen sirviendo para "ya ha pasado".
 
 Uso (2026-12-10, `processing/recorrido.py`): parada **pasada** = va antes de la próxima estación del tren en su recorrido
 (sin próxima: terminó, todas; próxima fuera del recorrido: ninguna). Sin recorrido, "ya pasó por X" = X es su última
