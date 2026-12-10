@@ -78,6 +78,12 @@ Panel (fase 5, ADR 0009). Necesita el extra `ui` (ya instalado arriba) y, en otr
 uv run ccf-ui                  # panel en http://localhost:8501 (CCF_API_URL y CCF_UI_REFRESCO_S en .env)
 ```
 
+O los tres a la vez, en una sola terminal (logs mezclados; Ctrl+C los para; si uno cae, se paran todos):
+
+```bash
+uv run ccf-todo                # sondeo + API (http://127.0.0.1:8000) + panel y chat (http://localhost:8501)
+```
+
 RAG (fase 6, ADR 0010-0011). Necesita los extras `rag` y `rag-modelos` (ya instalados arriba; `rag-modelos`
 trae torch y la primera vez descarga bge-m3 y el reordenador de Hugging Face, unos 2,3 GB):
 

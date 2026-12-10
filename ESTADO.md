@@ -54,9 +54,11 @@ Paréntesis cerrado: auditoría ponytail 2026-12-09 subsanada (8 de 8 puntos, un
   paso ≈ prevista + retraso ACTUAL (sin pedir /stops al consultar); sin recorrido, última estación y sin hora.
   GET /trenes/{id}/recorrido y /estaciones/{codigo}/pasados; estado_tren `ya_paso_por` (últimas 10) y
   estado_estacion `ya_pasaron` (sustituye a `acaban_de_pasar`; fuera ?ultima_estacion=) · processing/recorrido.py
+- 2026-12-10 · `uv run ccf-todo`: sondeo + API + UI en una terminal (python -m de cada uno, logs mezclados);
+  Ctrl+C para todo; si cae uno, para los demás y sale con su código · src/ccf/todo.py, README
 
 ## Estado
-- 805 tests rápidos (+1 que necesita torch: extra `rag-modelos`) + 10 `lento` en verde (2026-12-10), ruff limpio, 6 migraciones, CI con extra `rag` y `-m "not lento"`.
+- 807 tests rápidos (+1 que necesita torch: extra `rag-modelos`) + 10 `lento` en verde (2026-12-10), ruff limpio, 6 migraciones, CI con extra `rag` y `-m "not lento"`.
   Tests que necesiten Streamlit: `pytest.importorskip("streamlit")` (la CI no instala `ui`).
 - Panel y API probados con datos reales (2026-12-03/04). Corpus RAG en data/knowledge_base/; Renfe/Ouigo/Iryo solo en local.
 - Pendientes menores: núcleo "45" sin traducir; núcleo con dos nombres

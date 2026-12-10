@@ -27,6 +27,8 @@ ccf-referencia = "ccf.detection.referencia:main"
 ccf-api = "ccf.api.app:main"
 # `uv run ccf-ui`: panel Streamlit en http://localhost:8501; necesita el extra `ui` (src/ccf/ui/lanzador.py)
 ccf-ui = "ccf.ui.lanzador:main"
+# `uv run ccf-todo`: sondeo + API + UI en una terminal; Ctrl+C los para; si cae uno, para todos (src/ccf/todo.py)
+ccf-todo = "ccf.todo:main"
 # `uv run ccf-indexar [--con-disperso]`: trocea data/knowledge_base e indexa en Qdrant (src/ccf/rag/indexar.py)
 ccf-indexar = "ccf.rag.indexar:main"
 
