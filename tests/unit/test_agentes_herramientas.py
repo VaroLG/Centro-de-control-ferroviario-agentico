@@ -92,6 +92,15 @@ def test_trenes_con_retraso_minimo_por_defecto_y_sin_retraso_desconocido(herr):
     assert r.total == 15  # mínimo por defecto 5: fuera el de 2 min, los de 0/3 min y el de retraso None
 
 
+def test_trenes_con_retraso_avisa_de_que_van_ordenados(herr):
+    # 2026-12-10: con solo "(y 434 más)" el modelo dudó de que el primero fuera el máximo ("podría haber otros").
+    r = herr.ejecutar("trenes_con_retraso", {})  # 15 con ≥ 5 min: se muestran 10
+    assert "mayor a menor" in r.nota and "el primero es el que más retraso lleva de toda la red" in r.nota
+    assert "los 5 que no se muestran llevan menos" in r.nota
+    pocos = herr.ejecutar("trenes_con_retraso", {"minimo": 19})  # 2 trenes: no falta ninguno
+    assert pocos.total == 2 and "no se muestran" not in pocos.nota
+
+
 def test_estado_tren_con_varias_fechas_devuelve_todas(herr):
     r = herr.ejecutar("estado_tren", {"codigo": "622"})  # sin ceros: la API los rellena
     assert r.error is None and r.total == 2

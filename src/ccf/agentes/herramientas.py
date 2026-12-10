@@ -272,7 +272,13 @@ class Herramientas:
         trenes = self.cliente.trenes(segmento=args.segmento, nucleo=args.nucleo, retraso_min=args.minimo)
         trenes.sort(key=lambda t: t.retraso_min or 0, reverse=True)
         datos = [_tren(t) for t in trenes[:MAX_ELEMENTOS]]
-        return self._con_lo_mas_reciente("trenes_con_retraso", datos, len(trenes), trenes)
+        resultado = self._con_lo_mas_reciente("trenes_con_retraso", datos, len(trenes), trenes)
+        # Sin esto, ante "(y 434 más)" el modelo contestaba "podría haber otros con más retraso" (2026-12-10).
+        nota = "Ordenados de mayor a menor retraso: el primero es el que más retraso lleva de toda la red"
+        if (faltan := len(trenes) - len(datos)) > 0:
+            nota += f"; los {faltan} que no se muestran llevan menos"
+        resultado.nota = nota + "."
+        return resultado
 
     def estado_estacion(self, args: ArgsEstadoEstacion) -> ResultadoHerramienta:
         candidatas = self.cliente.estaciones(q=args.nombre)

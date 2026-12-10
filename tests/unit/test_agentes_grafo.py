@@ -197,6 +197,13 @@ def test_resultados_entran_como_no_confiables(herramientas):
     assert "<datos_no_confiables" in vio(llm, 4)  # redactar
 
 
+def test_redactar_ve_la_nota_de_la_herramienta(herramientas):
+    # La descripción de la herramienta solo la ve planificar (bind_tools); redactar ve el resultado y su nota.
+    grafo, llm = montar([entiende(), pide(("trenes_con_retraso", {})), FIN, escribe("El 114 [D1].")], herramientas)
+    preguntar(grafo)
+    assert "el primero es el que más retraso lleva de toda la red" in vio(llm, 4)
+
+
 def test_siglas_expandidas_llegan_a_buscar(herramientas):
     guion = [entiende("documentos", pregunta="¿Qué es una LTV?"),
              pide(("buscar_procedimientos", {"pregunta": "¿Qué es una LTV?"})), FIN, escribe("Es una limitación [F1].")]

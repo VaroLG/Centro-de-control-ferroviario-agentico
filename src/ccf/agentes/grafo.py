@@ -279,7 +279,7 @@ def _bloques(resultados: list[ResultadoHerramienta]) -> str:
                 cabecera = f"{encontrado.cita.titulo_doc} — {f.ruta}" + ("" if f.vigente else " (DEROGADO)")
                 partes.append(f"[{next(marcas)}]\n" + envolver_no_confiable(origen, f"{cabecera}\n{f.texto}"))
         else:
-            cuerpo = json.dumps(r.model_dump(mode="json", include={"fuente", "hora", "datos"}), ensure_ascii=False)
+            cuerpo = json.dumps(r.model_dump(mode="json", include={"fuente", "hora", "nota", "datos"}), ensure_ascii=False)
             if r.total > len(r.datos):
                 cuerpo += f"\n(y {r.total - len(r.datos)} más)"
             partes.append(f"[{next(marcas)}]\n" + envolver_no_confiable(origen, cuerpo))

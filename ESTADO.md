@@ -56,9 +56,11 @@ Paréntesis cerrado: auditoría ponytail 2026-12-09 subsanada (8 de 8 puntos, un
   estado_estacion `ya_pasaron` (sustituye a `acaban_de_pasar`; fuera ?ultima_estacion=) · processing/recorrido.py
 - 2026-12-10 · `uv run ccf-todo`: sondeo + API + UI en una terminal (python -m de cada uno, logs mezclados);
   Ctrl+C para todo; si cae uno, para los demás y sale con su código · src/ccf/todo.py, README
+- 2026-12-10 · `ResultadoHerramienta.nota` (redactar no ve las descripciones de las herramientas): trenes_con_retraso
+  avisa de que van de mayor a menor y de que los no mostrados llevan menos · no_repetir (Agentes)
 
 ## Estado
-- 807 tests rápidos (+1 que necesita torch: extra `rag-modelos`) + 10 `lento` en verde (2026-12-10), ruff limpio, 6 migraciones, CI con extra `rag` y `-m "not lento"`.
+- 809 tests rápidos (+1 que necesita torch: extra `rag-modelos`) + 10 `lento` en verde (2026-12-10), ruff limpio, 6 migraciones, CI con extra `rag` y `-m "not lento"`.
   Tests que necesiten Streamlit: `pytest.importorskip("streamlit")` (la CI no instala `ui`).
 - Panel y API probados con datos reales (2026-12-03/04). Corpus RAG en data/knowledge_base/; Renfe/Ouigo/Iryo solo en local.
 - Pendientes menores: núcleo "45" sin traducir; núcleo con dos nombres
@@ -74,7 +76,9 @@ y comprobar con el sondeo que se llena paradas_recorrido (los trenes ya guardado
 no se repite; para verlo con todos a la vez, sondear un minuto contra una base de prueba aparte).
 Recorrido ya usado por el agente (ya_paso_por, ya_pasaron); falta probarlo en el chat con datos reales.
 Mejora posible si la hora aproximada falla mucho: /stops trae la hora REAL observada (`actualDeparture`).
-SIGUIENTE: Tarea 10 (evaluación con el modelo real: medir latencia con razonamiento y errores como mezclar las listas
+SIGUIENTE: **trenes congelados** (no_repetir, Agentes): 15255, 20430 y 19608 con 6 h de retraso falsas y alerta grave.
+Análisis primero en notebook (cuántos cumplen "misma posición X min + retraso sube con el reloj", qué umbral sin
+falsos positivos); luego decidir con Álvaro qué se hace con ellos (obsoleto, sin alerta…). Después: Tarea 10 (evaluación con el modelo real: medir latencia con razonamiento y errores como mezclar las listas
 de estado_estacion) y Tarea 11. A12 de §9: falta revisarlo en el navegador (Álvaro; el chat ya responde).
 Siempre `uv sync --extra rag --extra rag-modelos --extra ui --extra agentes`.
 Fuera de la auditoría (anotado, sin hacer): `pydantic>=2.12` en pyproject (detection/modelos.py usa

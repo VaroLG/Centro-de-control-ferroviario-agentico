@@ -40,6 +40,8 @@ class ResultadoHerramienta(ModeloDominio):
     error: str | None = None  # la herramienta falló (API caída, argumentos inválidos…): no se puede citar
     fuente: str | None = None  # de dónde sale el dato (radar, trenalia, renfe, adif…)
     hora: datetime | None = None  # de cuándo es el dato
+    # Cómo leer `datos` (p. ej. que van ordenados). Redactar no ve la descripción de la herramienta, solo esto.
+    nota: str | None = None
     fragmentos: list[FragmentoEncontrado] = Field(default_factory=list)  # solo buscar_procedimientos
     rag_rechazado: bool = False  # buscar() no encontró nada fiable
 

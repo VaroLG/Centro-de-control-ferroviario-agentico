@@ -41,6 +41,11 @@ Se lee cuando se toca el área correspondiente (ESTADO.md solo guarda las que af
   checkpoint guarda `tiempos` por nodo y `tokens` acumulados.
 - `hora_del_dato` (ts_ingesta) no es la hora de paso por una estación: el modelo la usaba para ordenar "el último".
 - Radar da última = próxima estación cuando el tren está en el andén: aún no ha pasado por ella.
+- Redactar NO ve las descripciones de las herramientas (solo las ve planificar, por bind_tools): lo que deba saber
+  para leer un resultado va en `ResultadoHerramienta.nota`. Sin ella, ante "(y 434 más)" dudó del máximo (2026-12-10).
+- Radar da trenes "congelados" (sobre todo Cercanías): misma posición durante horas y retraso que sube al ritmo del
+  reloj (15255: 224 → 379 min en 155 min, coordenadas idénticas). `parece_congelado` no los ve (exige última =
+  próxima y llegada prevista pasada, y Radar la empuja). Salen como el "más retrasado" y abren alertas graves falsas.
 
 ## RAG
 - XML del BOE: hay artículos con dos redacciones en la versión vigente (2.1.2.7) y artículos derogados (LSF art. 72); ver diseno_rag R3.
