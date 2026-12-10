@@ -58,9 +58,22 @@ Paréntesis cerrado: auditoría ponytail 2026-12-09 subsanada (8 de 8 puntos, un
   Ctrl+C para todo; si cae uno, para los demás y sale con su código · src/ccf/todo.py, README
 - 2026-12-10 · `ResultadoHerramienta.nota` (redactar no ve las descripciones de las herramientas): trenes_con_retraso
   avisa de que van de mayor a menor y de que los no mostrados llevan menos · no_repetir (Agentes)
+- 2026-12-10 · Cercanías congelados: mismas coordenadas ≥ 20 min y retraso subiendo ≥ 0,8 min/min → obsoleto (sin
+  alertas); solo Cercanías (un LD parado es avería real); quietud en memoria del sondeo; sin respaldo de Trenalia
+  (mismo retraso inflado: reabría la alerta del 15255); trenes_con_retraso deja fuera los obsoletos y lo dice en la
+  nota · notebook 07, normalizacion.congelado_por_posicion
+- 2026-12-11 · Un solo sondeo: ocupa el puerto 47811 de 127.0.0.1; un segundo no arranca (dos sondeos dieron 429 y
+  se pisaban) · bucle.reservar_sondeo. `ccf-todo` copia la salida de los tres a data/logs/ccf-AAAA-MM-DD.log (JSON
+  {"proceso","linea"}, fuera de git) · todo.py
+- 2026-12-11 · Revisión continua de fallos del agente: scripts/preguntar_agente.py (Álvaro lo lanza con ccf-todo en
+  marcha; la VM no llega al LLM): 20 preguntas autogeneradas con datos reales y la respuesta correcta apuntada al
+  momento → data/evaluacion/resultados/en_vivo_*.jsonl. Claude revisa JSONL + data/conversaciones.db + data/logs
+  (copias) → por fallo: test que falla, arreglo, no_repetir, commit; cada fallo pasa luego a preguntas_agente.yaml (T10)
+- 2026-12-11 · Tanda 1 (en_vivo_2026-12-11_0031, 14/20 bien): recorrido con horas incoherentes → sin horas; estado_tren
+  con `nota` (dato no fiable / no circula), `ultima_estacion` y sin lat/lon; horas al LLM en hora de Madrid
 
 ## Estado
-- 809 tests rápidos (+1 que necesita torch: extra `rag-modelos`) + 10 `lento` en verde (2026-12-10), ruff limpio, 6 migraciones, CI con extra `rag` y `-m "not lento"`.
+- 826 tests rápidos (+1 que necesita torch: extra `rag-modelos`) + 10 `lento` en verde (2026-12-10), ruff limpio, 6 migraciones, CI con extra `rag` y `-m "not lento"`.
   Tests que necesiten Streamlit: `pytest.importorskip("streamlit")` (la CI no instala `ui`).
 - Panel y API probados con datos reales (2026-12-03/04). Corpus RAG en data/knowledge_base/; Renfe/Ouigo/Iryo solo en local.
 - Pendientes menores: núcleo "45" sin traducir; núcleo con dos nombres
@@ -76,9 +89,10 @@ y comprobar con el sondeo que se llena paradas_recorrido (los trenes ya guardado
 no se repite; para verlo con todos a la vez, sondear un minuto contra una base de prueba aparte).
 Recorrido ya usado por el agente (ya_paso_por, ya_pasaron); falta probarlo en el chat con datos reales.
 Mejora posible si la hora aproximada falla mucho: /stops trae la hora REAL observada (`actualDeparture`).
-SIGUIENTE: **trenes congelados** (no_repetir, Agentes): 15255, 20430 y 19608 con 6 h de retraso falsas y alerta grave.
-Análisis primero en notebook (cuántos cumplen "misma posición X min + retraso sube con el reloj", qué umbral sin
-falsos positivos); luego decidir con Álvaro qué se hace con ellos (obsoleto, sin alerta…). Después: Tarea 10 (evaluación con el modelo real: medir latencia con razonamiento y errores como mezclar las listas
+SIGUIENTE (bucle de revisión): tanda 2 con los arreglos de la 1 (reiniciar ccf-todo: la API carga el código al
+arrancar; esperar 20 min y `uv run python scripts/preguntar_agente.py`); Claude revisa el JSONL nuevo, los logs y
+conversaciones.db. Mejora anotada: confirmar con trip_updates de Renfe que un congelado no es una avería real.
+SIGUIENTE: Tarea 10 (evaluación con el modelo real: medir latencia con razonamiento y errores como mezclar las listas
 de estado_estacion) y Tarea 11. A12 de §9: falta revisarlo en el navegador (Álvaro; el chat ya responde).
 Siempre `uv sync --extra rag --extra rag-modelos --extra ui --extra agentes`.
 Fuera de la auditoría (anotado, sin hacer): `pydantic>=2.12` en pyproject (detection/modelos.py usa

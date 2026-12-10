@@ -45,7 +45,19 @@ Se lee cuando se toca el área correspondiente (ESTADO.md solo guarda las que af
   para leer un resultado va en `ResultadoHerramienta.nota`. Sin ella, ante "(y 434 más)" dudó del máximo (2026-12-10).
 - Radar da trenes "congelados" (sobre todo Cercanías): misma posición durante horas y retraso que sube al ritmo del
   reloj (15255: 224 → 379 min en 155 min, coordenadas idénticas). `parece_congelado` no los ve (exige última =
-  próxima y llegada prevista pasada, y Radar la empuja). Salen como el "más retrasado" y abren alertas graves falsas.
+  próxima y llegada prevista pasada, y Radar la empuja). Desde 2026-12-10, `congelado_por_posicion` (notebook 07) los
+  marca obsoletos en Cercanías; un tren parado de verdad se ve igual (por eso no en LD). Sin respaldo de Trenalia:
+  lo da "en vivo" a decenas de km pero con el mismo retraso inflado (bebe de Renfe), y reabría la alerta grave.
+- Dos `ccf-sondeo` a la vez (uno olvidado en otra terminal + `ccf-todo`) duplican las peticiones (Radar responde 429)
+  y cada uno tiene su memoria: se pisan en la base. Se ve en los segundos de `eventos_retraso.ts` (dos fases). Desde
+  2026-12-11 el segundo no arranca (puerto 47811); un test que use ese puerto chocaría con un sondeo de verdad.
+- /stops puede traer fechas incoherentes (15702, 2026-12-10: origen el día 10 y el resto el 11, fuera de orden): con
+  esas horas el agente dijo "ya pasó por Sils… a una hora de mañana" y razonó 155 s. Se guarda sin horas.
+- El LLM no deduce nada de campos como `obsoleto: true` ni de una lista vacía: lo que importe va en la `nota`
+  (75530 obsoleto dado como "lleva 7 min"; tren inexistente → "no hay información fiable"). Y las horas, ya en Madrid:
+  con UTC en ISO respondía "2026-12-10T23:31:14Z".
+- La VM de Claude no llega al LLM (NVIDIA, Groq): las pruebas con el modelo real las lanza Álvaro
+  (scripts/preguntar_agente.py) y Claude revisa los resultados, las conversaciones y data/logs.
 
 ## RAG
 - XML del BOE: hay artículos con dos redacciones en la versión vigente (2.1.2.7) y artículos derogados (LSF art. 72); ver diseno_rag R3.

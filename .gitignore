@@ -23,6 +23,8 @@ data/knowledge_base/iryo/
 data/*.db
 data/*.db-wal
 data/*.db-shm
+# Logs de `ccf-todo` (uno por día): datos de ejecución, no código
+data/logs/
 !data/**/.gitkeep
 
 # Notebooks

@@ -1,6 +1,7 @@
 """Tests de `uv run ccf-todo` (src/ccf/todo.py): sondeo, API y UI con un solo comando; si cae uno, se paran todos."""
 
 import importlib.util
+import json
 import subprocess
 import sys
 import time
@@ -26,6 +27,15 @@ def test_si_cae_uno_se_paran_los_demas_y_devuelve_su_codigo():
     assert codigo == 3  # el de la API, la que cayó
     assert len(lanzados) == 3 and all(p.poll() is not None for p in lanzados)  # nadie se queda corriendo
     assert time.monotonic() - inicio < 15  # no esperó a que los otros acabaran solos (60 s)
+
+
+def test_la_salida_de_cada_proceso_va_tambien_al_log_del_dia(tmp_path):
+    # Los logs solo salían por la consola: el 429 de Radar y los dos sondeos a la vez no quedaron en ningún sitio.
+    habla = [sys.executable, "-c", "print('vuelta con acentos: Ávila'); raise SystemExit(0)"]
+    assert supervisar({"sondeo": habla, "ui": DORMIR}, intervalo=0.05, carpeta_logs=tmp_path) == 0
+    (archivo,) = tmp_path.glob("ccf-*.log")
+    lineas = [json.loads(linea) for linea in archivo.read_text(encoding="utf-8").splitlines()]
+    assert {"proceso": "sondeo", "linea": "vuelta con acentos: Ávila"} in lineas
 
 
 def test_lanza_los_tres_modulos_con_el_python_del_entorno():
