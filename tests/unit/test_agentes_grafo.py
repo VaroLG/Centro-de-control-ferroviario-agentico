@@ -204,6 +204,15 @@ def test_redactar_ve_la_nota_de_la_herramienta(herramientas):
     assert "el primero es el que más retraso lleva de toda la red" in vio(llm, 4)
 
 
+def test_redactar_recibe_las_horas_en_hora_de_madrid(herramientas):
+    # Con horas UTC en ISO, el modelo respondía "2026-12-10T23:31:14Z" o "23:31 UTC" (2026-12-11).
+    grafo, llm = montar([entiende(), pide(TREN), FIN, escribe("Lleva 3 min [D1].")], herramientas)
+    preguntar(grafo)
+    prompt = vio(llm, 4)
+    assert '"hora": "2026-12-09 13:00"' in prompt and "T12:00:00" not in prompt
+    assert "hora de Madrid" in prompt  # la regla le dice que las dé tal cual
+
+
 def test_siglas_expandidas_llegan_a_buscar(herramientas):
     guion = [entiende("documentos", pregunta="¿Qué es una LTV?"),
              pide(("buscar_procedimientos", {"pregunta": "¿Qué es una LTV?"})), FIN, escribe("Es una limitación [F1].")]

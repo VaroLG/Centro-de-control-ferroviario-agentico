@@ -50,6 +50,25 @@ def _con_zona(hora: datetime) -> datetime:
 HoraMadrid = Annotated[datetime, AfterValidator(_con_zona)]
 
 
+def hora_madrid(hora: datetime) -> str:
+    """Una hora para el LLM, ya en hora de Madrid y sin segundos ("2026-12-11 00:31").
+
+    Con UTC en ISO el modelo respondía "2026-12-10T23:31:14Z" o "23:31 UTC", o convertía mal (2026-12-11).
+    """
+    return f"{hora.astimezone(MADRID):%Y-%m-%d %H:%M}"
+
+
+def _horas_a_madrid(valor: Any) -> Any:
+    """Recorre los datos y pasa cada datetime a `hora_madrid` (las fechas sin hora, como fecha_salida, no cambian)."""
+    if isinstance(valor, datetime):
+        return hora_madrid(valor)
+    if isinstance(valor, dict):
+        return {k: _horas_a_madrid(v) for k, v in valor.items()}
+    if isinstance(valor, list):
+        return [_horas_a_madrid(v) for v in valor]
+    return valor
+
+
 # =====================================================================================
 # Argumentos de cada herramienta (A5)
 # =====================================================================================
@@ -172,7 +191,9 @@ def _recortar(texto: str) -> str:
 def _resultado(herramienta: str, datos: list[dict[str, Any]], total: int, **extra: Any) -> ResultadoHerramienta:
     # to_jsonable_python: fechas y horas → texto ISO. Así el grafo puede meter `datos` en el prompt con un
     # json.dumps sin más, y los tests comparan con cadenas.
-    return ResultadoHerramienta(herramienta=herramienta, datos=to_jsonable_python(datos), total=total, **extra)
+    return ResultadoHerramienta(
+        herramienta=herramienta, datos=to_jsonable_python(_horas_a_madrid(datos)), total=total, **extra
+    )
 
 
 def _error(herramienta: str, mensaje: str) -> ResultadoHerramienta:
@@ -202,6 +223,16 @@ class Herramientas:
         self.buscar = buscar
         self.ahora = ahora
         self.glosario = cargar_glosario() if glosario is None else glosario
+        self._estaciones: dict[str, str] | None = None  # código → nombre, se lee al primer uso
+
+    def _nombre_estacion(self, codigo: str | None) -> str | None:
+        """Nombre de una estación por su código (o el código, si no está en el catálogo)."""
+        if codigo is None:
+            return None
+        if self._estaciones is None:
+            # shortcut: catálogo leído una vez por proceso (cambia una vez al día); reiniciar la API lo refresca.
+            self._estaciones = {e.codigo: e.nombre for e in self.cliente.estaciones()}
+        return self._estaciones.get(codigo, codigo)
 
     def definiciones(self) -> list[BaseTool]:
         """Una `StructuredTool` por herramienta, para `llm.bind_tools(...)`. Su `func` llama a `ejecutar`."""
@@ -241,7 +272,7 @@ class Herramientas:
 
     def estado_tren(self, args: ArgsEstadoTren) -> ResultadoHerramienta:
         trenes = self.cliente.trenes(codigo=args.codigo)  # la API rellena los ceros ("622" → "00622")
-        datos = []
+        datos, notas = [], []
         for t in trenes[:MAX_ELEMENTOS]:
             detalle = self.cliente.tren(t.id)
             recorrido = self.cliente.recorrido(t.id)
@@ -252,8 +283,8 @@ class Herramientas:
                 **_tren(detalle),
                 "segmento": detalle.segmento,
                 "fecha_salida": detalle.fecha_salida,
-                "lat": detalle.lat,
-                "lon": detalle.lon,
+                # "¿Dónde está?" = entre la última y la próxima (con lat/lon el modelo daba coordenadas, 2026-12-11).
+                "ultima_estacion": self._nombre_estacion(detalle.ultima_estacion_codigo),
                 "posicion_horario": detalle.posicion_horario,  # True = sacada del horario, no de tiempo real
                 "obsoleto": detalle.obsoleto,
                 "proxima_llegada": detalle.proxima_llegada,
@@ -265,18 +296,36 @@ class Herramientas:
                 "ya_paso_por": [{"estacion": p.estacion_nombre, "hora_paso": p.hora_aprox} for p in pasadas[-MAX_ELEMENTOS:]],
                 "ya_paso_por_total": len(pasadas),
             })
-        return self._con_lo_mas_reciente("estado_tren", datos, len(trenes), trenes)
+            if detalle.obsoleto:  # sin esta nota, el 75530 salía como "lleva 7 min de retraso" (2026-12-11)
+                notas.append(
+                    f"El tren {detalle.codigo_tren} del {detalle.fecha_salida} tiene dato no fiable (posición congelada o "
+                    f"sin actualizar; último dato: {hora_madrid(detalle.ts_ingesta)}): dilo y no des su retraso ni su "
+                    "posición como actuales"
+                )
+        if not trenes:  # sin nota, contestaba "no hay información fiable" en vez de "no circula"
+            notas.append(
+                f"Ningún tren con el código {args.codigo} circula ahora: puede que ya haya llegado a destino "
+                "(historial_tren lo sabría) o que el código no exista"
+            )
+        resultado = self._con_lo_mas_reciente("estado_tren", datos, len(trenes), trenes)
+        resultado.nota = ". ".join(notas) + "." if notas else None
+        return resultado
 
     def trenes_con_retraso(self, args: ArgsTrenesConRetraso) -> ResultadoHerramienta:
         # retraso_min filtra "al menos N" en la API y deja fuera los de retraso desconocido (None).
-        trenes = self.cliente.trenes(segmento=args.segmento, nucleo=args.nucleo, retraso_min=args.minimo)
-        trenes.sort(key=lambda t: t.retraso_min or 0, reverse=True)
+        todos = self.cliente.trenes(segmento=args.segmento, nucleo=args.nucleo, retraso_min=args.minimo)
+        # Fuera los obsoletos (posición congelada o sin actualizar): su retraso no es fiable. El 15255, congelado con
+        # 379 min, salía como "el que más retraso lleva" (2026-12-10, notebook 07).
+        trenes = sorted((t for t in todos if not t.obsoleto), key=lambda t: t.retraso_min or 0, reverse=True)
         datos = [_tren(t) for t in trenes[:MAX_ELEMENTOS]]
         resultado = self._con_lo_mas_reciente("trenes_con_retraso", datos, len(trenes), trenes)
         # Sin esto, ante "(y 434 más)" el modelo contestaba "podría haber otros con más retraso" (2026-12-10).
         nota = "Ordenados de mayor a menor retraso: el primero es el que más retraso lleva de toda la red"
         if (faltan := len(trenes) - len(datos)) > 0:
             nota += f"; los {faltan} que no se muestran llevan menos"
+        if fuera := len(todos) - len(trenes):
+            n = "n" if fuera > 1 else ""
+            nota += f". No se cuenta{n} {fuera} tren{'es' if n else ''} con dato no fiable (posición congelada o sin actualizar)"
         resultado.nota = nota + "."
         return resultado
 

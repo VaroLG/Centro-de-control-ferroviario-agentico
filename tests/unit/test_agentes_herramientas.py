@@ -101,6 +101,14 @@ def test_trenes_con_retraso_avisa_de_que_van_ordenados(herr):
     assert pocos.total == 2 and "no se muestran" not in pocos.nota
 
 
+def test_trenes_con_retraso_deja_fuera_los_de_dato_no_fiable(herr):
+    # El 15255 (obsoleto: posición congelada, 379 min) salió como "el que más retraso lleva" (2026-12-10).
+    r = herr.ejecutar("trenes_con_retraso", {})
+    assert r.total == 15 and r.datos[0]["retraso_min"] == 20
+    assert "15255" not in {d["codigo_tren"] for d in r.datos}
+    assert "1 tren con dato no fiable" in r.nota
+
+
 def test_estado_tren_con_varias_fechas_devuelve_todas(herr):
     r = herr.ejecutar("estado_tren", {"codigo": "622"})  # sin ceros: la API los rellena
     assert r.error is None and r.total == 2
@@ -112,9 +120,14 @@ def test_estado_tren_dice_por_donde_ha_pasado_y_a_que_hora(herr):
     # 00400: Madrid 10:00 y Ávila 11:22 previstas, 4 min de retraso, próxima Medina → pasadas las dos primeras.
     (datos,) = herr.ejecutar("estado_tren", {"codigo": "400"}).datos
     assert datos["ya_paso_por_total"] == 2
+    # Horas ya en hora de Madrid (+1 en invierno): el modelo las da tal cual, sin convertir (2026-12-11).
     assert [(p["estacion"], p["hora_paso"]) for p in datos["ya_paso_por"]] == [
-        ("Madrid-Puerta de Atocha", "2026-12-09T10:04:00Z"), ("Ávila", "2026-12-09T11:26:00Z"),
+        ("Madrid-Puerta de Atocha", "2026-12-09 11:04"), ("Ávila", "2026-12-09 12:26"),
     ]
+    # "¿Dónde está?": entre su última estación y la próxima, no unas coordenadas (2026-12-11).
+    assert (datos["ultima_estacion"], datos["proxima_estacion"]) == ("Ávila", "Medina del Campo")
+    assert "lat" not in datos and "lon" not in datos
+    assert datos["hora_del_dato"] == "2026-12-09 13:00"  # T0 = 12:00 UTC
 
 
 def test_estado_tren_sin_recorrido_no_inventa_paradas(herr):
@@ -125,6 +138,15 @@ def test_estado_tren_sin_recorrido_no_inventa_paradas(herr):
 def test_estado_tren_desconocido_no_es_error(herr):
     r = herr.ejecutar("estado_tren", {"codigo": "4242"})
     assert r.error is None and r.datos == [] and r.total == 0
+    # Sin nota, el modelo contestaba "no hay información fiable" en vez de "no circula" (2026-12-11).
+    assert "Ningún tren con el código 4242 circula ahora" in r.nota
+
+
+def test_estado_tren_avisa_si_el_dato_no_es_fiable(herr):
+    # El 75530 (obsoleto) salía como "lleva 7 minutos de retraso", sin avisar (2026-12-11).
+    r = herr.ejecutar("estado_tren", {"codigo": "15255"})
+    assert "15255" in r.nota and "no fiable" in r.nota
+    assert herr.ejecutar("estado_tren", {"codigo": "400"}).nota is None  # dato al día: sin avisos
 
 
 def test_estacion_ambigua_devuelve_candidatos(herr):
@@ -146,7 +168,7 @@ def test_estacion_con_nombre_exacto_trae_trenes_incidencias_y_alertas(herr):
     # Fuera: 00403 (Ávila es su próxima) y 301 (en el andén: última y próxima = Ávila, aún no ha pasado).
     assert estado["ya_pasaron_total"] == 3
     assert [(t["codigo_tren"], t["hora_paso"]) for t in estado["ya_pasaron"]] == [
-        ("00400", "2026-12-09T11:26:00Z"), ("00402", "2026-12-09T09:00:00Z"), ("300", None),
+        ("00400", "2026-12-09 12:26"), ("00402", "2026-12-09 10:00"), ("300", None),  # hora de Madrid
     ]
     assert [i["titulo"] for i in estado["incidencias"]] == ["Obras en Ávila"]  # la de Sevilla, fuera
     assert [a["titulo"] for a in estado["alertas"]] == ["Retraso en Ávila"]

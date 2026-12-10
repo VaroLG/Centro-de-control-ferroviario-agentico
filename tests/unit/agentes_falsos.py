@@ -70,6 +70,8 @@ def _poblar(motor) -> None:
         # Acaba de pasar por Ávila camino de Chamartín. Sin recorrido (como Cercanías): solo se sabe su última estación.
         tren("300", retraso_min=1, retraso_registrado_min=1, ultima_estacion_codigo=AVILA,
              proxima_estacion_codigo="17000", proxima_estacion_nombre="Madrid-Chamartín"),
+        # Cercanías congelado (posición fija, retraso que sube con el reloj): obsoleto. No debe salir como el más retrasado.
+        tren("15255", segmento="cercanias", producto="Cercanías", retraso_min=379, retraso_registrado_min=379, obsoleto=True),
         # En el andén de Ávila: Radar da la misma estación como última y como próxima. Aún no ha pasado por ella.
         tren("301", retraso_min=1, retraso_registrado_min=1, ultima_estacion_codigo=AVILA,
              proxima_estacion_codigo=AVILA, proxima_estacion_nombre="Ávila"),
@@ -80,7 +82,7 @@ def _poblar(motor) -> None:
         tren("00400", retraso_min=4, retraso_registrado_min=4, ultima_estacion_codigo=AVILA,
              proxima_estacion_codigo="11000", proxima_estacion_nombre="Medina del Campo", destino_nombre="Salamanca"),
         tren("00402", retraso_min=0, retraso_registrado_min=0, origen_codigo=AVILA, origen_nombre="Ávila",
-             proxima_estacion_codigo="60000", proxima_estacion_nombre="Madrid-Puerta de Atocha", destino_nombre="Madrid"),
+             ultima_estacion_codigo="17000", proxima_estacion_codigo="60000", proxima_estacion_nombre="Madrid-Puerta de Atocha", destino_nombre="Madrid"),
         tren("00403", retraso_min=2, retraso_registrado_min=2, proxima_estacion_codigo=AVILA, proxima_estacion_nombre="Ávila",
              destino_nombre="Ávila"),
     ]

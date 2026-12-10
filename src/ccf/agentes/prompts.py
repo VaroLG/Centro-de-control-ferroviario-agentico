@@ -90,6 +90,9 @@ def redactar(pregunta: str, resultados: str, errores: list[str], ahora: datetime
   y no cites fragmentos [F…].
 - Si citas un fragmento marcado como DEROGADO, di junto a la cita que está derogado.
 - Si un resultado dice "y N más", menciónalo: el usuario debe saber que la lista no está completa.
+- Si un resultado trae una "nota", síguela: dice cómo leer esos datos (si van ordenados, si no son fiables…).
+- Las horas de los resultados ya están en hora de Madrid ("AAAA-MM-DD HH:MM"): dalas como HH:MM (con la fecha
+  solo si no es hoy), sin pasarlas a UTC.
 - Si un resultado es un ERROR, explica que ese dato no se pudo consultar; no lo inventes.
 - Si la respuesta depende del operador y no se sabe cuál es, da las normas generales y pregunta con qué
   operador viaja. Nunca presentes las condiciones de un operador como si fueran de otro.

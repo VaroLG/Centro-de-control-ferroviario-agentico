@@ -42,7 +42,7 @@ from langgraph.graph.state import CompiledStateGraph
 from ccf.agentes import citas, prompts
 from ccf.agentes.conversaciones import mensaje_final, ultimos_turnos
 from ccf.agentes.guardrails import MENSAJES, envolver_no_confiable, filtrar_entrada
-from ccf.agentes.herramientas import NOMBRES, Herramientas
+from ccf.agentes.herramientas import NOMBRES, Herramientas, hora_madrid
 from ccf.agentes.llm import limpiar_razonamiento, tokens_de
 from ccf.agentes.modelos import Comprension, MotivoRechazo, RespuestaAgente, ResultadoHerramienta
 from ccf.config import llm_proveedor
@@ -279,7 +279,11 @@ def _bloques(resultados: list[ResultadoHerramienta]) -> str:
                 cabecera = f"{encontrado.cita.titulo_doc} — {f.ruta}" + ("" if f.vigente else " (DEROGADO)")
                 partes.append(f"[{next(marcas)}]\n" + envolver_no_confiable(origen, f"{cabecera}\n{f.texto}"))
         else:
-            cuerpo = json.dumps(r.model_dump(mode="json", include={"fuente", "hora", "nota", "datos"}), ensure_ascii=False)
+            # La hora, como las de los datos, ya en hora de Madrid (ver herramientas.hora_madrid).
+            cuerpo = json.dumps(
+                {"fuente": r.fuente, "hora": hora_madrid(r.hora) if r.hora else None, "nota": r.nota, "datos": r.datos},
+                ensure_ascii=False,
+            )
             if r.total > len(r.datos):
                 cuerpo += f"\n(y {r.total - len(r.datos)} más)"
             partes.append(f"[{next(marcas)}]\n" + envolver_no_confiable(origen, cuerpo))
