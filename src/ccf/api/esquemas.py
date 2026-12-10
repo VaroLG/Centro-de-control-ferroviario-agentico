@@ -106,6 +106,30 @@ class TrenDetalle(TrenSalida):
     observaciones: list[ObservacionSalida]
 
 
+class ParadaRecorridoSalida(EsquemaSalida):
+    """Una parada del recorrido de un tren LD, marcada con lo que se deduce de su estado actual (processing/recorrido)."""
+
+    orden: int = Field(description="1 = origen")
+    estacion_codigo: str
+    estacion_nombre: str
+    tipo_parada: str | None = None
+    llegada_prevista: datetime | None = Field(None, description="Vacía en el origen")
+    salida_prevista: datetime | None = Field(None, description="Vacía en el destino")
+    pasada: bool = Field(description="Va antes de la próxima estación del tren (sin próxima: terminó, todas pasadas)")
+    hora_aprox: datetime | None = Field(
+        None, description="Salida prevista (llegada en el destino) + retraso ACTUAL: de paso si `pasada`; si no, estimada"
+    )
+
+
+class PasoSalida(EsquemaSalida):
+    """Un tren que ya pasó por una estación (GET /estaciones/{codigo}/pasados)."""
+
+    tren: TrenSalida
+    hora_paso: datetime | None = Field(
+        None, description="Aproximada (prevista + retraso actual); vacía si el tren no tiene recorrido (Cercanías)"
+    )
+
+
 class EventoRetrasoSalida(EsquemaSalida):
     """Un hito del historial de un tren (lo usa la herramienta `historial_tren` del agente, A5).
 

@@ -47,6 +47,7 @@ from ccf.processing.modelos import (
     EventoRetraso,
     Incidencia,
     ObservacionFuente,
+    ParadaRecorrido,
     Segmento,
     Tren,
 )
@@ -229,15 +230,12 @@ def buscar_trenes(
     retraso_min: int | None = None,
     codigo: str | None = None,
     estacion: str | None = None,
-    ultima_estacion: str | None = None,
 ) -> list[Tren]:
     """Trenes en circulación, ordenados por id. `retraso_min`: solo los que llevan AL MENOS ese retraso.
 
     Es un filtro de VISTA (plan_fases §5): no tiene nada que ver con los umbrales de alerta.
     `codigo` devuelve el tren de TODAS sus fechas en circulación (el de anoche y el de hoy): elige quien pregunta.
-    `estacion` = código ya normalizado (5 dígitos) de la PRÓXIMA estación, no de la última por la que pasó.
-    `ultima_estacion` = lo contrario: la última por la que pasó (acaba de salir de ella, o terminó allí si ya no
-    tiene próxima). Es la única pista de "salidas" que hay: no se guarda la hora exacta de paso.
+    `estacion` = código ya normalizado (5 dígitos) de la PRÓXIMA estación (los que ya pasaron: trenes_que_pasaron_por).
     """
     c = tablas.trenes.c
     consulta = select(tablas.trenes).order_by(c.id)
@@ -254,9 +252,36 @@ def buscar_trenes(
         consulta = consulta.where(c.codigo_tren == (codigo.zfill(5) if codigo.isdigit() else codigo))
     if estacion is not None:
         consulta = consulta.where(c.proxima_estacion_codigo == estacion)
-    if ultima_estacion is not None:
-        consulta = consulta.where(c.ultima_estacion_codigo == ultima_estacion)
     return [de_fila(Tren, f) for f in con.execute(consulta)]
+
+
+def leer_recorrido(con: Connection, tren_id: str) -> list[ParadaRecorrido]:
+    """Paradas del recorrido de un tren en orden; [] si no tiene (Cercanías, LD solo de Trenalia...)."""
+    c = tablas.paradas_recorrido.c
+    filas = con.execute(select(tablas.paradas_recorrido).where(c.tren_id == tren_id).order_by(c.orden))
+    return [de_fila(ParadaRecorrido, f) for f in filas]
+
+
+def trenes_que_pasaron_por(con: Connection, codigo: str) -> list[tuple[Tren, list[ParadaRecorrido]]]:
+    """CANDIDATOS a haber pasado por la estación `codigo`, cada uno con su recorrido en orden ([] si no tiene).
+
+    Con recorrido, si la estación está en él; sin recorrido, si es su última estación. Quién ha pasado de verdad y
+    a qué hora lo decide processing/recorrido.paso_por (aquí solo se acota la búsqueda).
+    """
+    p, t = tablas.paradas_recorrido.c, tablas.trenes.c
+    con_recorrido = select(p.tren_id).distinct()
+    consulta = select(tablas.trenes).where(
+        or_(
+            t.id.in_(select(p.tren_id).where(p.estacion_codigo == codigo)),
+            (t.ultima_estacion_codigo == codigo) & t.id.not_in(con_recorrido),
+        )
+    ).order_by(t.id)
+    trenes = [de_fila(Tren, f) for f in con.execute(consulta)]
+    recorridos: dict[str, list[ParadaRecorrido]] = {tren.id: [] for tren in trenes}
+    filas = con.execute(select(tablas.paradas_recorrido).where(p.tren_id.in_(recorridos)).order_by(p.tren_id, p.orden))
+    for f in filas:
+        recorridos[f.tren_id].append(de_fila(ParadaRecorrido, f))
+    return [(tren, recorridos[tren.id]) for tren in trenes]
 
 
 def leer_tren(con: Connection, tren_id: str) -> Tren | None:

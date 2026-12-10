@@ -105,8 +105,10 @@ class ArgsBuscarProcedimientos(ModeloDominio):
 _CATALOGO: dict[str, tuple[type[ModeloDominio], str]] = {
     "estado_tren": (
         ArgsEstadoTren,
-        "Estado actual de un tren por su código: posición, retraso, próxima estación, hora y fuente del dato, y "
-        "qué dice cada fuente. Si el código circula en varias fechas (salió ayer y sale hoy), devuelve todas.",
+        "Estado actual de un tren por su código: posición, retraso, próxima estación, hora y fuente del dato, "
+        "qué dice cada fuente y por qué estaciones ha pasado ya (`ya_paso_por`: las últimas, en orden, con su hora "
+        "de paso aproximada = prevista + retraso actual; vacío en Cercanías, que no tiene recorrido). Si el código "
+        "circula en varias fechas (salió ayer y sale hoy), devuelve todas.",
     ),
     "trenes_con_retraso": (
         ArgsTrenesConRetraso,
@@ -114,10 +116,11 @@ _CATALOGO: dict[str, tuple[type[ModeloDominio], str]] = {
     ),
     "estado_estacion": (
         ArgsEstadoEstacion,
-        "Situación de una estación: trenes que tienen esa estación como próxima parada (`trenes`), trenes que "
-        "acaban de pasar por ella y van hacia su siguiente parada (`acaban_de_pasar`; sin próxima parada = "
-        "terminó allí), e incidencias y alertas que la afectan. No hay hora de paso por la estación: "
-        "`hora_del_dato` es solo cuándo llegó el último dato del tren y no sirve para ordenar quién pasó antes. "
+        "Situación de una estación: trenes que tienen esa estación como próxima parada (`trenes`), trenes que ya "
+        "pasaron por ella (`ya_pasaron`, del más reciente al más antiguo, con `hora_paso` aproximada = prevista + "
+        "retraso actual; `hora_paso` vacía = tren sin recorrido, del que solo se sabe que es su última estación), "
+        "e incidencias y alertas que la afectan. Para '¿cuál acaba de salir?' usa el primero de `ya_pasaron`; "
+        "`hora_del_dato` es cuándo llegó el último dato del tren, no la hora de paso. "
         "Si el nombre es ambiguo devuelve las estaciones candidatas: pregunta al usuario cuál quiere.",
     ),
     "alertas": (
@@ -157,7 +160,7 @@ def _tren(t: TrenSalida) -> dict[str, Any]:
         "destino": t.destino_nombre or t.destino_codigo,
         "retraso_min": t.retraso_min,
         "proxima_estacion": t.proxima_estacion_nombre or t.proxima_estacion_codigo,
-        "hora_del_dato": t.ts_ingesta,  # cuándo llegó el dato, NO cuándo pasó por una estación (no se sabe)
+        "hora_del_dato": t.ts_ingesta,  # cuándo llegó el dato, NO cuándo pasó por una estación (eso es hora_paso)
         "fuente": t.fuente,
     }
 
@@ -241,8 +244,10 @@ class Herramientas:
         datos = []
         for t in trenes[:MAX_ELEMENTOS]:
             detalle = self.cliente.tren(t.id)
-            if detalle is None:  # dejó de circular entre las dos llamadas
+            recorrido = self.cliente.recorrido(t.id)
+            if detalle is None or recorrido is None:  # dejó de circular entre las llamadas
                 continue
+            pasadas = [p for p in recorrido if p.pasada]
             datos.append({
                 **_tren(detalle),
                 "segmento": detalle.segmento,
@@ -256,6 +261,9 @@ class Herramientas:
                     {"fuente": o.fuente, "retraso_min": o.retraso_min, "hora_del_dato": o.ts_ingesta}
                     for o in detalle.observaciones
                 ],
+                # Las últimas MAX_ELEMENTOS, en orden de paso (A5): lo próximo ya va en proxima_estacion.
+                "ya_paso_por": [{"estacion": p.estacion_nombre, "hora_paso": p.hora_aprox} for p in pasadas[-MAX_ELEMENTOS:]],
+                "ya_paso_por_total": len(pasadas),
             })
         return self._con_lo_mas_reciente("estado_tren", datos, len(trenes), trenes)
 
@@ -281,11 +289,9 @@ class Herramientas:
         estacion = exactas[0] if exactas else candidatas[0]
 
         trenes = self.cliente.trenes(estacion=estacion.codigo)  # trenes cuya PRÓXIMA estación es esta
-        # Y los que ya pasaron por ella: sin esto, "¿cuál acaba de salir de…?" no tenía datos y el modelo se
-        # enredaba razonando (2026-12-09: 1.400 tokens y la consulta pasó de 90 s).
-        # Fuera los que tienen esta estación también como PRÓXIMA: Radar lo da así cuando el tren está en el andén
-        # (llegando o parado), y todavía no ha pasado. Ya salen en `trenes`.
-        pasados = [t for t in self.cliente.trenes(ultima_estacion=estacion.codigo) if t.proxima_estacion_codigo != estacion.codigo]
+        # Y los que ya pasaron por ella, ya ordenados por la API: sin esto, "¿cuál acaba de salir de…?" no tenía datos
+        # y el modelo se enredaba razonando (2026-12-09: 1.400 tokens y la consulta pasó de 90 s).
+        pasados = self.cliente.pasados(estacion.codigo)
         # La API no filtra incidencias ni alertas por estación: se filtran aquí por el código.
         incidencias = [i for i in self.cliente.incidencias() if any(a.codigo == estacion.codigo for a in i.estaciones)]
         alertas = [a for a in self.cliente.alertas().items if estacion.codigo in a.estaciones]
@@ -293,14 +299,14 @@ class Herramientas:
             "estacion": {"codigo": estacion.codigo, "nombre": estacion.nombre, "ciudad": estacion.ciudad},
             "trenes": [_tren(t) for t in trenes[:MAX_ELEMENTOS]],
             "trenes_total": len(trenes),
-            "acaban_de_pasar": [_tren(t) for t in pasados[:MAX_ELEMENTOS]],
-            "acaban_de_pasar_total": len(pasados),
+            "ya_pasaron": [{**_tren(p.tren), "hora_paso": p.hora_paso} for p in pasados[:MAX_ELEMENTOS]],
+            "ya_pasaron_total": len(pasados),
             "incidencias": [self._incidencia(i) for i in incidencias[:MAX_ELEMENTOS]],
             "incidencias_total": len(incidencias),
             "alertas": [self._alerta(a) for a in alertas[:MAX_ELEMENTOS]],
             "alertas_total": len(alertas),
         }]
-        return self._con_lo_mas_reciente("estado_estacion", datos, 1, trenes + pasados)
+        return self._con_lo_mas_reciente("estado_estacion", datos, 1, trenes + [p.tren for p in pasados])
 
     def alertas(self, args: ArgsAlertas) -> ResultadoHerramienta:
         pagina = self.cliente.alertas(

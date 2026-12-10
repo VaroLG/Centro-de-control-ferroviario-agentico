@@ -73,9 +73,9 @@ máx. ~10 elementos, el resto resumido como "y N más") para no gastar tokens:
 
 | Herramienta | Qué devuelve | Origen |
 |---|---|---|
-| `estado_tren(codigo)` | Posición, retraso, próxima estación, hora y fuente del dato, qué dice cada fuente | `GET /trenes?codigo=` → `GET /trenes/{id}` |
+| `estado_tren(codigo)` | Posición, retraso, próxima estación, hora y fuente del dato, qué dice cada fuente, últimas paradas pasadas con hora (`ya_paso_por`, LD) | `GET /trenes?codigo=` → `GET /trenes/{id}` + `/recorrido` |
 | `trenes_con_retraso(segmento, nucleo, minimo)` | Los más retrasados, ordenados por retraso | `GET /trenes` |
-| `estado_estacion(nombre)` | Trenes con esa próxima estación, incidencias y alertas que la afectan | `GET /estaciones?q=` + `GET /trenes?estacion=` + `/incidencias` + `/alertas` |
+| `estado_estacion(nombre)` | Trenes con esa próxima estación, los que ya pasaron (`ya_pasaron`, con hora de paso), incidencias y alertas que la afectan | `GET /estaciones?q=` + `GET /trenes?estacion=` + `/estaciones/{codigo}/pasados` + `/incidencias` + `/alertas` |
 | `alertas(activas, segmento, nucleo, tipo, severidad_min, desde, hasta)` | Alertas activas o históricas | `GET /alertas` |
 | `incidencias(segmento, nucleo)` | Avisos de Adif/Renfe, con su fuente original | `GET /incidencias` |
 | `historial_tren(codigo, desde)` | Evolución del retraso del tren | `GET /trenes/{id}/eventos` (nueva) |
@@ -83,6 +83,8 @@ máx. ~10 elementos, el resto resumido como "y N más") para no gastar tokens:
 
 Cambios en la API [C]: filtros `codigo` y `estacion` (próxima estación) en `GET /trenes`; ruta
 `GET /trenes/{id}/eventos?desde=` sobre la tabla `eventos_retraso`. Todo GET, con sus tests, siguiendo ADR 0008.
+2026-12-10: `GET /trenes/{id}/recorrido` y `GET /estaciones/{codigo}/pasados` sobre `paradas_recorrido` (reglas en
+esquema_datos §1c y processing/recorrido.py); fuera `?ultima_estacion=` y la lista `acaban_de_pasar`.
 Detalles: `estado_tren` traduce el código al tren de hoy (si hay varios, los devuelve todos); `estado_estacion`
 devuelve candidatos si el nombre es ambiguo ("Madrid") para que el agente pregunte; si la API no responde
 (`APINoDisponible`), la herramienta devuelve un resultado de error, no una excepción.

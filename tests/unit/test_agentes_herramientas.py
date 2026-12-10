@@ -99,6 +99,20 @@ def test_estado_tren_con_varias_fechas_devuelve_todas(herr):
     assert "observaciones" in r.datos[0]  # qué dice cada fuente
 
 
+def test_estado_tren_dice_por_donde_ha_pasado_y_a_que_hora(herr):
+    # 00400: Madrid 10:00 y Ávila 11:22 previstas, 4 min de retraso, próxima Medina → pasadas las dos primeras.
+    (datos,) = herr.ejecutar("estado_tren", {"codigo": "400"}).datos
+    assert datos["ya_paso_por_total"] == 2
+    assert [(p["estacion"], p["hora_paso"]) for p in datos["ya_paso_por"]] == [
+        ("Madrid-Puerta de Atocha", "2026-12-09T10:04:00Z"), ("Ávila", "2026-12-09T11:26:00Z"),
+    ]
+
+
+def test_estado_tren_sin_recorrido_no_inventa_paradas(herr):
+    r = herr.ejecutar("estado_tren", {"codigo": "622"})  # el 00622 no tiene recorrido (circula dos días)
+    assert r.total == 2 and all(d["ya_paso_por"] == [] and d["ya_paso_por_total"] == 0 for d in r.datos)
+
+
 def test_estado_tren_desconocido_no_es_error(herr):
     r = herr.ejecutar("estado_tren", {"codigo": "4242"})
     assert r.error is None and r.datos == [] and r.total == 0
@@ -117,11 +131,14 @@ def test_estacion_con_nombre_exacto_trae_trenes_incidencias_y_alertas(herr):
     assert r.error is None and len(r.datos) == 1
     estado = r.datos[0]
     assert estado["estacion"]["codigo"] == AVILA
-    assert estado["trenes_total"] == 3 and {t["codigo_tren"] for t in estado["trenes"]} == {"00622", "301"}
-    # Los que ya pasaron por ella, aparte: así el agente puede contestar "¿cuál acaba de salir de…?". El 301 está
-    # en el andén (última y próxima = Ávila): aún no ha pasado, así que no cuenta aunque su última estación sea esta.
-    assert estado["acaban_de_pasar_total"] == 1
-    assert [(t["codigo_tren"], t["proxima_estacion"]) for t in estado["acaban_de_pasar"]] == [("300", "Madrid-Chamartín")]
+    assert estado["trenes_total"] == 4 and {t["codigo_tren"] for t in estado["trenes"]} == {"00622", "301", "00403"}
+    # Los que ya pasaron por ella, del más reciente al más antiguo: así "¿cuál acaba de salir de…?" tiene respuesta.
+    # LD con recorrido: hora de paso aproximada. 300 (sin recorrido): por su última estación, sin hora, al final.
+    # Fuera: 00403 (Ávila es su próxima) y 301 (en el andén: última y próxima = Ávila, aún no ha pasado).
+    assert estado["ya_pasaron_total"] == 3
+    assert [(t["codigo_tren"], t["hora_paso"]) for t in estado["ya_pasaron"]] == [
+        ("00400", "2026-12-09T11:26:00Z"), ("00402", "2026-12-09T09:00:00Z"), ("300", None),
+    ]
     assert [i["titulo"] for i in estado["incidencias"]] == ["Obras en Ávila"]  # la de Sevilla, fuera
     assert [a["titulo"] for a in estado["alertas"]] == ["Retraso en Ávila"]
 

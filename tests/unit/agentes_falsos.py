@@ -24,7 +24,7 @@ from ccf.api.app import crear_app
 from ccf.api.dependencias import ahora
 from ccf.cliente_api import ClienteAPI
 from ccf.detection.modelos import Alerta, EvidenciaRetraso
-from ccf.processing.modelos import Estacion, EstacionAfectada, EventoRetraso, Incidencia, Tren
+from ccf.processing.modelos import Estacion, EstacionAfectada, EventoRetraso, Incidencia, ParadaRecorrido, Tren
 from ccf.rag.modelos import Filtros, Fragmento, FragmentoEncontrado, ResultadoBusqueda
 from ccf.storage import tablas
 from ccf.storage.conexion import crear_motor
@@ -67,12 +67,40 @@ def _poblar(motor) -> None:
              proxima_estacion_nombre="Ávila", operador="Renfe"),
         tren("00622", fecha_salida=HOY - timedelta(days=1), retraso_min=0, retraso_registrado_min=0,
              proxima_estacion_codigo=AVILA, proxima_estacion_nombre="Ávila", operador="Renfe"),
-        # Acaba de pasar por Ávila camino de Chamartín (estado_estacion lo da en "acaban_de_pasar").
+        # Acaba de pasar por Ávila camino de Chamartín. Sin recorrido (como Cercanías): solo se sabe su última estación.
         tren("300", retraso_min=1, retraso_registrado_min=1, ultima_estacion_codigo=AVILA,
              proxima_estacion_codigo="17000", proxima_estacion_nombre="Madrid-Chamartín"),
         # En el andén de Ávila: Radar da la misma estación como última y como próxima. Aún no ha pasado por ella.
         tren("301", retraso_min=1, retraso_registrado_min=1, ultima_estacion_codigo=AVILA,
              proxima_estacion_codigo=AVILA, proxima_estacion_nombre="Ávila"),
+    ]
+    # Tres LD con recorrido (retraso < 5 para no cambiar las cuentas de trenes_con_retraso):
+    # 00400 pasó por Ávila a las 11:26 (11:22 + 4); 00402 salió de Ávila a las 09:00; 00403 aún no ha llegado.
+    trenes += [
+        tren("00400", retraso_min=4, retraso_registrado_min=4, ultima_estacion_codigo=AVILA,
+             proxima_estacion_codigo="11000", proxima_estacion_nombre="Medina del Campo", destino_nombre="Salamanca"),
+        tren("00402", retraso_min=0, retraso_registrado_min=0, origen_codigo=AVILA, origen_nombre="Ávila",
+             proxima_estacion_codigo="60000", proxima_estacion_nombre="Madrid-Puerta de Atocha", destino_nombre="Madrid"),
+        tren("00403", retraso_min=2, retraso_registrado_min=2, proxima_estacion_codigo=AVILA, proxima_estacion_nombre="Ávila",
+             destino_nombre="Ávila"),
+    ]
+
+    def recorrido(codigo: str, *paradas: tuple[str, str, datetime | None, datetime | None]) -> list[ParadaRecorrido]:
+        return [
+            ParadaRecorrido(tren_id=f"ld-{codigo}-{HOY}", orden=i, estacion_codigo=c, estacion_nombre=n,
+                            llegada_prevista=llegada, salida_prevista=salida)
+            for i, (c, n, llegada, salida) in enumerate(paradas, start=1)
+        ]
+
+    def a_las(hora: int, minuto: int) -> datetime:
+        return T0.replace(hour=hora, minute=minuto)
+
+    paradas = [
+        *recorrido("00400", ("60000", "Madrid-Puerta de Atocha", None, a_las(10, 0)), (AVILA, "Ávila", a_las(11, 20), a_las(11, 22)),
+                   ("11000", "Medina del Campo", a_las(12, 10), a_las(12, 12)), ("30100", "Salamanca", a_las(13, 0), None)),
+        *recorrido("00402", (AVILA, "Ávila", None, a_las(9, 0)), ("17000", "Madrid-Chamartín", a_las(10, 30), a_las(10, 32)),
+                   ("60000", "Madrid-Puerta de Atocha", a_las(10, 45), None)),
+        *recorrido("00403", ("60000", "Madrid-Puerta de Atocha", None, a_las(11, 30)), (AVILA, "Ávila", a_las(12, 50), None)),
     ]
     estaciones = [
         Estacion(codigo=AVILA, nombre="Ávila", lat=40.66, lon=-4.68, ciudad="Ávila", es_cercanias=False),
@@ -110,7 +138,8 @@ def _poblar(motor) -> None:
     ]
     with motor.begin() as con:
         for tabla, modelos in [
-            (tablas.trenes, trenes), (tablas.estaciones, estaciones), (tablas.incidencias, incidencias),
+            (tablas.trenes, trenes), (tablas.paradas_recorrido, paradas),  # paradas detrás: clave foránea
+            (tablas.estaciones, estaciones), (tablas.incidencias, incidencias),
             (tablas.alertas, alertas), (tablas.eventos_retraso, eventos),
         ]:
             upsert(con, tabla, modelos)

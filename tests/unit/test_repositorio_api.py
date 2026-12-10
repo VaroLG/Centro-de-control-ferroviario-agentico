@@ -11,6 +11,7 @@ from ccf.processing.modelos import (
     EventoRetraso,
     Incidencia,
     ObservacionFuente,
+    ParadaRecorrido,
     Tren,
 )
 from ccf.storage import tablas
@@ -22,8 +23,10 @@ from ccf.storage.repositorio import (
     leer_eventos,
     leer_incidencias,
     leer_observaciones,
+    leer_recorrido,
     leer_tren,
     severidades_desde,
+    trenes_que_pasaron_por,
     ultima_actualizacion,
     upsert,
 )
@@ -133,14 +136,20 @@ def test_filtro_estacion_es_la_proxima(motor):
         assert [t.codigo_tren for t in buscar_trenes(con, estacion="04040")] == ["1"]
 
 
-def test_filtro_ultima_estacion_es_la_ya_pasada(motor):
-    # El complemento de `estacion`: los trenes que acaban de pasar por ella (para "¿cuál ha salido de Delicias?").
+def test_candidatos_a_haber_pasado_por_una_estacion(motor):
+    # Candidatos (processing/recorrido.paso_por decide): con recorrido, si la estación está en él; sin recorrido,
+    # si es su última estación. El orden de las paradas se conserva.
+    con_parada, sin_ella, sin_recorrido = tren("1"), tren("2", ultima_estacion_codigo="04040"), tren("3", ultima_estacion_codigo="04040")
+    paradas = [
+        ParadaRecorrido(tren_id=con_parada.id, orden=o, estacion_codigo=c, estacion_nombre=c) for o, c in [(2, "04040"), (1, "60000")]
+    ] + [ParadaRecorrido(tren_id=sin_ella.id, orden=1, estacion_codigo="60000", estacion_nombre="60000")]
     with motor.begin() as con:
-        upsert(con, tablas.trenes, [
-            tren("1", proxima_estacion_codigo="04040"),  # aún no ha llegado: no cuenta
-            tren("2", ultima_estacion_codigo="04040"),
-        ])
-        assert [t.codigo_tren for t in buscar_trenes(con, ultima_estacion="04040")] == ["2"]
+        upsert(con, tablas.trenes, [con_parada, sin_ella, sin_recorrido])
+        upsert(con, tablas.paradas_recorrido, paradas)
+        candidatos = trenes_que_pasaron_por(con, "04040")
+    assert [(t.codigo_tren, [p.orden for p in r]) for t, r in candidatos] == [("1", [1, 2]), ("3", [])]
+    with motor.connect() as con:
+        assert [p.orden for p in leer_recorrido(con, con_parada.id)] == [1, 2]
 
 
 def evento(t: Tren, tipo: str, minutos: int, **cambios) -> EventoRetraso:

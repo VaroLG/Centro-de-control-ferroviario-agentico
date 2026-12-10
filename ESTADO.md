@@ -1,5 +1,5 @@
 # Centro de Control Ferroviario — ESTADO
-Actualizado: 2026-12-10 (fase 7 en curso: Tareas 1-9 hechas + recorrido LD guardado y /stops arreglado)
+Actualizado: 2026-12-10 tarde (fase 7 en curso: Tareas 1-9 hechas + recorrido LD guardado y usado por el agente)
 
 ## Cómo trabajamos
 - Una conversación por fase; al cerrarla, Claude da el mensaje de arranque (plantilla en docs/plan_fases.md).
@@ -38,7 +38,7 @@ Paréntesis cerrado: auditoría ponytail 2026-12-09 subsanada (8 de 8 puntos, un
 - 2026-12-09 · Tras probar el chat: búsqueda de estaciones por palabras sin signos ni orden; una consulta a la vez por
   conversación; razonamiento del Ultra ACTIVADO (decisión de Álvaro) → 180 s por consulta (UI 190 s), 60 s y
   1 reintento por llamada; Super VL descartado como alternativa (no rellena Comprension); respaldo sigue manual (ADR 0012)
-- 2026-12-09 · estado_estacion: `acaban_de_pasar` (GET /trenes?ultima_estacion=), sin los que están en el andén;
+- 2026-12-09 · estado_estacion: `acaban_de_pasar` (sustituido el 2026-12-10 por `ya_pasaron`), sin los del andén;
   `hora` → `hora_del_dato` en los trenes de las herramientas
 - 2026-12-09 · Auditoría ponytail: LD sin /stops → día en Madrid tras 3 vueltas (log `fecha_por_defecto`); endpoint
   fallido se reintenta a min(ritmo, 60 s); /stops sin caché ETag; buscar() exige índice completo (7 docs, 1500/200;
@@ -50,9 +50,13 @@ Paréntesis cerrado: auditoría ponytail 2026-12-09 subsanada (8 de 8 puntos, un
   rechazaba para TODOS los LD (causa de los "/stops rechazados"). Horas opcionales (migración 6), fecha = primera
   salida prevista (sin ninguna: fallo → fecha por defecto). Hora real observada en /stops: sin guardar, se decide
   en la tarea siguiente · fixtures radar_paradas_tren_2026-12-10 / _origen_sin_horas, no_repetir
+- 2026-12-10 · Recorrido en la API y el agente: pasada = antes de la próxima estación (sin próxima: todas); hora de
+  paso ≈ prevista + retraso ACTUAL (sin pedir /stops al consultar); sin recorrido, última estación y sin hora.
+  GET /trenes/{id}/recorrido y /estaciones/{codigo}/pasados; estado_tren `ya_paso_por` (últimas 10) y
+  estado_estacion `ya_pasaron` (sustituye a `acaban_de_pasar`; fuera ?ultima_estacion=) · processing/recorrido.py
 
 ## Estado
-- 796 tests rápidos (+1 que necesita torch: extra `rag-modelos`) + 10 `lento` en verde (2026-12-10), ruff limpio, 6 migraciones, CI con extra `rag` y `-m "not lento"`.
+- 805 tests rápidos (+1 que necesita torch: extra `rag-modelos`) + 10 `lento` en verde (2026-12-10), ruff limpio, 6 migraciones, CI con extra `rag` y `-m "not lento"`.
   Tests que necesiten Streamlit: `pytest.importorskip("streamlit")` (la CI no instala `ui`).
 - Panel y API probados con datos reales (2026-12-03/04). Corpus RAG en data/knowledge_base/; Renfe/Ouigo/Iryo solo en local.
 - Pendientes menores: núcleo "45" sin traducir; núcleo con dos nombres
@@ -66,11 +70,9 @@ Fase 7: ejecutar docs/plan_agentes.md (cada tarea cierra filas de diseno_agentes
 plan y en git log). Recorrido LD guardado (migraciones 5 y 6): Álvaro debe hacer `uv run alembic upgrade head`
 y comprobar con el sondeo que se llena paradas_recorrido (los trenes ya guardados no tendrán recorrido: su /stops
 no se repite; para verlo con todos a la vez, sondear un minuto contra una base de prueba aparte).
-SIGUIENTE: **usar el recorrido** en la API y en estado_estacion/estado_tren: "ya ha pasado por X" = X antes de la
-próxima estación en su recorrido (no solo la última). Hora de paso: /stops ya trae la REAL observada
-(`actualDeparture`): valorar pedir /stops del tren al consultar frente a salida prevista + `trenes.retraso_min`.
-Cercanías no tiene /stops (sigue con ultima_estacion). Preguntar diseño antes.
-Después: Tarea 10 (evaluación con el modelo real: medir latencia con razonamiento y errores como mezclar las listas
+Recorrido ya usado por el agente (ya_paso_por, ya_pasaron); falta probarlo en el chat con datos reales.
+Mejora posible si la hora aproximada falla mucho: /stops trae la hora REAL observada (`actualDeparture`).
+SIGUIENTE: Tarea 10 (evaluación con el modelo real: medir latencia con razonamiento y errores como mezclar las listas
 de estado_estacion) y Tarea 11. A12 de §9: falta revisarlo en el navegador (Álvaro; el chat ya responde).
 Siempre `uv sync --extra rag --extra rag-modelos --extra ui --extra agentes`.
 Fuera de la auditoría (anotado, sin hacer): `pydantic>=2.12` en pyproject (detection/modelos.py usa

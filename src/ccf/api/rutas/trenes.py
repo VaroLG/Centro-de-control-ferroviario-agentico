@@ -1,4 +1,4 @@
-"""GET /trenes, GET /trenes/{id} y GET /trenes/{id}/eventos: estado actual de la red e historial de un tren."""
+"""GET /trenes, GET /trenes/{id}, /trenes/{id}/recorrido y /trenes/{id}/eventos: estado de la red e historial."""
 
 from __future__ import annotations
 
@@ -8,8 +8,9 @@ from fastapi import APIRouter, HTTPException, Query
 from pydantic import AwareDatetime
 
 from ccf.api.dependencias import Conexion
-from ccf.api.esquemas import EventoRetrasoSalida, ObservacionSalida, TrenDetalle, TrenSalida
+from ccf.api.esquemas import EventoRetrasoSalida, ObservacionSalida, ParadaRecorridoSalida, TrenDetalle, TrenSalida
 from ccf.processing.modelos import CodigoEstacion, Segmento
+from ccf.processing.recorrido import marcar_recorrido
 from ccf.storage import repositorio
 
 router = APIRouter(prefix="/trenes", tags=["trenes"])
@@ -31,14 +32,9 @@ def listar_trenes(
     estacion: Annotated[
         CodigoEstacion | None, Query(description="Código (5 dígitos) de la PRÓXIMA estación del tren")
     ] = None,
-    ultima_estacion: Annotated[
-        CodigoEstacion | None,
-        Query(description="Código (5 dígitos) de la ÚLTIMA estación por la que pasó: los que acaban de salir de ella"),
-    ] = None,
 ) -> list[TrenSalida]:
     trenes = repositorio.buscar_trenes(
-        con, segmento=segmento, nucleo=nucleo, retraso_min=retraso_min, codigo=codigo, estacion=estacion,
-        ultima_estacion=ultima_estacion,
+        con, segmento=segmento, nucleo=nucleo, retraso_min=retraso_min, codigo=codigo, estacion=estacion
     )
     return [TrenSalida.model_validate(t) for t in trenes]
 
@@ -57,6 +53,23 @@ def detalle_tren(tren_id: str, con: Conexion) -> TrenDetalle:
     observaciones = [ObservacionSalida.model_validate(o) for o in repositorio.leer_observaciones(con, tren_id)]
     # model_dump() del esquema de salida + la lista de observaciones = el detalle.
     return TrenDetalle(**TrenSalida.model_validate(tren).model_dump(), observaciones=observaciones)
+
+
+@router.get(
+    "/{tren_id}/recorrido",
+    response_model=list[ParadaRecorridoSalida],
+    summary="Recorrido de un tren LD: por qué paradas ha pasado ya y a qué hora aproximada",
+    responses={404: {"description": "El tren no está en circulación"}},
+)
+def recorrido_tren(tren_id: str, con: Conexion) -> list[ParadaRecorridoSalida]:
+    tren = repositorio.leer_tren(con, tren_id)
+    if tren is None:
+        raise HTTPException(status_code=404, detail=f"No hay ningún tren en circulación con id {tren_id!r}")
+    # [] si no tiene recorrido (Cercanías, LD solo de Trenalia): no es un error, es que no se sabe.
+    return [
+        ParadaRecorridoSalida(**m.parada.model_dump(exclude={"tren_id"}), pasada=m.pasada, hora_aprox=m.hora_aprox)
+        for m in marcar_recorrido(tren, repositorio.leer_recorrido(con, tren_id))
+    ]
 
 
 @router.get(

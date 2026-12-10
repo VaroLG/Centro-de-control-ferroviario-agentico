@@ -31,6 +31,8 @@ from ccf.api.esquemas import (
     EventoRetrasoSalida,
     IncidenciaSalida,
     Pagina,
+    ParadaRecorridoSalida,
+    PasoSalida,
     Salud,
     TipoAlerta,
     TrenDetalle,
@@ -181,12 +183,10 @@ class ClienteAPI:
         retraso_min: int | None = None,
         codigo: str | None = None,
         estacion: str | None = None,
-        ultima_estacion: str | None = None,
     ) -> list[TrenSalida]:
-        """`estacion`: trenes cuya PRÓXIMA parada es esa; `ultima_estacion`: los que acaban de pasar por ella."""
+        """`estacion`: trenes cuya PRÓXIMA parada es esa (los que ya pasaron por ella: `pasados`)."""
         params = {
             "segmento": segmento, "nucleo": nucleo, "retraso_min": retraso_min, "codigo": codigo, "estacion": estacion,
-            "ultima_estacion": ultima_estacion,
         }
         respuesta = self._pedir("GET", "/trenes", params=params)
         with _interpretando(respuesta):
@@ -199,6 +199,14 @@ class ClienteAPI:
             return None
         with _interpretando(respuesta):
             return TrenDetalle.model_validate(respuesta.json())
+
+    def recorrido(self, tren_id: str) -> list[ParadaRecorridoSalida] | None:
+        """Recorrido marcado (pasada, hora aproximada); [] si el tren no tiene recorrido, None si no circula (404)."""
+        respuesta = self._pedir("GET", f"/trenes/{quote(tren_id, safe='')}/recorrido", aceptar=(404,))
+        if respuesta.status_code == 404:
+            return None
+        with _interpretando(respuesta):
+            return [ParadaRecorridoSalida.model_validate(p) for p in respuesta.json()]
 
     def eventos_tren(self, tren_id: str, desde: datetime | None = None) -> list[EventoRetrasoSalida] | None:
         """Historial de un tren por orden de hora; None si la API no lo conoce (404). `desde` debe llevar zona."""
@@ -214,6 +222,12 @@ class ClienteAPI:
         respuesta = self._pedir("GET", "/estaciones", params={"q": q, "cercanias": cercanias})
         with _interpretando(respuesta):
             return [EstacionSalida.model_validate(e) for e in respuesta.json()]
+
+    def pasados(self, codigo: str) -> list[PasoSalida]:
+        """Trenes en circulación que ya pasaron por la estación, del más reciente al más antiguo."""
+        respuesta = self._pedir("GET", f"/estaciones/{quote(codigo, safe='')}/pasados")
+        with _interpretando(respuesta):
+            return [PasoSalida.model_validate(p) for p in respuesta.json()]
 
     def incidencias(
         self, segmento: Segmento | None = None, nucleo: str | None = None, estado: str = "activas"

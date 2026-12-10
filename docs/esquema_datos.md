@@ -92,8 +92,13 @@ Cercanías no tiene /stops: sigue con `ultima_estacion_codigo`.
 Sin retraso ni horas reales: /stops se pide una vez por tren. Desde 2026-12-10 trae la hora real observada de las
 paradas pasadas (`actualDeparture`…) y estimada de las que faltan (`predicted…`): se decide al usar el recorrido.
 `fecha_salida` = día (Madrid) de la primera salida prevista del recorrido; sin ninguna, fallo de /stops.
-Hora de paso aproximada = `salida_prevista` + `Tren.retraso_min` (vivo). Una parada inválida descarta el recorrido
-entero (log `recorrido_descartado`); el tren se guarda igual.
+Hora de paso aproximada = `salida_prevista` (en el destino, `llegada_prevista`) + `Tren.retraso_min` (vivo). Una parada
+inválida descarta el recorrido entero (log `recorrido_descartado`); el tren se guarda igual.
+
+Uso (2026-12-10, `processing/recorrido.py`): parada **pasada** = va antes de la próxima estación del tren en su recorrido
+(sin próxima: terminó, todas; próxima fuera del recorrido: ninguna). Sin recorrido, "ya pasó por X" = X es su última
+estación y no la próxima (en el andén Radar da las dos iguales), sin hora. API: `GET /trenes/{id}/recorrido` (paradas
+marcadas) y `GET /estaciones/{codigo}/pasados` (trenes que ya pasaron, del más reciente al más antiguo).
 
 ## 2 · Estación — catálogo (cambia poco; refresco diario)
 Tabla `estaciones`.

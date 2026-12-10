@@ -28,7 +28,7 @@ from ccf.detection.modelos import (
     EvidenciaSaltoPosicion,
     TrenRetrasado,
 )
-from ccf.processing.modelos import Estacion, EventoRetraso, Tren
+from ccf.processing.modelos import Estacion, EventoRetraso, ParadaRecorrido, Tren
 from ccf.storage import tablas
 from ccf.storage.conexion import crear_motor
 from ccf.storage.repositorio import upsert
@@ -162,9 +162,20 @@ def test_trenes_por_codigo_y_estacion(cliente_api, motor):
     assert [t.codigo_tren for t in cliente_api.trenes(estacion="04040")] == ["00622"]
 
 
-def test_trenes_por_ultima_estacion(cliente_api, motor):
-    guardar(motor, tablas.trenes, [tren("00622", proxima_estacion_codigo="04040"), tren("2", ultima_estacion_codigo="04040")])
-    assert [t.codigo_tren for t in cliente_api.trenes(ultima_estacion="4040")] == ["2"]  # "4040" → "04040", como estacion
+def test_recorrido_y_pasados(cliente_api, motor):
+    t = tren("00622", proxima_estacion_codigo="04040", retraso_min=5)
+    guardar(motor, tablas.trenes, [t, tren("2", ultima_estacion_codigo="04040", proxima_estacion_codigo="05000")])
+    guardar(motor, tablas.paradas_recorrido, [
+        ParadaRecorrido(tren_id=t.id, orden=1, estacion_codigo="60000", estacion_nombre="Madrid", salida_prevista=T0),
+        ParadaRecorrido(tren_id=t.id, orden=2, estacion_codigo="04040", estacion_nombre="Zaragoza", llegada_prevista=T0),
+    ])
+    recorrido = cliente_api.recorrido(t.id)
+    assert recorrido is not None and [(p.estacion_codigo, p.pasada) for p in recorrido] == [("60000", True), ("04040", False)]
+    assert recorrido[0].hora_aprox == T0 + timedelta(minutes=5)
+    assert cliente_api.recorrido("ld-0-2026-12-03") is None  # 404: no circula
+    pasados = cliente_api.pasados("60000")
+    assert [(p.tren.codigo_tren, p.hora_paso) for p in pasados] == [("00622", T0 + timedelta(minutes=5))]
+    assert [p.tren.codigo_tren for p in cliente_api.pasados("4040")] == ["2"]  # sin recorrido: su última estación
 
 
 def test_cliente_eventos_tren_y_none_si_404(cliente_api, motor):
