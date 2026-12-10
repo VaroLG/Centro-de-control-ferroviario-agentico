@@ -1,5 +1,5 @@
 # Centro de Control Ferroviario — ESTADO
-Actualizado: 2026-12-09 tarde (fase 7 en curso: Tareas 1-9 hechas + arreglos tras probar el chat)
+Actualizado: 2026-12-09 noche (fase 7 en curso: Tareas 1-9 hechas + recorrido LD guardado)
 
 ## Cómo trabajamos
 - Una conversación por fase; al cerrarla, Claude da el mensaje de arranque (plantilla en docs/plan_fases.md).
@@ -43,9 +43,12 @@ Paréntesis cerrado: auditoría ponytail 2026-12-09 subsanada (8 de 8 puntos, un
 - 2026-12-09 · Auditoría ponytail: LD sin /stops → día en Madrid tras 3 vueltas (log `fecha_por_defecto`); endpoint
   fallido se reintenta a min(ritmo, 60 s); /stops sin caché ETag; buscar() exige índice completo (7 docs, 1500/200;
   si no, IndiceIncompatible) y crea el buscador con lock; una sola `copiar_validado` (processing/modelos.py)
+- 2026-12-09 · Recorrido LD: tabla `paradas_recorrido` (migración 5) con el /stops que ya se pedía para la fecha;
+  solo horas previstas (el retraso de /stops es una foto); CASCADE con trenes; parada inválida → tren sin
+  recorrido (log `recorrido_descartado`); hora de paso ≈ salida prevista + retraso vivo · esquema_datos §1c
 
 ## Estado
-- 786 tests rápidos (1 necesita torch: extra `rag-modelos`) + 10 `lento` en verde (2026-12-09), ruff limpio, 4 migraciones, CI con extra `rag` y `-m "not lento"`.
+- 792 tests rápidos (+1 que necesita torch: extra `rag-modelos`) + 10 `lento` en verde (2026-12-09), ruff limpio, 5 migraciones, CI con extra `rag` y `-m "not lento"`.
   Tests que necesiten Streamlit: `pytest.importorskip("streamlit")` (la CI no instala `ui`).
 - Panel y API probados con datos reales (2026-12-03/04). Corpus RAG en data/knowledge_base/; Renfe/Ouigo/Iryo solo en local.
 - Pendientes menores: /stops rechazados (ya no ocultan trenes: fecha por defecto; falta la causa, ver `error=`); núcleo "45" sin traducir; núcleo con dos nombres
@@ -56,12 +59,11 @@ Paréntesis cerrado: auditoría ponytail 2026-12-09 subsanada (8 de 8 puntos, un
 
 ## Próximo paso concreto
 Fase 7: ejecutar docs/plan_agentes.md (cada tarea cierra filas de diseno_agentes §9). Tareas 1-9 ✅ (detalle en el
-plan y en git log). Commits pendientes de Álvaro al cerrar esta sesión: "fix(agentes): 180 s por consulta…" y
-"fix(agentes): acaban_de_pasar solo los que ya pasaron y hora_del_dato".
-SIGUIENTE (chat nuevo): **recorrido de los trenes LD**. El sondeo ya pide /trains/{id}/stops (paradas en orden con
-llegada/salida previstas y retraso) pero solo usa la fecha y tira el resto. Guardarlo (tabla nueva + migración 5)
-para: "ya ha pasado por X" = X antes de la próxima parada en su recorrido (no solo la última estación) y hora de
-paso ≈ salida prevista + retraso. Cercanías no tiene /stops (sigue con ultima_estacion). Preguntar diseño antes.
+plan y en git log). Recorrido LD guardado (paradas_recorrido, migración 5): Álvaro debe hacer
+`uv run alembic upgrade head` en data/ccf.db; los trenes ya guardados no tendrán recorrido (su /stops no se repite).
+SIGUIENTE: **usar el recorrido** en la API y en estado_estacion/estado_tren: "ya ha pasado por X" = X antes de la
+próxima estación en su recorrido (no solo la última) y hora de paso ≈ salida prevista + `trenes.retraso_min`.
+Cercanías no tiene /stops (sigue con ultima_estacion). Preguntar diseño antes. Sin probar con datos reales de Radar.
 Después: Tarea 10 (evaluación con el modelo real: medir latencia con razonamiento y errores como mezclar las listas
 de estado_estacion) y Tarea 11. A12 de §9: falta revisarlo en el navegador (Álvaro; el chat ya responde).
 Siempre `uv sync --extra rag --extra rag-modelos --extra ui --extra agentes`.
