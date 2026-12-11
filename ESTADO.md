@@ -80,7 +80,7 @@ Paréntesis cerrado: auditoría ponytail 2026-12-09 subsanada (8 de 8 puntos, un
   estado_estacion admite `codigo` (nombres repetidos) y junta los complejos · api/alias_estaciones.py
 
 ## Estado
-- 851 tests rápidos (+1 que necesita torch: extra `rag-modelos`) + 10 `lento` en verde (2026-12-11), ruff limpio, 6 migraciones, CI con extra `rag` y `-m "not lento"`.
+- 853 tests rápidos (+1 que necesita torch: extra `rag-modelos`) + 10 `lento` en verde (2026-12-11), ruff limpio, 6 migraciones, CI con extra `rag` y `-m "not lento"`.
   Tests que necesiten Streamlit: `pytest.importorskip("streamlit")` (la CI no instala `ui`).
 - Panel y API probados con datos reales (2026-12-03/04). Corpus RAG en data/knowledge_base/; Renfe/Ouigo/Iryo solo en local.
 - Pendientes menores: núcleo "45" sin traducir; núcleo con dos nombres
@@ -104,10 +104,13 @@ núcleo y línea (que conserva si en una vuelta falla la flota de Cercanías); l
 T2 hecho (2026-12-11): un Cercanías que Radar da parado en su destino se cierra en esa vuelta (llego_a_destino,
 sin Trenalia). Comprobado en vivo (10:34): ningún Cercanías parado en su destino.
 429 de Radar arreglados (2026-12-11): /fleet tiene cuota de 10/min; las dos flotas van en una petición
-`/fleet?type=all` (6/min). Pendiente de ver en vivo que no hay `rate_limited` en el log.
-Hallado en vivo (sin arreglar): el Cercanías congelado 15061 alterna desaparece/aparece cada minuto (regla D +
-Radar intermitente).
-SIGUIENTE: el parpadeo de los congelados, T3 (próximas 3 paradas + destino con hora estimada, solo LD) y T4 (`trenes_entre`: origen A y destino
+`/fleet?type=all` (6/min). Comprobado en vivo (11:13): 20 vueltas sin 429, los dos segmentos llegan.
+Emparejar Radar–Trenalia por código + origen, sin exigir destino (2026-12-11, decidido por Álvaro): Radar puede dar
+solo el tramo de Cercanías de un regional (15856 R2N) · scripts/medir_emparejamiento.py, docs/esquema_datos.md.
+Parpadeo desaparece/aparece (15061 cada minuto, 8 trenes y 92 cierres de 08:36 a 10:13): desde /fleet?type=all
+(10:13) ninguno en 11 min y el 15061 se cerró una sola vez. Causa no demostrada (pedir las flotas por separado);
+sin arreglo: volver a medir tras una hora de sondeo (trenes con ≥ 3 desaparece desde el arranque).
+SIGUIENTE: T3 (próximas 3 paradas + destino con hora estimada, solo LD) y T4 (`trenes_entre`: origen A y destino
 B del tren, todas las estaciones de cada ciudad), diseño ya elegido por Álvaro; luego validar preguntas_agente.yaml y lanzar
 `uv run python scripts/evaluar_agente.py` (Tarea 10, paso 4; resumen al ADR 0012); Tarea 11. A12 de §9: falta revisarlo en el navegador (Álvaro; el chat ya responde).
 Siempre `uv sync --extra rag --extra rag-modelos --extra ui --extra agentes`.

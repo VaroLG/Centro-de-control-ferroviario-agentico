@@ -64,8 +64,10 @@ De aquí sale la consolidación hacia `Tren` y la métrica de concordancia entre
 | `ts_ingesta` | datetime | sí | N | |
 
 **Regla de consolidación** (`processing/consolidacion.py`; análisis reproducible en `notebooks/02_analisis_fuentes.ipynb`).
-Unión (`emparejar`): **mismo `codigo_tren` + mismo origen + mismo destino** (§4b: en LD coinciden 198/199, pero entre
-segmentos 12/32 parejas eran trenes distintos con el mismo número). Segmento, fecha e id salen de Radar.
+Unión (`emparejar`): **mismo `codigo_tren` + mismo origen** (§4b: en LD coinciden 198/199, pero entre segmentos 12/32
+parejas eran trenes distintos con el mismo número; esos tenían otro origen). Hasta el 2026-12-11 se exigía también el
+destino; se quitó porque Radar da a veces solo el tramo de Cercanías de un regional y Trenalia el trayecto entero
+(15856 R2N; 13 trenes así en las capturas: `scripts/medir_emparejamiento.py`). Segmento, fecha e id salen de Radar.
 - Radar *al día* = instantánea < 60 s **y** tren no `stale`. Trenalia *sirve* = < 60 s **y** tiempo real (no `posicion_horario`).
 1. Radar al día → manda Radar; si Trenalia sirve, aporta `operador`, `rumbo`, `retraso_proyectado_min`, `precision_m`
    (y `velocidad_kmh` si falta).

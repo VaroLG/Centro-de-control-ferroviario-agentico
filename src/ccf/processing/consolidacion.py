@@ -68,15 +68,15 @@ def se_ha_movido(congelado: Tren, otro: Tren, umbral_m: float = UMBRAL_MOVIMIENT
 
 
 def es_el_mismo_tren(radar: Tren, trenalia: Tren) -> bool:
-    """¿Son el mismo tren? Mismo código, misma estación de origen y, si se conoce, de destino.
+    """¿Son el mismo tren? Mismo código y misma estación de origen.
 
-    Si Radar no da destino (llega vacío en ~0,3 % de Cercanías) se comprueba solo el origen.
+    El destino no se exige (2026-12-11): Radar puede dar solo el tramo de Cercanías de un regional (15856 R2N →
+    79100) y Trenalia el trayecto entero (→ 71801). Medido en las capturas del 02-12 (scripts/medir_emparejamiento.py):
+    13 trenes con mismo código y origen pero otro destino; de los 12 con Trenalia en vivo, 9 a ≤ 10 km (3 a 22-53
+    km, la posición de Trenalia también falla). Radar sigue mandando: Trenalia solo completa o hace de respaldo. Con otro
+    origen sí son trenes distintos que comparten número (18093 R16: 55 min de retraso en uno y -5 en el otro).
     """
-    if radar.codigo_tren != trenalia.codigo_tren or radar.origen_codigo != trenalia.origen_codigo:
-        return False
-    if radar.destino_codigo is None or trenalia.destino_codigo is None:
-        return True
-    return radar.destino_codigo == trenalia.destino_codigo
+    return radar.codigo_tren == trenalia.codigo_tren and radar.origen_codigo == trenalia.origen_codigo
 
 
 def fusionar_segmentos(radar: list[Tren]) -> list[Tren]:

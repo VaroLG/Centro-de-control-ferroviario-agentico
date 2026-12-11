@@ -159,10 +159,15 @@ def test_mismo_tren_si_coinciden_codigo_origen_y_destino():
     assert es_el_mismo_tren(radar(10), trenalia(5))
 
 
-def test_mismo_codigo_otro_trayecto_no_es_el_mismo_tren():
+def test_mismo_codigo_otro_origen_no_es_el_mismo_tren():
     # Caso real (18093 R16): mismo número, otro origen; 55 min de retraso en uno y -5 en el otro.
     assert not es_el_mismo_tren(radar(10), trenalia(5, origen_codigo="78400"))
-    assert not es_el_mismo_tren(radar(10), trenalia(5, destino_codigo="78400"))
+
+
+def test_mismo_codigo_y_origen_con_otro_destino_es_el_mismo_tren():
+    # 2026-12-11 (15856 R2N): Radar da el tramo de Cercanías (→ 79100) y Trenalia el regional entero (→ 71801).
+    # Medido (scripts/medir_emparejamiento.py): 13 trenes así; de los 12 en vivo, 9 a ≤ 10 km uno del otro.
+    assert es_el_mismo_tren(radar(10), trenalia(5, destino_codigo="78400"))
 
 
 def test_sin_destino_en_radar_basta_el_origen():
