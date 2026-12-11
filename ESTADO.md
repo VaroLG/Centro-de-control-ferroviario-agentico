@@ -1,5 +1,5 @@
 # Centro de Control Ferroviario — ESTADO
-Actualizado: 2026-12-10 tarde (fase 7 en curso: Tareas 1-9 hechas + recorrido LD guardado y usado por el agente)
+Actualizado: 2026-12-11 tarde (fase 7 en curso: revisión del agente cerrada; Tarea 10 paso 4 y Tarea 11 pendientes)
 
 ## Cómo trabajamos
 - Una conversación por fase; al cerrarla, Claude da el mensaje de arranque (plantilla en docs/plan_fases.md).
@@ -80,7 +80,7 @@ Paréntesis cerrado: auditoría ponytail 2026-12-09 subsanada (8 de 8 puntos, un
   estado_estacion admite `codigo` (nombres repetidos) y junta los complejos · api/alias_estaciones.py
 
 ## Estado
-- 879 tests rápidos (+1 que necesita torch: extra `rag-modelos`) + 10 `lento` en verde (2026-12-11), ruff limpio, 6 migraciones, CI con extra `rag` y `-m "not lento"`.
+- 880 tests rápidos (+1 que necesita torch: extra `rag-modelos`) + 10 `lento` en verde (2026-12-11), ruff limpio, 6 migraciones, CI con extra `rag` y `-m "not lento"`.
   Tests que necesiten Streamlit: `pytest.importorskip("streamlit")` (la CI no instala `ui`).
 - Panel y API probados con datos reales (2026-12-03/04). Corpus RAG en data/knowledge_base/; Renfe/Ouigo/Iryo solo en local.
 - Pendientes menores: núcleo "45" sin traducir; núcleo con dos nombres
@@ -129,7 +129,11 @@ Bilbao), nombres en historial_tren, y andén/velocidad/material, cancelaciones (
 accesibilidad de estación y salida prevista en trenes_entre. Detalle en docs/mapa_preguntas_agente.md.
 Tanda amplia 2 (13:56): perdida, el proveedor del LLM (NVIDIA) dio 429 desde la 3.ª pregunta y el script quemó
 las 56 en 2 min. preguntar_agente.py ahora espera 60 s y repite (3 veces) y para tras 3 preguntas seguidas sin modelo.
-Tanda amplia 3 (14:33): NVIDIA siguió con 429; Álvaro la paró. Mientras: T7 hecho (estado_estacion sin repetidos
+Tanda amplia 3 (14:33): NVIDIA siguió con 429; Álvaro la paró. Sus 9 respuestas + 2 de la 2, revisadas a mano: 11/11
+bien (horas prevista/estimada ya correctas). El "fallo" del 75329 era del script: tras el 429 repetía la pregunta
+60 s después con el esperado viejo y el tren había avanzado; ahora cada reintento genera la pregunta de nuevo.
+Visto sin mirar: retraso y posición de algunos Cercanías van y vuelven cada pocos segundos (75329: 41↔43↔45 min,
+Aravaca → Pozuelo → Aravaca a las 13:49 UTC). Mientras: T7 hecho (estado_estacion sin repetidos
 ni vacíos y 5 trenes por lista: Chamartín 6.400 → 2.500 caracteres).
 E6 (preguntar si otra estación contiene el nombre; Álvaro eligió "siempre": 119 estaciones), T5/T8 (nota sin
 última estación) y T9 (tipos propios registrados en el serializador de LangGraph) hechos (2026-12-11).

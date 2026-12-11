@@ -32,6 +32,7 @@ import unicodedata
 from collections import Counter
 from collections.abc import Callable
 from datetime import datetime, timedelta
+from functools import partial
 from pathlib import Path
 from typing import Any
 
@@ -503,6 +504,13 @@ def apuntar_usados(usados: set[str], p: Pregunta) -> None:
     usados.update(v for v in p["esperado"].values() if isinstance(v, str))
 
 
+def generar_y_apuntar(tipo: str, cliente: ClienteAPI, rng: random.Random, usados: set[str]) -> Pregunta | None:
+    p = GENERADORES[tipo](cliente, rng, usados)
+    if p is not None:
+        apuntar_usados(usados, p)
+    return p
+
+
 def preguntar_una(cliente: ClienteAPI, p: Pregunta) -> dict[str, Any]:
     """Hace la pregunta y devuelve la fila del JSONL. Un fallo de la API queda en `error`: no corta la tanda."""
     fila: dict[str, Any] = {**p, "hora": datetime.now(MADRID).isoformat(timespec="seconds")}
@@ -525,15 +533,26 @@ def sin_modelo(fila: dict[str, Any]) -> bool:
     return "error" in fila or fila["respuesta"]["motivo"] == "error"
 
 
-def preguntar_con_espera(cliente: ClienteAPI, p: Pregunta, dormir: Callable[[float], None] = time.sleep) -> dict[str, Any]:
-    """`preguntar_una`, pero si el modelo no responde espera y la repite (hasta REPETICIONES_SIN_MODELO veces)."""
-    fila = preguntar_una(cliente, p)
-    for _ in range(REPETICIONES_SIN_MODELO):
+def preguntar_con_espera(
+    cliente: ClienteAPI, generar: Callable[[], Pregunta | None], dormir: Callable[[float], None] = time.sleep
+) -> dict[str, Any] | None:
+    """`preguntar_una`, pero si el modelo no responde espera y repite (hasta REPETICIONES_SIN_MODELO veces).
+
+    Cada intento GENERA la pregunta de nuevo: el esperado es una foto del momento y la red se mueve. Tanda 14:33:
+    el 75329 avanzó una estación durante la espera y su respuesta, correcta, salía mal contra el esperado viejo.
+    Devuelve None si no hay candidatos para la primera pregunta; si faltan al repetir, la última fila fallida.
+    """
+    fila = None
+    for intento in range(REPETICIONES_SIN_MODELO + 1):
+        if intento:
+            print(f"  (el modelo no responde: espero {ESPERA_SIN_MODELO_S} s y repito con una pregunta nueva)")
+            dormir(ESPERA_SIN_MODELO_S)
+        p = generar()
+        if p is None:
+            break
+        fila = preguntar_una(cliente, p)
         if not sin_modelo(fila):
             break
-        print(f"  (el modelo no responde: espero {ESPERA_SIN_MODELO_S} s y repito la pregunta)")
-        dormir(ESPERA_SIN_MODELO_S)
-        fila = preguntar_una(cliente, p)
     return fila
 
 
@@ -557,20 +576,20 @@ def main() -> None:
         for _ in range(cuantas):
             if seguidas_sin_modelo >= MAX_SEGUIDAS_SIN_MODELO:
                 break
-            p = GENERADORES[tipo](cliente, rng, usados)
-            if p is None:
+            inicio = time.monotonic()
+            # partial y no lambda: fija el `tipo` de esta vuelta (una lambda en un bucle lo leería al llamarla).
+            fila = preguntar_con_espera(cliente, partial(generar_y_apuntar, tipo, cliente, rng, usados))
+            if fila is None:
                 print(f"  {tipo}: sin candidatos ahora mismo, se salta")
                 continue
-            apuntar_usados(usados, p)
-            inicio = time.monotonic()
-            fila = preguntar_con_espera(cliente, p) | {"semilla": semilla}
+            fila |= {"semilla": semilla}
             seguidas_sin_modelo = seguidas_sin_modelo + 1 if sin_modelo(fila) else 0
             with ruta.open("a", encoding="utf-8") as f:  # una línea por pregunta, escrita al momento
                 f.write(json.dumps(fila, ensure_ascii=False) + "\n")
             malas = [k for k, ok in fila.get("comprobaciones", {}).items() if not ok] or (["error"] if "error" in fila else [])
             fallos.update(malas)
             por_tipo.setdefault(tipo, []).append(not malas)
-            print(f"  [{time.monotonic() - inicio:5.0f} s] {tipo:16s} {p['pregunta']}  {'OK' if not malas else '¿' + ', '.join(malas) + '?'}")
+            print(f"  [{time.monotonic() - inicio:5.0f} s] {tipo:16s} {fila['pregunta']}  {'OK' if not malas else '¿' + ', '.join(malas) + '?'}")
     if seguidas_sin_modelo >= MAX_SEGUIDAS_SIN_MODELO:
         print(f"\n{MAX_SEGUIDAS_SIN_MODELO} preguntas seguidas sin modelo (¿límite del proveedor?): tanda parada para no "
               "gastar el resto. Vuelve a lanzarla más tarde.")

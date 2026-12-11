@@ -86,6 +86,9 @@ Se lee cuando se toca el área correspondiente (ESTADO.md solo guarda las que af
   2026-12-11 todos esperan los 5 min (`scripts/medir_parpadeo.py`). No volver a acortarlo sin medir.
 - El LLM (NVIDIA) también da 429: una tanda que no espera se gasta entera en segundos (2026-12-11, 55 consultas en
   2 min) y alarga el límite. Los scripts que preguntan al agente esperan y paran (preguntar_agente.sin_modelo).
+- Al repetir una pregunta en vivo tras ese 429, generarla de nuevo: el esperado es una foto del momento. El 75329
+  avanzó una estación en los 60 s de espera y su respuesta, correcta, salía mal (2026-12-11 14:33).
+  La hora del JSONL es la de la consulta: los logs (GET /trenes del generador) dicen cuándo se generó.
 - Dos `ccf-sondeo` a la vez (uno olvidado en otra terminal + `ccf-todo`) duplican las peticiones (Radar responde 429)
   y cada uno tiene su memoria: se pisan en la base. Se ve en los segundos de `eventos_retraso.ts` (dos fases). Desde
   2026-12-11 el segundo no arranca (puerto 47811); un test que use ese puerto chocaría con un sondeo de verdad.

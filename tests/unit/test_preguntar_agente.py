@@ -198,10 +198,27 @@ def test_si_el_modelo_no_responde_espera_y_repite_la_pregunta(script, cliente, m
     esperas: list[float] = []
     p = {"tipo": "retraso", "pregunta": "¿Cuánto retraso lleva el tren 114?", "herramientas": ["estado_tren"],
          "esperado": {"codigo": "114", "retraso_min": 20}}
-    fila = script.preguntar_con_espera(cliente, p, dormir=esperas.append)
+    fila = script.preguntar_con_espera(cliente, lambda: p, dormir=esperas.append)
     assert fila["respuesta"]["respuesta"] == bien.respuesta and esperas == [60, 60]
     assert not script.sin_modelo(fila)
 
     monkeypatch.setattr(cliente, "consultar", lambda pregunta: caido)  # no vuelve: 3 esperas y se da por perdida
     esperas.clear()
-    assert script.sin_modelo(script.preguntar_con_espera(cliente, p, dormir=esperas.append)) and len(esperas) == 3
+    assert script.sin_modelo(script.preguntar_con_espera(cliente, lambda: p, dormir=esperas.append)) and len(esperas) == 3
+
+
+def test_al_repetir_genera_la_pregunta_de_nuevo(script, cliente, monkeypatch):
+    """Tanda 2026-12-11 14:33: tras un 429 se repitió la pregunta del 75329 60 s después con el esperado de antes
+    ("próxima: El Barrial"); el tren había avanzado una estación y la respuesta, correcta, salía como fallo."""
+    caido = respuesta("El modelo de lenguaje no responde en este momento.").model_copy(
+        update={"rechazada": True, "motivo": "error"})
+    guion = [caido, respuesta("Su próxima parada es Pozuelo [D1].")]
+    monkeypatch.setattr(cliente, "consultar", lambda pregunta: guion.pop(0))
+    donde = {"tipo": "donde", "pregunta": "¿Dónde está ahora el tren 75329?", "herramientas": ["estado_tren"]}
+    preguntas = iter([donde | {"esperado": {"codigo": "75329", "proxima": "El Barrial - Centro Comercial"}},
+                      donde | {"esperado": {"codigo": "75329", "proxima": "Pozuelo"}}])
+    fila = script.preguntar_con_espera(cliente, lambda: next(preguntas), dormir=lambda s: None)
+    assert fila["esperado"]["proxima"] == "Pozuelo" and fila["comprobaciones"]["dato"]
+
+    # Sin candidatos (ni al principio ni al repetir): no hay fila que escribir.
+    assert script.preguntar_con_espera(cliente, lambda: None, dormir=lambda s: None) is None
