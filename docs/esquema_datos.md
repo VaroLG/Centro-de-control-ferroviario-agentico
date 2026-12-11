@@ -162,6 +162,9 @@ lo tiene (Trenalia en tiempo real o su viaje en servicio en Renfe) y, o su próx
 Renfe reciente confirma que el viaje terminó** (cierre inmediato), o hace ≥ 5 min de `visto_por_ultima_vez`. Simulado
 (notebook 02 §8b): Cercanías 4/49 falsos sin Renfe y 5/40 con Renfe; LD 1/12 y 0/8; terminados cerrados en < 1 min con
 Renfe. Mientras tanto el tren se muestra con su último dato, `obsoleto`.
+Excepción (T2, 2026-12-11): un Cercanías que Radar da **parado en su destino** (última = próxima = destino,
+`desaparicion.en_destino`) se cierra en esa misma vuelta con `llego_a_destino`, sin regla D ni Trenalia: Radar lo
+mantenía hasta 24 h con Renfe dándolo en servicio (`scripts/medir_en_destino.py`).
 
 **Contexto del `desaparece`** (base de las alertas de pérdida de seguimiento, fase 3): `motivo` (`llego_a_destino` |
 `sin_senal`), `en_marcha`, `velocidad_kmh`, `visto_por_ultima_vez`, `simultaneos` (trenes del mismo segmento y núcleo

@@ -5,7 +5,7 @@ from datetime import UTC, date, datetime, timedelta
 import pytest
 from pydantic import computed_field
 
-from ccf.processing.consolidacion import consolidar, emparejar, es_el_mismo_tren, es_reciente
+from ccf.processing.consolidacion import consolidar, emparejar, es_el_mismo_tren, es_reciente, fusionar_segmentos
 from ccf.processing.modelos import Tren
 
 AHORA = datetime(2026, 12, 2, 10, 0, 0, tzinfo=UTC)
@@ -33,6 +33,24 @@ def trenalia(hace_s: int, **c) -> Tren:
     base = {"segmento": "ld", "linea": None, "producto": "Regional Exprés", "operador": "Renfe",
             "rumbo": 45, "precision_m": 150, "retraso_min": 24, "lat": 41.40, "lon": 2.16, "velocidad_kmh": 90}
     return tren("trenalia", hace_s, **(base | c))
+
+
+def test_un_tren_en_las_dos_flotas_de_radar_es_uno_solo():
+    # T6 (2026-12-11): regionales de Rodalies, Galicia, Cantabria… salen en la flota LD y en la de Cercanías con el
+    # mismo código y origen (la de Cercanías a veces solo con su tramo: otro destino). Se queda la LD (recorrido) con
+    # el núcleo y la línea de la de Cercanías, para que siga saliendo al filtrar por núcleo.
+    ld = radar(0, codigo_tren="71811", segmento="ld", producto="Media Distancia", linea=None, nucleo=None,
+               origen_codigo="05127", destino_codigo="05150")
+    cercanias = radar(0, codigo_tren="71811", segmento="cercanias", nucleo="A Coruña", linea="C1",
+                      origen_codigo="05127", destino_codigo="05131")
+    otro_origen = radar(0, codigo_tren="15032", segmento="cercanias", origen_codigo="71206")
+    otro_ld = radar(0, codigo_tren="15032", segmento="ld", linea=None, origen_codigo="71300")
+    solo = radar(0, codigo_tren="23713", origen_codigo="43005")
+
+    fusionados = fusionar_segmentos([ld, cercanias, otro_origen, otro_ld, solo])
+    assert [t.id for t in fusionados] == [ld.id, otro_origen.id, otro_ld.id, solo.id]  # el orden se conserva
+    unido = fusionados[0]
+    assert (unido.segmento, unido.nucleo, unido.linea, unido.destino_codigo) == ("ld", "A Coruña", "C1", "05150")
 
 
 def test_es_reciente_en_el_limite():

@@ -59,8 +59,8 @@ from ccf.ingestion import fuentes
 from ccf.ingestion.cliente import ClienteHTTP, Respuesta
 from ccf.ingestion.modelos_fuente import ParadasTrenRadar, TrenRadar
 from ccf.observability.logs import configurar_logging
-from ccf.processing.consolidacion import consolidar, emparejar
-from ccf.processing.desaparicion import viajes_en_servicio
+from ccf.processing.consolidacion import consolidar, emparejar, es_el_mismo_tren, fusionar_segmentos
+from ccf.processing.desaparicion import en_destino, viajes_en_servicio
 from ccf.processing.eventos import calcular_cambios
 from ccf.processing.modelos import (
     Estacion,
@@ -328,6 +328,13 @@ def una_vuelta(motor: Engine, cliente: ClienteHTTP, memoria: Memoria, ahora: dat
 
     if "cercanias" not in sin_radar:  # sin flota de Cercanías esta vuelta no se ha visto a nadie: no olvidar
         memoria.quietos = quietos
+    # Un regional en las dos flotas (mismo código y origen) es UN tren: la ficha LD con núcleo y línea (T6, 2026-12-11).
+    # Sus observaciones de la copia de Cercanías se descartan solas: su id no llega a `trenes`.
+    radar_ahora = fusionar_segmentos(radar_ahora)
+    # Un Cercanías parado en su destino ha llegado: se cierra en esta vuelta (calcular_cambios, T2, 2026-12-11).
+    llegados = [t for t in radar_ahora if t.segmento == "cercanias" and en_destino(t)]
+    ids_llegados = {t.id for t in llegados}
+    radar_ahora = [t for t in radar_ahora if t.id not in ids_llegados]
 
     # --- Trenalia ---------------------------------------------------------------------------
     trenalia_ahora: list[Tren] = []
@@ -347,6 +354,8 @@ def una_vuelta(motor: Engine, cliente: ClienteHTTP, memoria: Memoria, ahora: dat
             except ValueError:
                 descartados.append(t.id)
                 continue
+            if any(es_el_mismo_tren(ll, tren) for ll in llegados):
+                continue  # ya llegó: Trenalia no lo mantiene vivo (como con los congelados)
             trenalia_ahora.append(tren)
             obs_trenalia[tren.id] = observacion_desde_trenalia(
                 t, tren_id=tren.id, ts_fuente=tt.generated_at, ts_ingesta=ahora
@@ -355,7 +364,9 @@ def una_vuelta(motor: Engine, cliente: ClienteHTTP, memoria: Memoria, ahora: dat
     # --- Consolidación ------------------------------------------------------------------------
     # Base de Radar = lo de ahora + el último dato de los que Radar ha dejado de dar (para el respaldo).
     ids_radar_ahora = {t.id for t in radar_ahora}
-    base_radar = radar_ahora + [t for i, t in memoria.ultimo_radar.items() if i not in ids_radar_ahora]
+    base_radar = radar_ahora + [
+        t for i, t in memoria.ultimo_radar.items() if i not in ids_radar_ahora and i not in ids_llegados
+    ]
     presentes: list[Tren] = []
     vistos: set[str] = set()
     for r, x in emparejar(base_radar, trenalia_ahora):
@@ -397,6 +408,7 @@ def una_vuelta(motor: Engine, cliente: ClienteHTTP, memoria: Memoria, ahora: dat
             codigos_descartados=descartados,
             viajes_renfe=viajes_renfe,
             segmentos_sin_radar=sin_radar,
+            llegados=llegados,
         )
         aplicar_plan(con, plan)
         ids_en_trenes = {t.id for t in plan.trenes}

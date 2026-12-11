@@ -3,6 +3,12 @@ Se lee cuando se toca el área correspondiente (ESTADO.md solo guarda las que af
 
 ## Fuentes de datos (ingesta)
 - updatedAt de Radar se renueva aunque el tren esté congelado: mirar `stale` + detector. El mismo número puede ser Cercanías y MD.
+- Radar da algunos regionales en sus DOS flotas (LD y Cercanías) con el mismo código y origen: 24 a las 09:39 del
+  2026-12-11 (Rodalies, Galicia, Cantabria…). Un mismo código con otro origen sí son dos trenes. Desde T6,
+  `fusionar_segmentos` deja la ficha LD (tiene recorrido) con el núcleo y la línea de la de Cercanías.
+- Radar sigue dando Cercanías parados en su destino (última = próxima = destino): mediana 2 min, pero el 3 % más
+  de 30 min y alguno 24 h (`scripts/medir_en_destino.py`), y Renfe los tenía "en servicio": la regla D no los
+  cerraba. Desde T2 (2026-12-11) se cierran en la vuelta en que llegan (`llegados` de calcular_cambios).
 - La fecha del tripId LD de Renfe y el launchingDate de Radar no son la del tren. Radar manda códigos vacíos (""): vacio_a_none.
 - /stops de Radar (2026-12-10): el origen no trae `arrivalTime` ni el destino `departureTime`, y hay trenes sin
   ninguna hora prevista. Con esos campos obligatorios se rechazaba /stops de TODOS los LD (fecha por defecto, sin

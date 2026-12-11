@@ -79,6 +79,28 @@ def es_el_mismo_tren(radar: Tren, trenalia: Tren) -> bool:
     return radar.destino_codigo == trenalia.destino_codigo
 
 
+def fusionar_segmentos(radar: list[Tren]) -> list[Tren]:
+    """Un tren que Radar da en sus DOS flotas (LD y Cercanías) es uno solo: se queda la ficha LD.
+
+    Revisión del 2026-12-11 (T6): regionales de Rodalies, Galicia, Cantabria o Valencia salen en las dos flotas con el
+    mismo código y el mismo origen (24 a las 09:39; la de Cercanías a veces solo con su tramo, así que el destino no
+    se exige). Como dos trenes, el agente daba dos respuestas para un código y las listas y alertas los duplicaban.
+    Se queda la LD porque tiene recorrido (/stops); se le copian el núcleo y la línea de la de Cercanías, para que
+    siga saliendo al filtrar por núcleo. Mismo código con otro origen: dos trenes, como hasta ahora.
+    """
+    cercanias = {(t.codigo_tren, t.origen_codigo): t for t in radar if t.segmento == "cercanias"}
+    en_ld = {(t.codigo_tren, t.origen_codigo) for t in radar if t.segmento == "ld"} & cercanias.keys()
+    fusionados = []
+    for t in radar:
+        clave = (t.codigo_tren, t.origen_codigo)
+        if clave not in en_ld:
+            fusionados.append(t)
+        elif t.segmento == "ld":  # la copia de Cercanías no se añade: solo presta su núcleo y su línea
+            c = cercanias[clave]
+            fusionados.append(copiar_validado(t, {"nucleo": t.nucleo or c.nucleo, "linea": t.linea or c.linea}))
+    return fusionados
+
+
 def emparejar(radar: Iterable[Tren], trenalia: Iterable[Tren]) -> list[tuple[Tren | None, Tren | None]]:
     """Empareja los trenes de las dos fuentes para pasarlos a `consolidar`.
 

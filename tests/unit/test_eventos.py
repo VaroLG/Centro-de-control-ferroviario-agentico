@@ -151,6 +151,27 @@ def test_llegando_a_destino_con_renfe_se_cierra_al_momento():
     assert plan.eventos[0].motivo == "llego_a_destino"
 
 
+def test_llegado_a_destino_se_cierra_ya_aunque_renfe_lo_de_en_servicio():
+    """T2 (2026-12-11): Radar lo da parado en su destino (llegó). Se cierra en esta vuelta con los datos de AHORA
+    (motivo llego_a_destino, último retraso), aunque Renfe siga dando su viaje en servicio: antes se quedaba horas."""
+    anterior = tren(hace_min=1)  # la vuelta anterior iba a mitad de trayecto
+    llegado = tren(ultima_estacion_codigo="71801", proxima_estacion_codigo="71801", retraso_min=7)
+    plan = calcular_cambios(
+        guardados(anterior), [], ahora=AHORA, viajes_renfe={"ld": {anterior.codigo_tren}}, llegados=[llegado]
+    )
+    assert plan.ids_a_borrar == [anterior.id]
+    assert plan.trenes == []
+    (evento,) = plan.eventos
+    assert (evento.tipo, evento.motivo, evento.retraso_anterior_min) == ("desaparece", "llego_a_destino", 7)
+
+
+def test_llegado_que_no_estaba_guardado_no_deja_rastro():
+    """Visto por primera vez ya en su destino (p. ej. al arrancar el sondeo): ni aparece ni desaparece."""
+    llegado = tren(ultima_estacion_codigo="71801", proxima_estacion_codigo="71801")
+    plan = calcular_cambios({}, [], ahora=AHORA, llegados=[llegado])
+    assert (plan.trenes, plan.eventos, plan.ids_a_borrar) == ([], [], [])
+
+
 def test_llegando_a_destino_sin_renfe_espera():
     """Sin feed de Renfe para su segmento, nadie confirma que terminó: se espera el margen."""
     anterior = tren(hace_min=0.5, proxima_estacion_codigo="71801")

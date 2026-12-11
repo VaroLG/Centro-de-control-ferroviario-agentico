@@ -252,6 +252,53 @@ def test_cercanias_quieto_20_min_con_retraso_subiendo_queda_obsoleto(motor):
     assert obsoleto[quieto] is False
 
 
+def test_un_tren_en_las_dos_flotas_de_radar_se_guarda_una_vez(motor):
+    """T6 (2026-12-11): un regional que Radar da en la flota LD y en la de Cercanías (mismo código y origen) se guarda
+    una sola vez: el LD, con el núcleo y la línea de la ficha de Cercanías."""
+    ld = FLOTA_LD["trains"][0]
+    cercanias = fixture("radar_flota_cercanias.json")
+    copia = {**cercanias["trains"][0], "id": "c-copia", "tripId": "copia", "trainCode": ld["trainCode"],
+             "originCode": ld["originCode"], "originName": ld.get("originName")}
+    cercanias["trains"].append(copia)
+    red = Red()
+    red.respuestas["/api/v1/fleet?type=commuter"] = cercanias
+    una_vuelta(motor, cliente(red), Memoria(), AHORA, reloj=0.0)
+
+    t = tablas.trenes.c
+    with motor.connect() as con:
+        filas = con.execute(select(t.segmento, t.nucleo, t.linea).where(t.codigo_tren == ld["trainCode"])).all()
+    (fila,) = filas  # una sola vez
+    assert fila.segmento == "ld" and fila.linea == copia["line"]  # la LD, con la línea de la ficha de Cercanías
+    assert fila.nucleo is not None  # y su núcleo
+
+
+def test_cercanias_parado_en_su_destino_se_cierra_como_llegado(motor):
+    """T2 (2026-12-11): Radar dejaba Cercanías parados en su destino (última = próxima = destino) hasta 24 h, y el
+    agente los contaba entre los que "llegan". En cuanto Radar lo da en su destino, se cierra: desaparece con motivo
+    llego_a_destino, y Trenalia no lo mantiene vivo (como con los congelados)."""
+    red, memoria = Red(), Memoria()
+    c = cliente(red)
+    una_vuelta(motor, c, memoria, AHORA, reloj=0.0)
+
+    cercanias = fixture("radar_flota_cercanias.json")
+    t0 = cercanias["trains"][0]
+    t0["currentStationCode"] = t0["nextStationCode"] = t0["destinationCode"]
+    t0["nextStationName"] = t0["destinationName"]
+    red.respuestas["/api/v1/fleet?type=commuter"] = cercanias
+    trenalia = copy.deepcopy(red.respuestas["/api/v1/trains?limit=500"])  # Trenalia lo daría vivo
+    trenalia["trains"].append({**trenalia["trains"][0], "id": t0["trainCode"],
+                               "origin": {"code": int(t0["originCode"]), "name": t0["originName"]},
+                               "dest": {"code": int(t0["destinationCode"]), "name": t0["destinationName"]}})
+    red.respuestas["/api/v1/trains?limit=500"] = trenalia
+    una_vuelta(motor, c, memoria, AHORA + timedelta(seconds=30), reloj=30.0)
+
+    t, e = tablas.trenes.c, tablas.eventos_retraso.c
+    with motor.connect() as con:
+        assert con.execute(select(t.id).where(t.codigo_tren == t0["trainCode"])).all() == []
+        motivos = con.execute(select(e.motivo).where(e.codigo_tren == t0["trainCode"], e.tipo == "desaparece")).all()
+    assert motivos == [("llego_a_destino",)]
+
+
 def test_guarda_el_recorrido_de_los_ld_de_radar(motor):
     """El /stops que ya se pide para la fecha trae el recorrido: se guarda una vez, sin duplicar en vueltas siguientes."""
     memoria, c = Memoria(), cliente(Red())
@@ -327,6 +374,11 @@ def test_al_reiniciar_recupera_las_fechas(motor):
 
 def test_la_vuelta_abre_alertas_de_retraso_y_la_siguiente_las_actualiza(motor):
     red, memoria = Red(), Memoria()
+    # El único tren del fixture por encima de un umbral era el 18773 en la flota de Cercanías (15 min), que es la copia
+    # de un regional LD (10 min): desde la fusión de flotas (T6) cuenta como LD y no llega a 30. Uno LD con 45 min.
+    flota = copy.deepcopy(FLOTA_LD)
+    flota["trains"][3]["delayMinutes"] = 45
+    red.respuestas["/api/v1/fleet?type=ld"] = flota
     r = una_vuelta(motor, cliente(red), memoria, AHORA, reloj=0.0)
 
     # Cuántos trenes superan los umbrales por defecto (LD 30, Cercanías 15), contado aparte en la base.

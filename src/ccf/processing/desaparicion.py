@@ -78,6 +78,15 @@ def llegaba_a_destino(tren: Tren) -> bool:
     return tren.destino_codigo is not None and tren.proxima_estacion_codigo == tren.destino_codigo
 
 
+def en_destino(tren: Tren) -> bool:
+    """¿Parado YA en su destino (última = próxima = destino)? Ha llegado: el sondeo lo cierra en esa vuelta (T2).
+
+    Medido desde el 2026-12-02 (1157 Cercanías desaparecidos así): la mitad se iba de Radar a los 2 min, pero el 3 %
+    seguía más de 30 min y alguno 24 h, y el agente lo contaba entre los que "llegan" a la estación.
+    """
+    return llegaba_a_destino(tren) and tren.ultima_estacion_codigo == tren.destino_codigo
+
+
 def ha_desaparecido(
     tren: Tren,
     *,

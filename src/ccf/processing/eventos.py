@@ -86,6 +86,7 @@ def calcular_cambios(
     codigos_descartados: Iterable[str] = (),
     viajes_renfe: Mapping[Segmento, set[str]] | None = None,
     segmentos_sin_radar: Iterable[Segmento] = (),
+    llegados: Iterable[Tren] = (),
 ) -> PlanCambios:
     """Compara lo guardado con el sondeo y devuelve el plan de cambios.
 
@@ -97,6 +98,9 @@ def calcular_cambios(
     - segmentos_sin_radar: segmentos cuya flota de Radar NO está disponible en este sondeo. Sus trenes
       ausentes se mantienen (obsoletos) y la regla D no se evalúa: que falte Radar no prueba que los
       trenes hayan dejado de circular (decidido 2026-12-02, mismo principio que la vigencia).
+    - llegados: trenes que la fuente da parados en su destino (desaparicion.en_destino), con su dato de ahora.
+      Se cierran ya (desaparece, llego_a_destino), sin regla D: Renfe podía tenerlos "en servicio" horas (T2).
+      Si no estaban guardados, no dejan rastro.
     """
     viajes_renfe = viajes_renfe or {}
     descartados = set(codigos_descartados)
@@ -151,9 +155,14 @@ def calcular_cambios(
             plan.eventos.append(_evento(actualizado, "cambio_retraso", referencia))
 
     # --- 2 y 3 · Guardados que no han llegado ------------------------------------------------
-    perdidos: list[Tren] = []
+    llegados_por_id = {t.id: t for t in llegados}
+    perdidos: list[Tren] = [
+        copiar_validado(t, {"en_marcha": esta_en_marcha(anteriores[i], t), "visto_por_ultima_vez": ahora})
+        for i, t in llegados_por_id.items()
+        if i in anteriores
+    ]
     for tren_id, anterior in anteriores.items():
-        if tren_id in por_id:
+        if tren_id in por_id or tren_id in llegados_por_id:
             continue
         if anterior.codigo_tren in descartados:
             # Llegó mal formado: conservamos el último dato bueno y lo marcamos. Si el mismo código
