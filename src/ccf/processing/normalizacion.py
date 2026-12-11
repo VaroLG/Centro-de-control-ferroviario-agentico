@@ -17,7 +17,7 @@ import logging
 import math
 import re
 from collections.abc import Mapping, Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import UTC, date, datetime, timedelta
 from itertools import pairwise
 from zoneinfo import ZoneInfo
@@ -223,6 +223,43 @@ def congelado_por_posicion(
     if minutos < umbral.total_seconds() / 60 or retraso_min is None or quietud.retraso_desde is None:
         return False
     return retraso_min - quietud.retraso_desde >= ritmo * minutos
+
+
+UMBRAL_VAIVEN = timedelta(minutes=5)
+# Lo que cambia en el vaivén: en ~90 % de los saltos la lat/lon es la misma, pero en el resto también vuelve atrás.
+CAMPOS_VAIVEN = (
+    "ultima_estacion_codigo", "proxima_estacion_codigo", "proxima_estacion_nombre", "proxima_llegada",
+    "anden_proximo", "retraso_min", "lat", "lon",
+)
+
+
+@dataclass(frozen=True)
+class Avance:
+    """Hasta dónde ha llegado un Cercanías: pares (última, próxima) por orden de aparición y su último estado aceptado."""
+
+    orden: dict[tuple[str | None, str | None], int]
+    mas_adelante: int
+    aceptado: Tren
+    atras_desde: datetime | None = None  # desde cuándo la fuente lo da atrás (None: no lo da)
+
+
+def sin_vaiven(previo: Avance | None, tren: Tren, ahora: datetime, umbral: timedelta = UMBRAL_VAIVEN) -> tuple[Avance, Tren]:
+    """Renfe devuelve a veces un Cercanías a la estación anterior ~40 s, con otro retraso (scripts/medir_vaiven.py).
+
+    Mientras dure (< `umbral`), el tren sigue en su último estado aceptado, con las horas de ahora: el dato sigue vivo,
+    solo se ignora el salto. Si dura `umbral`, se acepta: la fuente estaba corrigiendo de verdad.
+    """
+    par = (tren.ultima_estacion_codigo, tren.proxima_estacion_codigo)
+    if previo is not None and previo.orden.get(par, previo.mas_adelante) < previo.mas_adelante:
+        desde = previo.atras_desde or ahora
+        if ahora - desde < umbral:
+            atras = copiar_validado(tren, {c: getattr(previo.aceptado, c) for c in CAMPOS_VAIVEN})
+            return replace(previo, atras_desde=desde), atras
+        return Avance({par: 0}, 0, tren), tren  # se acepta: lo que había por delante ya no cuenta como "adelante"
+    orden = {} if previo is None else dict(previo.orden)
+    orden.setdefault(par, len(orden))
+    mas_adelante = max(-1 if previo is None else previo.mas_adelante, orden[par])
+    return Avance(orden, mas_adelante, tren), tren
 
 
 def tren_desde_radar(

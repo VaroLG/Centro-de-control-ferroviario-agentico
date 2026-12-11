@@ -11,6 +11,10 @@ Se lee cuando se toca el área correspondiente (ESTADO.md solo guarda las que af
 - Radar sigue dando Cercanías parados en su destino (última = próxima = destino): mediana 2 min, pero el 3 % más
   de 30 min y alguno 24 h (`scripts/medir_en_destino.py`), y Renfe los tenía "en servicio": la regla D no los
   cerraba. Desde T2 (2026-12-11) se cierran en la vuelta en que llegan (`llegados` de calcular_cambios).
+- Renfe (GTFS-RT, y Radar detrás) devuelve a veces un Cercanías a la estación anterior ~40 s con otro retraso (17 %
+  de los Cercanías del 2026-12-11; scripts/medir_vaiven.py): dejaba dos cambio_retraso falsos por salto. Desde el
+  2026-12-11 `sin_vaiven` lo ignora salvo que dure 5 min. Para medirlo, comparar pares (última, próxima), no lat/lon
+  (en ~90 % de los saltos no cambia).
 - La fecha del tripId LD de Renfe y el launchingDate de Radar no son la del tren. Radar manda códigos vacíos (""): vacio_a_none.
 - /stops de Radar (2026-12-10): el origen no trae `arrivalTime` ni el destino `departureTime`, y hay trenes sin
   ninguna hora prevista. Con esos campos obligatorios se rechazaba /stops de TODOS los LD (fecha por defecto, sin

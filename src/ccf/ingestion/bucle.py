@@ -34,6 +34,9 @@ Decisiones (2026-12-02)
   del reloj → obsoleto (sin alertas), sin respaldo de Trenalia (mismo retraso inflado, bebe de Renfe). Solo
   Cercanías: un LD parado 20 min es una avería cuya alerta no se calla.
   La quietud se recuerda en memoria: al reiniciar, vuelve a contar desde cero.
+- Vaivén de Cercanías (2026-12-11, scripts/medir_vaiven.py): Renfe los devuelve a veces a la estación anterior
+  ~40 s con otro retraso; esa vuelta se ignora (sin_vaiven) y su observación de Radar no se guarda. Si dura 5 min,
+  se acepta. También en memoria: al reiniciar, el primer dato vale.
 - Un error en una vuelta se registra y el bucle sigue: la transacción se deshace y la vuelta se pierde.
 - Un solo sondeo a la vez (2026-12-11): ocupa PUERTO_SONDEO en 127.0.0.1; si está ocupado, no arranca. Dos sondeos
   pedían el doble a Radar (429) y, con memorias distintas, se pisaban en la base.
@@ -74,6 +77,7 @@ from ccf.processing.modelos import (
 )
 from ccf.processing.normalizacion import (
     SEGMENTOS_RADAR,
+    Avance,
     Quietud,
     cancelaciones_desde_feed,
     congelado_por_posicion,
@@ -86,6 +90,7 @@ from ccf.processing.normalizacion import (
     recorrido_desde_paradas,
     segmento_radar,
     seguir_quietud,
+    sin_vaiven,
     tren_desde_radar,
     tren_desde_trenalia,
 )
@@ -166,6 +171,7 @@ class Memoria:
     fallos_recorrido: dict[tuple[str, str], int] = field(default_factory=dict)  # (segmento, código) -> vueltas
     ultimo_radar: dict[str, Tren] = field(default_factory=dict)  # id -> último Tren visto en Radar
     quietos: dict[str, Quietud] = field(default_factory=dict)  # id -> desde cuándo no se mueve (Cercanías)
+    avances: dict[str, Avance] = field(default_factory=dict)  # id -> hasta dónde ha llegado (Cercanías)
     estaciones: list[Estacion] = field(default_factory=list)
     # Referencia de retrasos LD (se carga al arrancar: tras `ccf-referencia`, reiniciar el sondeo).
     referencias: Referencias = field(default_factory=lambda: Referencias([]))
@@ -302,6 +308,7 @@ def una_vuelta(motor: Engine, cliente: ClienteHTTP, memoria: Memoria, ahora: dat
     observaciones: list[ObservacionFuente] = []
     recorridos: list[ParadaRecorrido] = []
     quietos: dict[str, Quietud] = {}  # solo los vistos en esta vuelta: el resto se olvida
+    avances: dict[str, Avance] = {}  # ídem
     congelados: set[str] = set()  # ids marcados por congelado_por_posicion: sin respaldo de Trenalia
     sin_radar: list[Segmento] = []
     # Una sola petición trae las dos flotas (Radar limita /fleet a 10/min, 2026-12-11): si falla, faltan las dos.
@@ -329,15 +336,19 @@ def una_vuelta(motor: Engine, cliente: ClienteHTTP, memoria: Memoria, ahora: dat
         except ValueError:  # incluye ValidationError: el tren no cabe en el modelo de dominio
             descartados.append(t.train_code)
             continue
+        vaiven = False
         if tren.segmento == "cercanias":
+            avances[tren.id], tren = sin_vaiven(memoria.avances.get(tren.id), tren, ahora)
+            vaiven = avances[tren.id].atras_desde is not None
             quietos[tren.id] = seguir_quietud(memoria.quietos.get(tren.id), tren.lat, tren.lon, tren.retraso_min, ahora)
             if not tren.obsoleto and congelado_por_posicion(quietos[tren.id], tren.retraso_min, ahora):
                 tren = copiar_validado(tren, {"obsoleto": True})
                 congelados.add(tren.id)
         radar_ahora.append(tren)
-        observaciones.append(
-            observacion_desde_radar(t, tren_id=tren.id, ts_fuente=flota.updated_at, ts_ingesta=ahora)
-        )
+        if not vaiven:  # la observación es lo que dijo la fuente: la del salto contradiría al tren
+            observaciones.append(
+                observacion_desde_radar(t, tren_id=tren.id, ts_fuente=flota.updated_at, ts_ingesta=ahora)
+            )
         if paradas is not None:
             # Pedidas con éxito: no se vuelven a pedir aunque el recorrido se descarte (no cambiaría a la próxima).
             memoria.paradas_pedidas.add((tren.segmento, tren.codigo_tren))
@@ -350,7 +361,7 @@ def una_vuelta(motor: Engine, cliente: ClienteHTTP, memoria: Memoria, ahora: dat
                 )
 
     if "cercanias" not in sin_radar:  # sin flota de Cercanías esta vuelta no se ha visto a nadie: no olvidar
-        memoria.quietos = quietos
+        memoria.quietos, memoria.avances = quietos, avances
     # Un regional en las dos flotas (mismo código y origen) es UN tren: la ficha LD con núcleo y línea (T6, 2026-12-11).
     # Sus observaciones de la copia de Cercanías se descartan solas: su id no llega a `trenes`.
     antes_de_fusionar = {t.id for t in radar_ahora}

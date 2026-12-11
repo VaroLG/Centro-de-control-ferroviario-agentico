@@ -312,6 +312,27 @@ def test_cercanias_quieto_20_min_con_retraso_subiendo_queda_obsoleto(motor):
     assert obsoleto[quieto] is False
 
 
+def test_cercanias_que_vuelve_a_la_estacion_anterior_no_deja_evento(motor):
+    """Vaivén de Renfe (medir_vaiven.py, 2026-12-11): un Cercanías que vuelve a la estación anterior unos segundos, con
+    otro retraso, dejaba dos cambio_retraso falsos (ida y vuelta) y "¿dónde está?" respondía una estación atrás."""
+    flota = fixture("radar_flota_cercanias.json")
+    r = flota["trains"][2]
+    memoria = Memoria()
+    for i, (actual, proxima, retraso) in enumerate([("51112", "51200", 0), ("51200", "51201", 0), ("51112", "51200", 3)]):
+        hora = AHORA + timedelta(seconds=20 * i)
+        flota["updatedAt"] = hora.isoformat()
+        r |= {"currentStationCode": actual, "nextStationCode": proxima, "delayMinutes": retraso}
+        red = Red(hora=hora)
+        red.respuestas["/api/v1/fleet?type=commuter"] = copy.deepcopy(flota)
+        una_vuelta(motor, cliente(red), memoria, hora, reloj=20.0 * i)
+
+    t, e = tablas.trenes.c, tablas.eventos_retraso.c
+    with motor.connect() as con:
+        fila = con.execute(select(t.ultima_estacion_codigo, t.retraso_min).where(t.codigo_tren == r["trainCode"])).one()
+        cambios = con.execute(select(func.count()).where(e.codigo_tren == r["trainCode"], e.tipo == "cambio_retraso"))
+        assert tuple(fila) == ("51200", 0) and cambios.scalar() == 0
+
+
 def test_un_tren_en_las_dos_flotas_de_radar_se_guarda_una_vez(motor):
     """T6 (2026-12-11): un regional que Radar da en la flota LD y en la de Cercanías (mismo código y origen) se guarda
     una sola vez: el LD, con el núcleo y la línea de la ficha de Cercanías."""

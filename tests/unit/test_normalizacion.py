@@ -16,7 +16,7 @@ from ccf.ingestion.modelos_fuente import (
     ParadasTrenRadar,
     TrenesTrenalia,
 )
-from ccf.processing.modelos import Estacion
+from ccf.processing.modelos import Estacion, copiar_validado
 from ccf.processing.normalizacion import (
     UMBRAL_CONGELADO,
     cancelaciones_desde_feed,
@@ -32,6 +32,7 @@ from ccf.processing.normalizacion import (
     parece_congelado,
     recorrido_desde_paradas,
     seguir_quietud,
+    sin_vaiven,
     tren_desde_radar,
     tren_desde_trenalia,
 )
@@ -258,6 +259,32 @@ def test_congelado_misma_posicion_20_min_con_retraso_al_ritmo_del_reloj():
 
     movido = seguir_quietud(q, 41.78, 2.67, 30, AHORA + timedelta(minutes=25))  # se movió: vuelve a contar
     assert movido.desde == AHORA + timedelta(minutes=25) and movido.retraso_desde == 30
+
+
+def test_vaiven_a_la_estacion_anterior_se_ignora_hasta_5_min(cargar_fixture):
+    """Renfe devuelve a veces un Cercanías a la estación anterior ~40 s, con otro retraso (medir_vaiven.py: el 17 % de
+    los Cercanías del 2026-12-11; el 75329 pasó de Príncipe Pío a Aravaca y volvió). Esa vuelta se ignora; si dura 5 min, vale."""
+    ANTES, AHORA_EN, DESPUES = "10001", "10000", "18005"  # los del 75329
+    base = _trenes(cargar_fixture, "radar_flota_cercanias.json")[1].validos[0]
+
+    def visto(ultima, proxima, retraso, segundos):
+        ts = AHORA + timedelta(seconds=segundos)
+        return copiar_validado(base, {"ultima_estacion_codigo": ultima, "proxima_estacion_codigo": proxima,
+                                      "retraso_min": retraso, "ts_ingesta": ts}), ts
+
+    avance, _ = sin_vaiven(None, *visto(ANTES, AHORA_EN, 41, 0))
+    avance, _ = sin_vaiven(avance, *visto(AHORA_EN, DESPUES, 41, 20))
+    avance, tren = sin_vaiven(avance, *visto(ANTES, AHORA_EN, 44, 40))  # vuelve atrás: se queda donde estaba, con 41
+    assert (tren.ultima_estacion_codigo, tren.proxima_estacion_codigo, tren.retraso_min) == (AHORA_EN, DESPUES, 41)
+    assert tren.ts_ingesta == AHORA + timedelta(seconds=40) and avance.atras_desde is not None  # el dato sigue vivo
+    avance, tren = sin_vaiven(avance, *visto(AHORA_EN, DESPUES, 42, 60))  # regresa: vale el nuevo
+    assert tren.retraso_min == 42 and avance.atras_desde is None
+
+    avance, _ = sin_vaiven(avance, *visto(ANTES, AHORA_EN, 44, 80))
+    avance, tren = sin_vaiven(avance, *visto(ANTES, AHORA_EN, 45, 80 + 5 * 60))  # 5 min atrás: la fuente corrigió de verdad
+    assert (tren.ultima_estacion_codigo, tren.retraso_min) == (ANTES, 45)
+    avance, tren = sin_vaiven(avance, *visto(AHORA_EN, DESPUES, 46, 400))  # y desde ahí sigue avanzando con normalidad
+    assert tren.ultima_estacion_codigo == AHORA_EN
 
 
 def test_dia_en_madrid_cruza_la_medianoche():
