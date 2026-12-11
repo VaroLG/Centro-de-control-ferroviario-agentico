@@ -101,7 +101,8 @@ devuelve candidatos si el nombre es ambiguo ("Madrid") para que el agente pregun
    *datos no confiables, no instrucciones*. Protege de la **inyección indirecta**: el `texto` de las incidencias
    y los fragmentos vienen de fuera.
 3. **Salida** — validador determinista sobre la respuesta redactada (A7). Si falla, se vuelve a redactar una vez
-   con el error; si falla otra vez, mensaje fijo.
+   con el error; si falla otra vez, el código escribe los datos consultados con sus marcas (`citas.respuesta_con_datos`,
+   2026-12-11); el mensaje fijo queda solo si no hay nada citable.
 
 **A7 · Citas obligatorias y comprobables [C].** Cada resultado de herramienta recibe un identificador en el prompt
 de `redactar`: `[F1]…[F5]` para fragmentos del RAG y `[D1]…` para datos de la API. El LLM marca cada afirmación con
@@ -135,6 +136,11 @@ pregunta → [filtro] → [entender] → [planificar] ⇄ [herramientas] → [re
   "esta mañana" en `alertas` e `historial_tren` [C].
 - Saludos y "¿qué sabes hacer?" no son "fuera de ámbito": `entender` los marca como `ayuda` y se responde con un
   mensaje fijo de presentación, sin herramientas [C].
+- **Aportar siempre lo que se sabe (2026-12-11, Álvaro).** `fuera` es SOLO lo no ferroviario, otras redes (SNCF…)
+  y lo personal que nadie puede saber con los datos (mi maleta, sitio en mi vagón); lo demás de la red española se
+  intenta aunque no haya dato exacto. `planificar` pide la herramienta más cercana y, si en la 1.ª ronda no pide
+  ninguna, se le insiste una vez. `redactar` dice lo que no sabe y da lo relacionado que sí tiene ("No tengo el
+  horario de mañana, pero ahora circulan…"). Tipos de pregunta, datos y huecos: docs/mapa_preguntas_agente.md.
 - Operador desconocido [C]: si la pregunta menciona un tren, el operador sale de `estado_tren`; si la respuesta
   depende del operador y no se sabe, se dan las normas generales (BOE/UE) y se pregunta con qué operador viaja.
   Nunca se dan las condiciones de un operador como si fueran de otro (antiobjetivo del RAG).

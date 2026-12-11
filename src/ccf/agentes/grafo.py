@@ -125,10 +125,20 @@ def construir_grafo(
         return cambios
 
     def planificar(estado: EstadoAgente, config: RunnableConfig) -> dict[str, Any]:
-        mensaje = con_herramientas.invoke(prompts.planificar(
-            estado["comprension"], _bloques(estado["resultados"]), MAX_RONDAS - estado["rondas"], ahora(),
-        ))
-        cambios: dict[str, Any] = {"peticiones": mensaje.tool_calls, "tokens": _sumar(estado, mensaje)}
+        def pedir(insistir: bool) -> AIMessage:
+            return con_herramientas.invoke(prompts.planificar(
+                estado["comprension"], _bloques(estado["resultados"]), MAX_RONDAS - estado["rondas"], ahora(),
+                insistir=insistir,
+            ))
+
+        mensaje = pedir(insistir=False)
+        tokens = _sumar(estado, mensaje)
+        if not mensaje.tool_calls and estado["rondas"] == 0:
+            # Primera ronda sin pedir nada: una vez más, pidiendo la herramienta más cercana (2026-12-11, Álvaro:
+            # aunque no se pueda responder exacto, se da lo relacionado; el mensaje fijo era una negativa seca).
+            mensaje = pedir(insistir=True)
+            tokens = _sumar({**estado, "tokens": tokens}, mensaje)
+        cambios: dict[str, Any] = {"peticiones": mensaje.tool_calls, "tokens": tokens}
         if not mensaje.tool_calls and estado["rondas"] == 0:
             # Pregunta de datos o documentos sin consultar nada: el validador no exigiría citas y pasaría una
             # respuesta "de memoria". Se corta aquí (decisión de la Tarea 6).
@@ -172,6 +182,10 @@ def construir_grafo(
             return _final(estado, config, texto, citas=lista_citas, fuentes=fuentes)
         if estado["intentos"] < MAX_INTENTOS:
             return {"errores": errores}  # → redactar otra vez, con estos errores en el prompt
+        # Dos borradores sin citas válidas: los datos consultados tal cual, escritos por el código (2026-12-11).
+        if respaldo := citas.respuesta_con_datos(estado["resultados"], citables):
+            lista_citas, fuentes = citas.separar(respaldo, citables)
+            return _final(estado, config, respaldo, citas=lista_citas, fuentes=fuentes)
         return {"errores": errores, "rechazo": "validacion", "mensaje_fijo": "validacion"}
 
     def rechazar(estado: EstadoAgente, config: RunnableConfig) -> dict[str, Any]:

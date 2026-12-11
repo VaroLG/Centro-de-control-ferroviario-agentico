@@ -97,6 +97,40 @@ def validar(texto: str, citables: Citables, rag_rechazado: bool, hubo_herramient
     return errores
 
 
+MAX_FILAS_RESPALDO = 5  # elementos por resultado en la respuesta de respaldo (el resto, "y N más")
+MAX_CAMPOS_RESPALDO = 6  # campos por elemento: los primeros escalares, en el orden de la herramienta
+
+
+def respuesta_con_datos(resultados: list[ResultadoHerramienta], citables: Citables) -> str | None:
+    """Respuesta de respaldo cuando el LLM no logra citar bien (2026-12-11): los datos consultados, con su marca.
+
+    La escribe el código: lo que sale es exactamente lo que dieron las herramientas, sin nada inventado, y pasa
+    `validar` por construcción (marcas que existen, "derogado" junto a un fragmento derogado, la frase fija si el
+    RAG no encontró nada). None si no hay nada citable: entonces queda el mensaje fijo.
+    """
+    if not citables:
+        return None
+    lineas = ["No he podido redactar una respuesta comprobada. Esto es lo que dicen los datos consultados:"]
+    rag_rechazado = any(r.rag_rechazado for r in resultados)  # entonces validar no deja citar fragmentos
+    datos = (r for r in resultados if r.error is None and not r.rag_rechazado and not r.fragmentos)
+    for marca, cita in citables.items():
+        if isinstance(cita, FuenteDato):
+            r = next(datos)  # mismo orden que numerar()
+            lineas.append(f"- [{marca}] {r.herramienta}" + (f": {r.nota}" if r.nota else ""))
+            for fila in r.datos[:MAX_FILAS_RESPALDO]:
+                campos = [(k, v) for k, v in fila.items() if isinstance(v, str | int | float) and v != ""]
+                lineas.append("  · " + " · ".join(f"{k.replace('_', ' ')}: {v}" for k, v in campos[:MAX_CAMPOS_RESPALDO]))
+            if (resto := r.total - min(len(r.datos), MAX_FILAS_RESPALDO)) > 0:
+                lineas.append(f"  · y {resto} más")
+            if not r.datos:
+                lineas.append("  · (ninguno)")
+        elif not rag_rechazado:
+            lineas.append(f"- [{marca}] {cita.titulo_doc}, {cita.seccion}" + ("" if cita.vigente else " (derogado)"))
+    if rag_rechazado:
+        lineas.append(f"En los documentos {FRASE_SIN_INFORMACION} sobre esto.")
+    return "\n".join(lineas)
+
+
 def separar(texto: str, citables: Citables) -> tuple[list[CitaRespuesta], list[FuenteDato]]:
     """Citas y fuentes de las marcas USADAS en el texto, en el orden de numeración."""
     usadas = marcas_en(texto)

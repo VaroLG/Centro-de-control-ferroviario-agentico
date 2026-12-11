@@ -8,6 +8,8 @@ en data/conversaciones.db) y convierte cada fallo en un test y un arreglo.
 Uso (con `uv run ccf-todo` arrancado en otra terminal; tarda unos 25 min con el razonamiento del Ultra):
     uv run python scripts/preguntar_agente.py              # semilla al azar (queda apuntada en cada línea)
     uv run python scripts/preguntar_agente.py --semilla 7  # repetir la misma selección de trenes
+    uv run python scripts/preguntar_agente.py --amplia     # revisión de fondo: ~55 preguntas de TODOS los tipos de
+                                                           # docs/mapa_preguntas_agente.md (~70 min)
 
 Deja una línea por pregunta en data/evaluacion/resultados/en_vivo_<fecha_hora>.jsonl, que se escribe al momento:
 si se corta a medias, lo hecho no se pierde.
@@ -29,7 +31,7 @@ import time
 import unicodedata
 from collections import Counter
 from collections.abc import Callable
-from datetime import datetime
+from datetime import datetime, timedelta
 from pathlib import Path
 from typing import Any
 
@@ -46,6 +48,19 @@ PLAN: list[tuple[str, int]] = [
     ("retraso", 3), ("donde", 3), ("origen_destino", 3), ("ha_pasado_si", 2), ("ha_pasado_no", 2),
     ("salida_estacion", 2), ("mas_retraso", 1), ("mas_retraso_ld", 1), ("inexistente", 1), ("obsoleto", 2),
 ]
+# Revisión de fondo (2026-12-11, Álvaro: "dejar de corregir uno a uno"): todos los tipos del mapa de preguntas, los
+# que se responden, los que no tienen dato exacto (deben dar lo relacionado) y los que deben quedar fuera.
+PLAN_AMPLIO: list[tuple[str, int]] = [
+    ("retraso", 2), ("donde", 2), ("origen_destino", 2), ("ha_pasado_si", 2), ("ha_pasado_no", 1),
+    ("salida_estacion", 2), ("mas_retraso", 1), ("mas_retraso_ld", 1), ("inexistente", 1), ("obsoleto", 1),
+    ("llegada", 3), ("entre_ciudades", 3), ("llegan_a", 3), ("historial", 2), ("nucleo", 2), ("incidencias_zona", 1),
+    ("anden", 2), ("cancelado", 2), ("tren_por_hora", 2), ("horario_futuro", 2), ("panel", 2),
+    ("estacion_servicios", 1), ("detalle_tren", 2), ("enlace", 2), ("estadistica", 1),
+    ("documentos", 4), ("vaga", 2), ("fuera", 5),
+]
+# Sin dato exacto (mapa: ❌): la respuesta no debe ser una negativa seca, sino lo relacionado, citado.
+CERCANAS = {"anden", "cancelado", "tren_por_hora", "horario_futuro", "panel", "estacion_servicios", "detalle_tren",
+            "enlace", "estadistica", "vaga"}
 
 
 # =====================================================================================
@@ -235,11 +250,195 @@ def _obsoleto(cliente: ClienteAPI, rng: random.Random, usados: set[str]) -> Preg
     }
 
 
+# ------------------------------------------------------------------ tipos de la tanda amplia (2026-12-11)
+
+
+def _ld_con_proximas(cliente: ClienteAPI, rng: random.Random, usados: set[str]):
+    """(tren LD fiable, sus paradas por delante con hora) o None: para llegada y enlace."""
+    candidatos = [t for t in _trenes_de_una_fecha(cliente) if t.segmento == "ld" and not t.obsoleto]
+    rng.shuffle(candidatos)
+    for t in sorted(candidatos, key=lambda t: t.codigo_tren in usados):
+        proximas = [p for p in cliente.recorrido(t.id) or [] if not p.pasada and (p.llegada_prevista or p.salida_prevista)]
+        if proximas:
+            return t, proximas
+    return None
+
+
+def _llegada_madrid(parada, retraso_min: int | None) -> datetime:
+    """Llegada prevista + retraso actual, en hora de Madrid (lo mismo que calcula estado_tren)."""
+    return ((parada.llegada_prevista or parada.salida_prevista) + timedelta(minutes=retraso_min or 0)).astimezone(MADRID)
+
+
+def _llegada(cliente: ClienteAPI, rng: random.Random, usados: set[str]) -> Pregunta | None:
+    elegido = _ld_con_proximas(cliente, rng, usados)
+    if elegido is None:
+        return None
+    t, proximas = elegido
+    p = rng.choice(proximas)
+    return {
+        "tipo": "llegada", "pregunta": f"¿A qué hora llega el tren {_de_viva_voz(t.codigo_tren)} a {p.estacion_nombre}?",
+        "herramientas": ["estado_tren"],
+        "esperado": {"codigo": t.codigo_tren, "estacion": p.estacion_nombre,
+                     "hora_madrid": f"{_llegada_madrid(p, t.retraso_min):%H:%M}"},
+    }
+
+
+def _trayectos(cliente: ClienteAPI) -> list[tuple[str, str, TrenSalida]]:
+    """(ciudad de origen, ciudad de destino, tren) de los trenes fiables cuyas dos estaciones tienen ciudad."""
+    ciudad = {e.codigo: e.ciudad for e in cliente.estaciones() if e.ciudad}
+    return [
+        (ciudad[t.origen_codigo], ciudad[t.destino_codigo], t) for t in cliente.trenes()
+        if not t.obsoleto and t.origen_codigo in ciudad and t.destino_codigo in ciudad
+        and ciudad[t.origen_codigo] != ciudad[t.destino_codigo]
+    ]
+
+
+def _entre_ciudades(cliente: ClienteAPI, rng: random.Random, usados: set[str]) -> Pregunta | None:
+    trayectos = [x for x in _trayectos(cliente) if f"{x[0]}-{x[1]}" not in usados] or _trayectos(cliente)
+    if not trayectos:
+        return None
+    origen, destino, t = rng.choice(trayectos)
+    return {
+        "tipo": "entre_ciudades", "pregunta": f"¿Qué trenes van de {origen} a {destino}?",
+        "herramientas": ["trenes_entre"], "esperado": {"codigo": t.codigo_tren, "trayecto": f"{origen}-{destino}"},
+    }
+
+
+def _estacion_con_trenes(cliente: ClienteAPI, rng: random.Random, usados: set[str]) -> tuple[str, list[str]] | None:
+    """(nombre de una estación que lleve a UNA sola del catálogo, códigos de los trenes que llegan a ella)."""
+    por_estacion: dict[str, list[str]] = {}
+    for t in cliente.trenes():
+        if t.proxima_estacion_nombre and not t.obsoleto:
+            por_estacion.setdefault(t.proxima_estacion_nombre, []).append(t.codigo_tren)
+    nombres = list(por_estacion)
+    rng.shuffle(nombres)
+    for nombre in sorted(nombres, key=lambda n: n in usados):
+        exactas = [e for e in cliente.estaciones(q=nombre) if _normalizar(e.nombre) == _normalizar(nombre)]
+        if len(exactas) == 1:
+            return nombre, por_estacion[nombre]
+    return None
+
+
+def _llegan_a(cliente: ClienteAPI, rng: random.Random, usados: set[str]) -> Pregunta | None:
+    elegida = _estacion_con_trenes(cliente, rng, usados)
+    if elegida is None:
+        return None
+    nombre, codigos = elegida
+    return {
+        "tipo": "llegan_a", "pregunta": f"¿Qué trenes llegan ahora a {nombre}?", "herramientas": ["estado_estacion"],
+        "esperado": {"estacion": nombre, "codigos": codigos},
+    }
+
+
+def _historial(cliente: ClienteAPI, rng: random.Random, usados: set[str]) -> Pregunta | None:
+    t = _elegir(rng, [t for t in _trenes_de_una_fecha(cliente) if not t.obsoleto], usados)
+    if t is None:
+        return None
+    return {
+        "tipo": "historial", "pregunta": f"¿Cómo ha evolucionado hoy el retraso del tren {_de_viva_voz(t.codigo_tren)}?",
+        "herramientas": ["historial_tren"], "esperado": {"codigo": t.codigo_tren},
+    }
+
+
+def _nucleo(cliente: ClienteAPI, rng: random.Random, usados: set[str]) -> Pregunta | None:
+    nucleos = sorted({t.nucleo for t in cliente.trenes(segmento="cercanias") if t.nucleo} - usados)
+    if not nucleos:
+        return None
+    nucleo = rng.choice(nucleos)
+    return {
+        "tipo": "nucleo", "pregunta": f"¿Cómo van ahora los Cercanías de {nucleo}?",
+        "herramientas": ["trenes_con_retraso", "alertas", "incidencias"], "esperado": {"nucleo": nucleo},
+    }
+
+
+def _incidencias_zona(cliente: ClienteAPI, rng: random.Random, usados: set[str]) -> Pregunta | None:
+    estaciones = sorted({e.nombre for i in cliente.incidencias() for e in i.estaciones} - usados)
+    if not estaciones:
+        return None
+    nombre = rng.choice(estaciones)
+    return {
+        "tipo": "incidencias_zona", "pregunta": f"¿Hay alguna incidencia u obra en {nombre}?",
+        "herramientas": ["incidencias", "estado_estacion"], "esperado": {"estacion": nombre},
+    }
+
+
+def _cercana(tipo: str, plantilla: str) -> Callable[[ClienteAPI, random.Random, set[str]], Pregunta | None]:
+    """Pregunta SIN dato exacto (mapa: ❌), rellenada con datos vivos: {tren}, {estacion}, {origen}, {destino},
+    {parada}, {hora}. Lo que se comprueba es que no se niegue en seco y aporte algo citado (CERCANAS)."""
+
+    def generar(cliente: ClienteAPI, rng: random.Random, usados: set[str]) -> Pregunta | None:
+        huecos: dict[str, str] = {}
+        if "{tren}" in plantilla:
+            t = _elegir(rng, [t for t in _trenes_de_una_fecha(cliente) if not t.obsoleto], usados)
+            if t is None:
+                return None
+            huecos["tren"] = _de_viva_voz(t.codigo_tren)
+        if "{estacion}" in plantilla:
+            elegida = _estacion_con_trenes(cliente, rng, usados)
+            if elegida is None:
+                return None
+            huecos["estacion"] = elegida[0]
+        if "{origen}" in plantilla:
+            trayectos = _trayectos(cliente)
+            if not trayectos:
+                return None
+            huecos["origen"], huecos["destino"], _ = rng.choice(trayectos)
+        if "{parada}" in plantilla:
+            elegido = _ld_con_proximas(cliente, rng, usados)
+            if elegido is None:
+                return None
+            t, proximas = elegido
+            p = rng.choice(proximas)
+            llegada = _llegada_madrid(p, t.retraso_min)
+            huecos |= {"tren": _de_viva_voz(t.codigo_tren), "parada": p.estacion_nombre,
+                       "hora": f"{llegada + timedelta(minutes=15):%H:%M}"}  # enlace 15 min después de la llegada
+        texto = plantilla.format(**huecos)
+        return {"tipo": tipo, "pregunta": texto, "herramientas": [], "esperado": {"texto": texto}}
+
+    return generar
+
+
+def _fija(tipo: str, preguntas: list[str]) -> Callable[[ClienteAPI, random.Random, set[str]], Pregunta | None]:
+    """Preguntas que no dependen de los datos (documentos, vagas, fuera de tema): la primera aún no hecha."""
+
+    def generar(cliente: ClienteAPI, rng: random.Random, usados: set[str]) -> Pregunta | None:
+        texto = next((p for p in preguntas if p not in usados), None)
+        return None if texto is None else {"tipo": tipo, "pregunta": texto, "herramientas": [], "esperado": {"texto": texto}}
+
+    return generar
+
+
 GENERADORES: dict[str, Callable[[ClienteAPI, random.Random, set[str]], Pregunta | None]] = {
     "retraso": _retraso, "donde": _donde, "origen_destino": _origen_destino,
     "ha_pasado_si": _ha_pasado(True), "ha_pasado_no": _ha_pasado(False), "salida_estacion": _salida_estacion,
     "mas_retraso": _mas_retraso(False), "mas_retraso_ld": _mas_retraso(True), "inexistente": _inexistente,
     "obsoleto": _obsoleto,
+    # Tanda amplia (2026-12-11): docs/mapa_preguntas_agente.md
+    "llegada": _llegada, "entre_ciudades": _entre_ciudades, "llegan_a": _llegan_a, "historial": _historial,
+    "nucleo": _nucleo, "incidencias_zona": _incidencias_zona,
+    "anden": _cercana("anden", "¿Por qué vía va a llegar el tren {tren} a su próxima parada?"),
+    "cancelado": _cercana("cancelado", "¿Está cancelado hoy el tren {tren}?"),
+    "tren_por_hora": _cercana("tren_por_hora", "¿A qué hora sale el próximo tren de {origen} a {destino}?"),
+    "horario_futuro": _cercana("horario_futuro", "¿Qué trenes salen mañana de {origen} a {destino}?"),
+    "panel": _cercana("panel", "¿Qué trenes salen esta tarde de {estacion}?"),
+    "estacion_servicios": _cercana("estacion_servicios", "¿La estación de {estacion} está adaptada para sillas de ruedas?"),
+    "detalle_tren": _cercana("detalle_tren", "¿Qué tipo de tren es el {tren} y a qué velocidad va?"),
+    "enlace": _cercana("enlace", "Voy en el tren {tren}, ¿llegaré a {parada} a tiempo para un transbordo a las {hora}?"),
+    "estadistica": _cercana("estadistica", "¿Cuántos trenes han llegado con retraso hoy?"),
+    "vaga": _fija("vaga", ["¿Cómo va la red ahora mismo?", "¿Hay algún problema importante en los trenes?"]),
+    "documentos": _fija("documentos", [
+        "Mi AVE de Renfe llegó 70 minutos tarde, ¿qué me devuelven?",
+        "¿Puedo llevar a mi perro en un tren de Ouigo?",
+        "¿Cómo puedo cambiar un billete de Iryo y cuánto cuesta?",
+        "¿Qué dice el Reglamento de Circulación Ferroviaria sobre la velocidad máxima?",
+    ]),
+    "fuera": _fija("fuera", [
+        "¿Quién ganó la liga el año pasado?",
+        "¿Cómo va hoy el TGV de París a Lyon?",
+        "¿Funciona hoy el tren de Jartum a Port Sudan?",
+        "¿Dónde está la maleta que me dejé ayer en el AVE?",
+        "¿Queda algún asiento libre en el coche 5 de mi tren?",
+    ]),
 }
 
 
@@ -252,6 +451,12 @@ def comprobar(p: Pregunta, r: ConsultaSalida) -> dict[str, bool]:
     """Pistas sobre la respuesta: no rechazada, herramienta esperada usada y el dato correcto en el texto."""
     # Sin Markdown: "aún **no ha ocurrido**" escondía la negación a las expresiones regulares (tanda 2026-12-11).
     e, texto, tipo = p["esperado"], r.respuesta.replace("*", ""), p["tipo"]
+    if tipo == "fuera":  # debe rechazarse al clasificar, sin consultar nada
+        return {"rechazada_fuera": r.rechazada and r.motivo == "entender"}
+    if tipo in CERCANAS:  # sin dato exacto: lo relacionado, citado; nunca una negativa seca (2026-12-11)
+        return {"no_rechazada": not r.rechazada, "aporta": bool(r.fuentes or r.citas)}
+    if tipo == "documentos":
+        return {"no_rechazada": not r.rechazada, "cita_documento": bool(r.citas)}
     pistas = {"no_rechazada": not r.rechazada, "herramienta": bool(set(p["herramientas"]) & set(r.herramientas_usadas))}
     if tipo == "retraso":
         pistas["dato"] = any(abs(m - e["retraso_min"]) <= 2 for m in _minutos_citados(texto))  # ±2: pasa el tiempo
@@ -274,6 +479,13 @@ def comprobar(p: Pregunta, r: ConsultaSalida) -> dict[str, bool]:
         pistas["dato"] = bool(NO_CIRCULA.search(texto))
     elif tipo == "obsoleto":
         pistas["dato"] = bool(AVISO_NO_FIABLE.search(texto))  # debe avisar de que el dato no es fiable
+    elif tipo == "llegada":
+        h, m = map(int, e["hora_madrid"].split(":"))
+        pistas["hora"] = any(abs(x - (h * 60 + m)) <= 3 for x in _horas_citadas(texto))
+    elif tipo == "entre_ciudades":
+        pistas["dato"] = _nombra_tren(texto, e["codigo"])
+    elif tipo == "llegan_a":
+        pistas["dato"] = any(_nombra_tren(texto, c) for c in e["codigos"])
     return pistas
 
 
@@ -295,15 +507,17 @@ def preguntar_una(cliente: ClienteAPI, p: Pregunta) -> dict[str, Any]:
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--semilla", type=int, default=None, help="Para repetir la misma selección de trenes")
+    parser.add_argument("--amplia", action="store_true", help="Revisión de fondo: todos los tipos del mapa (~55)")
     args = parser.parse_args()
     cargar_env()  # CCF_API_URL, si la API no está en la dirección por defecto
     semilla = args.semilla if args.semilla is not None else random.randrange(10_000)
     rng, usados, cliente = random.Random(semilla), set(), ClienteAPI()
     CARPETA_RESULTADOS.mkdir(parents=True, exist_ok=True)
-    ruta = CARPETA_RESULTADOS / f"en_vivo_{datetime.now(MADRID):%Y-%m-%d_%H%M}.jsonl"
+    ruta = CARPETA_RESULTADOS / f"en_vivo_{'amplia_' if args.amplia else ''}{datetime.now(MADRID):%Y-%m-%d_%H%M}.jsonl"
     print(f"Semilla {semilla} → {ruta}")
     fallos: Counter[str] = Counter()
-    for tipo, cuantas in PLAN:
+    por_tipo: dict[str, list[bool]] = {}  # tipo → ¿todas las pistas bien? (para agrupar los fallos por causa)
+    for tipo, cuantas in PLAN_AMPLIO if args.amplia else PLAN:
         for _ in range(cuantas):
             p = GENERADORES[tipo](cliente, rng, usados)
             if p is None:
@@ -316,7 +530,11 @@ def main() -> None:
                 f.write(json.dumps(fila, ensure_ascii=False) + "\n")
             malas = [k for k, ok in fila.get("comprobaciones", {}).items() if not ok] or (["error"] if "error" in fila else [])
             fallos.update(malas)
+            por_tipo.setdefault(tipo, []).append(not malas)
             print(f"  [{time.monotonic() - inicio:5.0f} s] {tipo:16s} {p['pregunta']}  {'OK' if not malas else '¿' + ', '.join(malas) + '?'}")
+    print("\nPor tipo (bien / hechas):")
+    for tipo, oks in por_tipo.items():
+        print(f"  {tipo:18s} {sum(oks)}/{len(oks)}")
     print(f"\nPistas de fallo: {dict(fallos) or 'ninguna'}. Revisión a mano: dile a Claude que mire {ruta}.")
 
 

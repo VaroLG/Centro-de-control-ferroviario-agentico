@@ -136,12 +136,21 @@ def test_entender_sin_comprension_da_mensaje_fijo_y_lo_apunta_en_el_log(herramie
     assert len(avisos) == 1 and "Comprension" in avisos[0] and "Hola, soy el modelo" in avisos[0]
 
 
-def test_sin_herramientas_en_pregunta_de_datos_da_mensaje_fijo(herramientas):
+def test_sin_herramientas_se_insiste_una_vez_y_consulta(herramientas):
+    """2026-12-11 (Álvaro): antes de dar el mensaje fijo, se le pide al planificador que consulte al menos la
+    herramienta más cercana: aunque no responda exacto, la respuesta lleva lo relacionado que sí se sabe."""
+    grafo, llm = montar([entiende("datos"), FIN, pide(TREN), FIN, escribe("Lleva 3 min [D1].")], herramientas)
+    r = preguntar(grafo)["respuesta"]
+    assert r.respuesta == "Lleva 3 min [D1]." and not r.rechazada
+    assert "al menos una herramienta" in vio(llm, 3)  # el segundo intento de planificar sabe por qué se repite
+
+
+def test_sin_herramientas_tras_insistir_da_mensaje_fijo(herramientas):
     # Sin herramientas el validador no exige citas: una respuesta "de memoria" pasaría. Se corta antes.
-    grafo, llm = montar([entiende("datos"), FIN], herramientas)
+    grafo, llm = montar([entiende("datos"), FIN, FIN], herramientas)
     r = preguntar(grafo)["respuesta"]
     assert r.respuesta == MENSAJES["validacion"] and r.rechazada and r.motivo == "validacion"
-    assert len(llm.llamadas) == 2  # entender + planificar; no se redacta
+    assert len(llm.llamadas) == 3  # entender + planificar dos veces; no se redacta
 
 
 # ---------------------------------------------------------------------------------
@@ -249,12 +258,24 @@ def test_operador_del_tren_aunque_se_pidan_en_la_misma_ronda(herramientas):
 # ---------------------------------------------------------------------------------
 
 
-def test_validacion_falla_dos_veces_da_mensaje_fijo(herramientas):
+def test_validacion_falla_dos_veces_responde_con_los_datos(herramientas):
+    """2026-12-11 (Álvaro): en vez del mensaje fijo, los datos consultados tal cual, con su marca y su fuente. Los
+    escribe el código (no el LLM), así que no puede inventar nada."""
     grafo, llm = montar([entiende(), pide(TREN), FIN, escribe("Lleva 3 min [F9]."), escribe("Lleva 3 min [F9].")],
                         herramientas)
     r = preguntar(grafo)["respuesta"]
-    assert r.respuesta == MENSAJES["validacion"] and r.rechazada and r.motivo == "validacion"
+    assert not r.rechazada and r.motivo is None
+    assert r.respuesta.startswith("No he podido redactar") and "[D1]" in r.respuesta
+    assert "00622" in r.respuesta and [f.marca for f in r.fuentes] == ["D1"]
     assert len(llm.llamadas) == 5  # no hay 3.er intento
+
+
+def test_validacion_falla_dos_veces_sin_nada_citable_da_mensaje_fijo(herramientas):
+    # Solo errores de herramienta (una que no existe): no hay datos que dar.
+    malo = ("borrar_todo", {})
+    grafo, llm = montar([entiende(), pide(malo), FIN, escribe("x [F9]."), escribe("x [F9].")], herramientas)
+    r = preguntar(grafo)["respuesta"]
+    assert r.respuesta == MENSAJES["validacion"] and r.rechazada and r.motivo == "validacion"
 
 
 def test_validacion_falla_una_vez_y_se_corrige(herramientas):

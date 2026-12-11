@@ -80,7 +80,7 @@ Paréntesis cerrado: auditoría ponytail 2026-12-09 subsanada (8 de 8 puntos, un
   estado_estacion admite `codigo` (nombres repetidos) y junta los complejos · api/alias_estaciones.py
 
 ## Estado
-- 859 tests rápidos (+1 que necesita torch: extra `rag-modelos`) + 10 `lento` en verde (2026-12-11), ruff limpio, 6 migraciones, CI con extra `rag` y `-m "not lento"`.
+- 867 tests rápidos (+1 que necesita torch: extra `rag-modelos`) + 10 `lento` en verde (2026-12-11), ruff limpio, 6 migraciones, CI con extra `rag` y `-m "not lento"`.
   Tests que necesiten Streamlit: `pytest.importorskip("streamlit")` (la CI no instala `ui`).
 - Panel y API probados con datos reales (2026-12-03/04). Corpus RAG en data/knowledge_base/; Renfe/Ouigo/Iryo solo en local.
 - Pendientes menores: núcleo "45" sin traducir; núcleo con dos nombres
@@ -118,7 +118,14 @@ T4 hecho (2026-12-11): herramienta `trenes_entre(origen, destino)` (8.ª): circu
 ciudad = todas sus estaciones. "el AVE de las 10" (hora de salida) sigue sin respuesta. En el chat, "¿qué trenes van
 de Madrid a Barcelona?" salió como fuera de tema (entender): el ámbito datos y el mensaje de ayuda ya lo incluyen;
 pregunta A-D13 en preguntas_agente.yaml (33). Falta volver a probarlo en el chat.
-SIGUIENTE: validar preguntas_agente.yaml y lanzar
+Revisión de fondo (2026-12-11, Álvaro: "dejar de corregir uno a uno"): docs/mapa_preguntas_agente.md (tipos de
+pregunta → dato → hueco → qué dar si no hay dato exacto). El agente aporta siempre lo que sabe: `fuera` solo lo no
+ferroviario, otras redes y lo personal imposible; planificar insiste una vez si no pide nada; redactar = lo que no
+sabe + lo relacionado; si las citas fallan dos veces, respuesta con los datos (citas.respuesta_con_datos).
+preguntas_agente.yaml: 36 (A-D14, A-F04, A-F05). Tanda amplia: `preguntar_agente.py --amplia` (~55, ~70 min).
+SIGUIENTE: Álvaro lanza la tanda amplia; Claude agrupa los fallos POR TIPO del mapa y arregla por causa. Huecos
+baratos del mapa sin hacer (esperan a la tanda): cancelaciones, andén/material/velocidad/accesible en estado_tren,
+accesibilidad de estación, salida prevista en trenes_entre. Después: validar preguntas_agente.yaml y lanzar
 `uv run python scripts/evaluar_agente.py` (Tarea 10, paso 4; resumen al ADR 0012); Tarea 11. A12 de §9: falta revisarlo en el navegador (Álvaro; el chat ya responde).
 Siempre `uv sync --extra rag --extra rag-modelos --extra ui --extra agentes`.
 Fuera de la auditoría (anotado, sin hacer): `pydantic>=2.12` en pyproject (detection/modelos.py usa

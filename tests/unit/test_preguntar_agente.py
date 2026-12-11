@@ -45,7 +45,8 @@ def respuesta(texto: str, herramientas=("estado_tren",)) -> ConsultaSalida:
 
 def test_el_plan_son_20_preguntas_de_todos_los_tipos(script):
     assert sum(n for _, n in script.PLAN) == 20
-    assert {tipo for tipo, _ in script.PLAN} == set(script.GENERADORES)
+    # Ningún generador sin usar: los de la tanda normal y los de la amplia (--amplia) los cubren todos.
+    assert {tipo for tipo, _ in script.PLAN + script.PLAN_AMPLIO} == set(script.GENERADORES)
 
 
 def tren_de(cliente, codigo):
@@ -133,3 +134,48 @@ def test_preguntar_una_guarda_pregunta_respuesta_y_comprobaciones(script, client
     fila = script.preguntar_una(cliente, p)
     assert fila["respuesta"]["respuesta"] == "El 114 lleva 20 min [D1]." and fila["comprobaciones"]["dato"]
     json.dumps(fila)  # cabe en una línea del JSONL
+
+
+# ------------------------------------------------------------------ tanda amplia (revisión de fondo, 2026-12-11)
+
+
+def test_el_plan_amplio_cubre_los_tipos_del_mapa(script):
+    """docs/mapa_preguntas_agente.md: cada tipo de pregunta, con su generador; unas 55 por tanda (~70 min)."""
+    assert 50 <= sum(n for _, n in script.PLAN_AMPLIO) <= 60
+    assert {tipo for tipo, _ in script.PLAN_AMPLIO} <= set(script.GENERADORES)
+    assert {"llegada", "entre_ciudades", "cancelado", "horario_futuro", "fuera", "documentos"} <= {
+        tipo for tipo, _ in script.PLAN_AMPLIO
+    }
+
+
+def test_todos_los_generadores_amplios_funcionan_con_la_base_de_ejemplo(script, cliente):
+    usados: set[str] = set()
+    for tipo, cuantas in script.PLAN_AMPLIO:
+        for _ in range(cuantas):
+            p = script.GENERADORES[tipo](cliente, random.Random(3), usados)
+            if p is not None:  # None = sin candidatos ahora mismo (se salta)
+                assert p["tipo"] == tipo and "?" in p["pregunta"]
+                script.apuntar_usados(usados, p)
+
+
+def test_llegada_y_entre_ciudades_salen_de_los_datos(script, cliente):
+    p = generar(script, cliente, "entre_ciudades")  # el 00605 va de Madrid a Pamplona
+    assert p["pregunta"] == "¿Qué trenes van de Madrid a Pamplona?" and p["esperado"]["codigo"] == "00605"
+    p = generar(script, cliente, "llegada")
+    assert p["esperado"]["codigo"] in {"00400", "00605"} and p["esperado"]["hora_madrid"]
+
+
+def test_comprobaciones_de_la_tanda_amplia(script):
+    fuera = {"tipo": "fuera", "herramientas": [], "esperado": {"texto": "¿Cómo va el TGV de París a Lyon?"}}
+    rechazo = respuesta("Solo puedo ayudar con la red ferroviaria española…").model_copy(
+        update={"rechazada": True, "motivo": "entender"})
+    assert script.comprobar(fuera, rechazo) == {"rechazada_fuera": True}
+    assert script.comprobar(fuera, respuesta("El TGV va bien."))["rechazada_fuera"] is False
+
+    # Sin dato exacto: no debe negarse en seco; debe dar algo citado.
+    cercana = {"tipo": "horario_futuro", "herramientas": [], "esperado": {"texto": "¿Qué trenes salen mañana…?"}}
+    seca = script.comprobar(cercana, respuesta("No tengo horarios de mañana."))
+    assert seca["no_rechazada"] and not seca["aporta"]
+    con_fuente = respuesta("No tengo el horario de mañana, pero ahora circula el 605 [D1].").model_copy(
+        update={"fuentes": [{"marca": "D1", "herramienta": "trenes_entre", "fuente": "radar", "hora": None}]})
+    assert all(script.comprobar(cercana, con_fuente).values())

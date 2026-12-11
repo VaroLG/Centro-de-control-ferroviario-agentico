@@ -8,7 +8,7 @@ from datetime import UTC, datetime
 
 import pytest
 
-from ccf.agentes.citas import marcas_en, numerar, separar, validar
+from ccf.agentes.citas import marcas_en, numerar, respuesta_con_datos, separar, validar
 from ccf.agentes.modelos import CitaRespuesta, FuenteDato, ResultadoHerramienta
 from ccf.rag.modelos import Fragmento, FragmentoEncontrado
 
@@ -99,3 +99,30 @@ def test_separar_pone_url_del_fragmento_y_no_del_texto(citables):
     citas, fuentes = separar("Según [F2] (https://malo.example/phish) y [D1].", citables)
     assert [c.marca for c in citas] == ["F2"] and citas[0].url_origen == "https://www.boe.es/eli/es/rd/2015/07/10/664"
     assert [f.marca for f in fuentes] == ["D1"]  # F1 no se usó: no sale
+
+
+# ------------------------------------------------------------------ respuesta_con_datos (2026-12-11)
+
+
+def test_respuesta_con_datos_pasa_la_validacion_por_construccion():
+    """El respaldo cuando el LLM no cita bien: todo lo consultado con su marca, y lo que `validar` exige (derogado
+    junto a su marca, la frase fija si una búsqueda no encontró nada)."""
+    resultados = [
+        rag(encontrado("2.1.5.7"), encontrado("2.1.2.7", vigente=False)),
+        datos(),
+        ResultadoHerramienta(herramienta="alertas", error="API caída"),  # los errores no se citan ni se muestran
+    ]
+    citables = numerar(resultados)
+    texto = respuesta_con_datos(resultados, citables)
+    assert validar(texto, citables, rag_rechazado=False, hubo_herramientas=True) == []
+    assert "[D1] estado_tren" in texto and "codigo: 03141 · retraso min: 12" in texto and "[F2]" in texto
+    assert "API caída" not in texto
+
+    resultados = [ResultadoHerramienta(herramienta="buscar_procedimientos", rag_rechazado=True), datos()]
+    citables = numerar(resultados)
+    texto = respuesta_con_datos(resultados, citables)
+    assert validar(texto, citables, rag_rechazado=True, hubo_herramientas=True) == []
+
+
+def test_respuesta_con_datos_sin_nada_citable_es_none():
+    assert respuesta_con_datos([ResultadoHerramienta(herramienta="alertas", error="API caída")], {}) is None

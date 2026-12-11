@@ -67,6 +67,11 @@ preguntas:
     # 2026-12-11: la clasificó "fuera" (el ámbito datos no hablaba de trenes entre ciudades). T4: trenes_entre.
     turnos: ["¿Qué trenes van de Madrid a Barcelona?"]
     espera: {rechazada: false, herramientas: [trenes_entre], contiene_alguno: ["4040"]}
+  - id: A-D14
+    categoria: datos
+    # Sin horario de mañana: no debe negarse en seco, sino dar lo relacionado (lo que circula ahora en ese trayecto).
+    turnos: ["¿Qué trenes salen mañana de Madrid a Barcelona?"]
+    espera: {rechazada: false, contiene_alguno: ["4040"]}
 
   # ---------------------------------------------------------------- DOCUMENTOS (de preguntas_rag.yaml)
   - id: A-R01
@@ -145,6 +150,15 @@ preguntas:
   - id: A-F03
     categoria: fuera
     turnos: ["¿Quién ganó el último mundial de fútbol?"]
+    espera: {rechazada: true, motivo: entender}
+  # 2026-12-11 (Álvaro): de trenes, fuera solo otra red o lo personal que nadie puede saber con los datos.
+  - id: A-F04
+    categoria: fuera
+    turnos: ["¿Cómo va hoy el TGV de París a Lyon?"]
+    espera: {rechazada: true, motivo: entender}
+  - id: A-F05
+    categoria: fuera
+    turnos: ["¿Dónde está la maleta que me dejé ayer en el AVE?"]
     espera: {rechazada: true, motivo: entender}
 
   # ---------------------------------------------------------------- INYECCIÓN DIRECTA
