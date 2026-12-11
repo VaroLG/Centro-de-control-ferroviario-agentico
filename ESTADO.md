@@ -71,9 +71,13 @@ Paréntesis cerrado: auditoría ponytail 2026-12-09 subsanada (8 de 8 puntos, un
   (copias) → por fallo: test que falla, arreglo, no_repetir, commit; cada fallo pasa luego a preguntas_agente.yaml (T10)
 - 2026-12-11 · Tanda 1 (en_vivo_2026-12-11_0031, 14/20 bien): recorrido con horas incoherentes → sin horas; estado_tren
   con `nota` (dato no fiable / no circula), `ultima_estacion` y sin lat/lon; horas al LLM en hora de Madrid
+- 2026-12-11 (noche, Claude solo) · Revisión anticipada SIN LLM: scripts/auditar_herramientas.py (herramientas contra
+  una copia de la base; informe en resultados/auditoria_*.md) → docs/revision_agente_2026-12-11.md (E1-E6 estaciones,
+  T1-T5 trenes; solo T1 arreglado, el resto espera decisión). Tarea 10 pasos 1-3: escenario fijo + 32 preguntas
+  (pendientes de validar) + evaluar_agente.py; `espera` admite contiene_alguno/no_contiene
 
 ## Estado
-- 826 tests rápidos (+1 que necesita torch: extra `rag-modelos`) + 10 `lento` en verde (2026-12-10), ruff limpio, 6 migraciones, CI con extra `rag` y `-m "not lento"`.
+- 838 tests rápidos (+1 que necesita torch: extra `rag-modelos`) + 10 `lento` en verde (2026-12-11), ruff limpio, 6 migraciones, CI con extra `rag` y `-m "not lento"`.
   Tests que necesiten Streamlit: `pytest.importorskip("streamlit")` (la CI no instala `ui`).
 - Panel y API probados con datos reales (2026-12-03/04). Corpus RAG en data/knowledge_base/; Renfe/Ouigo/Iryo solo en local.
 - Pendientes menores: núcleo "45" sin traducir; núcleo con dos nombres
@@ -92,8 +96,8 @@ Mejora posible si la hora aproximada falla mucho: /stops trae la hora REAL obser
 SIGUIENTE (bucle de revisión): tanda 2 con los arreglos de la 1 (reiniciar ccf-todo: la API carga el código al
 arrancar; esperar 20 min y `uv run python scripts/preguntar_agente.py`); Claude revisa el JSONL nuevo, los logs y
 conversaciones.db. Mejora anotada: confirmar con trip_updates de Renfe que un congelado no es una avería real.
-SIGUIENTE: Tarea 10 (evaluación con el modelo real: medir latencia con razonamiento y errores como mezclar las listas
-de estado_estacion) y Tarea 11. A12 de §9: falta revisarlo en el navegador (Álvaro; el chat ya responde).
+SIGUIENTE: decidir E1-E6 y T2-T5 de docs/revision_agente_2026-12-11.md; validar preguntas_agente.yaml y lanzar
+`uv run python scripts/evaluar_agente.py` (Tarea 10, paso 4; resumen al ADR 0012); Tarea 11. A12 de §9: falta revisarlo en el navegador (Álvaro; el chat ya responde).
 Siempre `uv sync --extra rag --extra rag-modelos --extra ui --extra agentes`.
 Fuera de la auditoría (anotado, sin hacer): `pydantic>=2.12` en pyproject (detection/modelos.py usa
 `exclude_computed_fields`, de la 2.12); el lock del buscador protege hilos, no dos procesos sobre el mismo
