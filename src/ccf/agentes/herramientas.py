@@ -320,7 +320,12 @@ class Herramientas:
         datos = [_tren(t) for t in trenes[:MAX_ELEMENTOS]]
         resultado = self._con_lo_mas_reciente("trenes_con_retraso", datos, len(trenes), trenes)
         # Sin esto, ante "(y 434 más)" el modelo contestaba "podría haber otros con más retraso" (2026-12-10).
-        nota = "Ordenados de mayor a menor retraso: el primero es el que más retraso lleva de toda la red"
+        # Con filtro, el primero es el máximo DE LO PEDIDO, no "de toda la red" (auditoría del 2026-12-11).
+        segmento = {"cercanias": "Cercanías", "ld": "larga y media distancia"}.get(args.segmento or "")
+        de = (f" de {segmento}" if segmento else "") + (f" del núcleo {args.nucleo}" if args.nucleo else "")
+        nota = "Ordenados de mayor a menor retraso: el primero es el que más retraso lleva " + (
+            f"de los trenes{de}" if de else "de toda la red"
+        )
         if (faltan := len(trenes) - len(datos)) > 0:
             nota += f"; los {faltan} que no se muestran llevan menos"
         if fuera := len(todos) - len(trenes):

@@ -101,6 +101,15 @@ def test_trenes_con_retraso_avisa_de_que_van_ordenados(herr):
     assert pocos.total == 2 and "no se muestran" not in pocos.nota
 
 
+def test_la_nota_de_trenes_con_retraso_describe_el_filtro(herr):
+    # Con la lista filtrada decía "el que más retraso lleva de toda la red": falso (auditoría del 2026-12-11).
+    cercanias = herr.ejecutar("trenes_con_retraso", {"segmento": "cercanias", "minimo": 0}).nota
+    assert "de los trenes de Cercanías" in cercanias and "toda la red" not in cercanias
+    nucleo = herr.ejecutar("trenes_con_retraso", {"nucleo": "10", "minimo": 0}).nota
+    assert "de los trenes del núcleo 10" in nucleo
+    assert "de toda la red" in herr.ejecutar("trenes_con_retraso", {}).nota
+
+
 def test_trenes_con_retraso_deja_fuera_los_de_dato_no_fiable(herr):
     # El 15255 (obsoleto: posición congelada, 379 min) salió como "el que más retraso lleva" (2026-12-10).
     r = herr.ejecutar("trenes_con_retraso", {})
