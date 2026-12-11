@@ -13,11 +13,11 @@ Medido con 67 nombres habituales (ciudades, nombres cortos, castellano) contra e
 
 | # | Gravedad | Caso | Qué pasa hoy | Arreglo propuesto |
 |---|---|---|---|---|
-| E1 | A | "Cartagena", "Vallecas", "Santa Cruz", "La Hoya", "Torreblanca" | Dos estaciones con el MISMO nombre en el catálogo: `estado_estacion` devuelve candidatas y el agente pregunta "¿cuál?"; conteste lo que conteste, vuelve a ser ambiguo | Admitir el código en `estado_estacion` (`codigo` opcional) y que las candidatas lo lleven; o desempatar por `ciudad`/Cercanías |
-| E2 | B | "Atocha" (la más preguntada), "Madrid Atocha" | 2 candidatas (Cercanías y AV): el agente pregunta siempre | Tratar los complejos (Atocha, Málaga M. Zambrano + Cercanías…) como una estación: devolver los datos de las dos juntas |
-| E3 | A | "Puerta de Atocha" | No existe: en el catálogo es "Madrid Pta.Atocha - Almudena Grandes" | Alias de estaciones (glosario: "Puerta de Atocha", "Gerona", "Lérida", "Orense", "La Coruña", "Plaza de Cataluña") |
-| E4 | A | "Gerona", "Lérida", "Orense", "La Coruña", "Plaza de Cataluña" | "No hay ninguna estación que se llame…" | El mismo glosario de alias |
-| E5 | B | "Madrid" (18), "Barcelona" (10), "Oviedo" (12) | Candidatas por orden alfabético y como mucho 10: en "Madrid" no salen ni Atocha ni Chamartín | Ordenar candidatas por importancia (LD antes que Cercanías, o por nº de trenes) |
+| E1 | A | "Cartagena", "Vallecas", "Santa Cruz", "La Hoya", "Torreblanca" | Dos estaciones con el MISMO nombre en el catálogo: `estado_estacion` devuelve candidatas y el agente pregunta "¿cuál?"; conteste lo que conteste, vuelve a ser ambiguo | Admitir el código en `estado_estacion` (`codigo` opcional) y que las candidatas lo lleven; o desempatar por `ciudad`/Cercanías · **Hecho** (2026-12-11: API `/estaciones` + `estado_estacion`) |
+| E2 | B | "Atocha" (la más preguntada), "Madrid Atocha" | 2 candidatas (Cercanías y AV): el agente pregunta siempre | Tratar los complejos (Atocha, Málaga M. Zambrano + Cercanías…) como una estación: devolver los datos de las dos juntas · **Hecho** (2026-12-11: API `/estaciones` + `estado_estacion`) |
+| E3 | A | "Puerta de Atocha" | No existe: en el catálogo es "Madrid Pta.Atocha - Almudena Grandes" | Alias de estaciones (glosario: "Puerta de Atocha", "Gerona", "Lérida", "Orense", "La Coruña", "Plaza de Cataluña") · **Hecho** (2026-12-11: API `/estaciones` + `estado_estacion`) |
+| E4 | A | "Gerona", "Lérida", "Orense", "La Coruña", "Plaza de Cataluña" | "No hay ninguna estación que se llame…" | El mismo glosario de alias · **Hecho** (2026-12-11: API `/estaciones` + `estado_estacion`) |
+| E5 | B | "Madrid" (18), "Barcelona" (10), "Oviedo" (12) | Candidatas por orden alfabético y como mucho 10: en "Madrid" no salen ni Atocha ni Chamartín | Ordenar candidatas por importancia (LD antes que Cercanías, o por nº de trenes) · **Hecho** (2026-12-11: API `/estaciones` + `estado_estacion`) |
 | E6 | B | "Delicias" | Resuelve sin avisar a Delicias (Madrid, Cercanías); quien dice "Delicias" suele querer Zaragoza-Delicias | Con un nombre exacto y otras candidatas que lo contienen, avisar ("también: Zaragoza - Delicias") |
 
 ## 2 · Trenes y herramientas

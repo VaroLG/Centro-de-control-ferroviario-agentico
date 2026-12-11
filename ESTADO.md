@@ -75,9 +75,12 @@ Paréntesis cerrado: auditoría ponytail 2026-12-09 subsanada (8 de 8 puntos, un
   una copia de la base; informe en resultados/auditoria_*.md) → docs/revision_agente_2026-12-11.md (E1-E6 estaciones,
   T1-T5 trenes; solo T1 arreglado, el resto espera decisión). Tarea 10 pasos 1-3: escenario fijo + 32 preguntas
   (pendientes de validar) + evaluar_agente.py; `espera` admite contiene_alguno/no_contiene
+- 2026-12-11 · Estaciones (E1-E5): alias en data/estaciones_alias.json (JSON: PyYAML es del extra rag) aplicados en
+  GET /estaciones?q=, con `complejo` (alias de varias: Atocha, María Zambrano) y orden por nivel_servicio;
+  estado_estacion admite `codigo` (nombres repetidos) y junta los complejos · api/alias_estaciones.py
 
 ## Estado
-- 838 tests rápidos (+1 que necesita torch: extra `rag-modelos`) + 10 `lento` en verde (2026-12-11), ruff limpio, 6 migraciones, CI con extra `rag` y `-m "not lento"`.
+- 841 tests rápidos (+1 que necesita torch: extra `rag-modelos`) + 10 `lento` en verde (2026-12-11), ruff limpio, 6 migraciones, CI con extra `rag` y `-m "not lento"`.
   Tests que necesiten Streamlit: `pytest.importorskip("streamlit")` (la CI no instala `ui`).
 - Panel y API probados con datos reales (2026-12-03/04). Corpus RAG en data/knowledge_base/; Renfe/Ouigo/Iryo solo en local.
 - Pendientes menores: núcleo "45" sin traducir; núcleo con dos nombres
@@ -96,7 +99,8 @@ Mejora posible si la hora aproximada falla mucho: /stops trae la hora REAL obser
 SIGUIENTE (bucle de revisión): tanda 2 con los arreglos de la 1 (reiniciar ccf-todo: la API carga el código al
 arrancar; esperar 20 min y `uv run python scripts/preguntar_agente.py`); Claude revisa el JSONL nuevo, los logs y
 conversaciones.db. Mejora anotada: confirmar con trip_updates de Renfe que un congelado no es una avería real.
-SIGUIENTE: decidir E1-E6 y T2-T5 de docs/revision_agente_2026-12-11.md; validar preguntas_agente.yaml y lanzar
+SIGUIENTE: T6 (trenes duplicados LD/Cercanías), T2, T3 y T4 de docs/revision_agente_2026-12-11.md (elegidos por
+Álvaro; preguntar diseño de cada uno); validar preguntas_agente.yaml y lanzar
 `uv run python scripts/evaluar_agente.py` (Tarea 10, paso 4; resumen al ADR 0012); Tarea 11. A12 de §9: falta revisarlo en el navegador (Álvaro; el chat ya responde).
 Siempre `uv sync --extra rag --extra rag-modelos --extra ui --extra agentes`.
 Fuera de la auditoría (anotado, sin hacer): `pydantic>=2.12` en pyproject (detection/modelos.py usa

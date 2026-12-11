@@ -35,7 +35,7 @@ def auditoria(script):
 def test_estaciones_resueltas_ambiguas_y_que_no_existen(auditoria):
     e = auditoria["estaciones"]
     assert e["resuelta"] == {"Ávila": "Ávila", "avila norte": "Ávila-Norte"}
-    assert e["candidatas"] == {"Madrid": ["Madrid-Chamartín", "Madrid-Puerta de Atocha"]}
+    assert e["candidatas"] == {"Madrid": ["Madrid - Atocha Cercanías", "Madrid-Chamartín", "Madrid-Puerta de Atocha"]}
     assert e["no_existe"] == ["Atlántida"]
 
 

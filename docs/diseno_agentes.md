@@ -75,7 +75,7 @@ máx. ~10 elementos, el resto resumido como "y N más") para no gastar tokens:
 |---|---|---|
 | `estado_tren(codigo)` | Última y próxima estación, retraso, hora y fuente del dato, qué dice cada fuente, últimas paradas pasadas con hora (`ya_paso_por`, LD); `nota` si el dato no es fiable o el código no circula | `GET /trenes?codigo=` → `GET /trenes/{id}` + `/recorrido` (+ `/estaciones`, una vez) |
 | `trenes_con_retraso(segmento, nucleo, minimo)` | Los más retrasados, ordenados por retraso | `GET /trenes` |
-| `estado_estacion(nombre)` | Trenes con esa próxima estación, los que ya pasaron (`ya_pasaron`, con hora de paso), incidencias y alertas que la afectan | `GET /estaciones?q=` + `GET /trenes?estacion=` + `/estaciones/{codigo}/pasados` + `/incidencias` + `/alertas` |
+| `estado_estacion(nombre \| codigo)` | Complejos (Atocha) juntos; si es ambigua, candidatas con código para volver a llamar. Trenes con esa próxima estación, los que ya pasaron (`ya_pasaron`, con hora de paso), incidencias y alertas que la afectan | `GET /estaciones?q=` + `GET /trenes?estacion=` + `/estaciones/{codigo}/pasados` + `/incidencias` + `/alertas` |
 | `alertas(activas, segmento, nucleo, tipo, severidad_min, desde, hasta)` | Alertas activas o históricas | `GET /alertas` |
 | `incidencias(segmento, nucleo)` | Avisos de Adif/Renfe, con su fuente original | `GET /incidencias` |
 | `historial_tren(codigo, desde)` | Evolución del retraso del tren | `GET /trenes/{id}/eventos` (nueva) |

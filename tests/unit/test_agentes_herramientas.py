@@ -60,7 +60,7 @@ def test_definiciones_con_nombres_y_argumentos_de_a5(herr):
     esperado = {
         "estado_tren": {"codigo"},
         "trenes_con_retraso": {"segmento", "nucleo", "minimo"},
-        "estado_estacion": {"nombre"},
+        "estado_estacion": {"nombre", "codigo"},
         "alertas": {"activas", "segmento", "nucleo", "tipo", "severidad_min", "desde", "hasta"},
         "incidencias": {"segmento", "nucleo"},
         "historial_tren": {"codigo", "desde"},
@@ -161,7 +161,7 @@ def test_estado_tren_avisa_si_el_dato_no_es_fiable(herr):
 def test_estacion_ambigua_devuelve_candidatos(herr):
     r = herr.ejecutar("estado_estacion", {"nombre": "Madrid"})
     assert r.error is None
-    assert {d["nombre"] for d in r.datos} == {"Madrid-Chamartín", "Madrid-Puerta de Atocha"}
+    assert {d["nombre"] for d in r.datos} == {"Madrid-Chamartín", "Madrid-Puerta de Atocha", "Madrid - Atocha Cercanías"}
     assert all("trenes" not in d for d in r.datos)  # candidatos para que el agente pregunte, sin trenes
 
 
@@ -181,6 +181,28 @@ def test_estacion_con_nombre_exacto_trae_trenes_incidencias_y_alertas(herr):
     ]
     assert [i["titulo"] for i in estado["incidencias"]] == ["Obras en Ávila"]  # la de Sevilla, fuera
     assert [a["titulo"] for a in estado["alertas"]] == ["Retraso en Ávila"]
+
+
+def test_estacion_complejo_junta_las_dos_de_atocha(herr):
+    # E2 (2026-12-11): "Atocha" son dos estaciones (Cercanías y Alta Velocidad) y el agente preguntaba siempre cuál.
+    (d,) = herr.ejecutar("estado_estacion", {"nombre": "Atocha"}).datos
+    assert d["estacion"]["complejo"] == "Atocha"
+    assert {e["codigo"] for e in d["estacion"]["estaciones"]} == {"60000", "18000"}
+    # Próxima parada en cualquiera de las dos: 20113 (Atocha Cercanías) y 00402 (Puerta de Atocha).
+    assert {t["codigo_tren"] for t in d["trenes"]} == {"20113", "00402"}
+    # Por Puerta de Atocha, del más reciente al más antiguo: 00403 a las 12:32 y 00400 a las 11:04 (Madrid).
+    assert [(t["codigo_tren"], t["hora_paso"]) for t in d["ya_pasaron"]] == [
+        ("00403", "2026-12-09 12:32"), ("00400", "2026-12-09 11:04"),
+    ]
+
+
+def test_estacion_con_nombre_repetido_se_elige_por_codigo(herr):
+    # E1 (2026-12-11): dos "Cartagena" en el catálogo; solo con el nombre, el agente preguntaba "¿cuál?" en bucle.
+    r = herr.ejecutar("estado_estacion", {"nombre": "Cartagena"})
+    assert {d["codigo"] for d in r.datos} == {"05951", "61307"} and "codigo" in r.nota
+    (d,) = herr.ejecutar("estado_estacion", {"codigo": "61307"}).datos
+    assert (d["estacion"]["codigo"], d["estacion"]["ciudad"]) == ("61307", "Cartagena")
+    assert herr.ejecutar("estado_estacion", {}).error  # hace falta el nombre o el código
 
 
 def test_estacion_inexistente_es_error(herr):

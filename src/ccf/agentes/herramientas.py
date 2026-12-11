@@ -19,7 +19,7 @@ from datetime import datetime
 from typing import Annotated, Any
 
 from langchain_core.tools import BaseTool, StructuredTool
-from pydantic import AfterValidator, Field, ValidationError
+from pydantic import AfterValidator, Field, ValidationError, model_validator
 from pydantic_core import to_jsonable_python
 
 from ccf.agentes.glosario import cargar_glosario, expandir_siglas
@@ -28,7 +28,7 @@ from ccf.agentes.modelos import ResultadoHerramienta
 from ccf.api.esquemas import TipoAlerta, TrenSalida
 from ccf.cliente_api import APINoDisponible, ClienteAPI, ErrorAPI
 from ccf.detection.modelos import Severidad
-from ccf.processing.modelos import ModeloDominio, Segmento
+from ccf.processing.modelos import CodigoEstacion, ModeloDominio, Segmento
 from ccf.processing.normalizacion import MADRID
 from ccf.rag.busqueda import K
 from ccf.rag.modelos import Filtros, OperadorRag, ResultadoBusqueda
@@ -91,7 +91,16 @@ class ArgsTrenesConRetraso(ModeloDominio):
 
 
 class ArgsEstadoEstacion(ModeloDominio):
-    nombre: str = Field(min_length=2, description="Nombre de la estación o de la ciudad, p. ej. 'Ávila' o 'Atocha'")
+    nombre: str | None = Field(None, min_length=2, description="Nombre de la estación o de la ciudad, p. ej. 'Ávila' o 'Atocha'")
+    codigo: CodigoEstacion | None = Field(
+        None, description="Código de 5 dígitos de una de las candidatas, cuando el nombre se repite (p. ej. 'Cartagena')"
+    )
+
+    @model_validator(mode="after")
+    def _nombre_o_codigo(self) -> ArgsEstadoEstacion:
+        if self.nombre is None and self.codigo is None:
+            raise ValueError("hace falta `nombre` o `codigo`")
+        return self
 
 
 class ArgsAlertas(ModeloDominio):
@@ -139,8 +148,9 @@ _CATALOGO: dict[str, tuple[type[ModeloDominio], str]] = {
         "pasaron por ella (`ya_pasaron`, del más reciente al más antiguo, con `hora_paso` aproximada = prevista + "
         "retraso actual; `hora_paso` vacía = tren sin recorrido, del que solo se sabe que es su última estación), "
         "e incidencias y alertas que la afectan. Para '¿cuál acaba de salir?' usa el primero de `ya_pasaron`; "
-        "`hora_del_dato` es cuándo llegó el último dato del tren, no la hora de paso. "
-        "Si el nombre es ambiguo devuelve las estaciones candidatas: pregunta al usuario cuál quiere.",
+        "`hora_del_dato` es cuándo llegó el último dato del tren, no la hora de paso. Un complejo (p. ej. 'Atocha': "
+        "Cercanías + Alta Velocidad) se devuelve junto. Si el nombre es ambiguo devuelve las estaciones candidatas con "
+        "su código: pregunta al usuario cuál quiere y vuelve a llamar con su `codigo`.",
     ),
     "alertas": (
         ArgsAlertas,
@@ -335,28 +345,49 @@ class Herramientas:
         return resultado
 
     def estado_estacion(self, args: ArgsEstadoEstacion) -> ResultadoHerramienta:
-        candidatas = self.cliente.estaciones(q=args.nombre)
-        exactas = [e for e in candidatas if normalizar(e.nombre) == normalizar(args.nombre)]
-        if not candidatas:
-            return _error("estado_estacion", f"No hay ninguna estación que se llame {args.nombre!r}.")
-        if len(candidatas) > 1 and len(exactas) != 1:
-            # Ambigua ("Madrid"): se devuelven las candidatas para que el agente pregunte cuál (A5).
-            datos = [
-                {"codigo": e.codigo, "nombre": e.nombre, "ciudad": e.ciudad, "cercanias": e.es_cercanias}
-                for e in candidatas[:MAX_ELEMENTOS]
-            ]
-            return _resultado("estado_estacion", datos, len(candidatas))
-        estacion = exactas[0] if exactas else candidatas[0]
+        if args.codigo is not None:  # el agente ya eligió entre candidatas con el mismo nombre (E1, 2026-12-11)
+            elegidas = [e for e in self.cliente.estaciones() if e.codigo == args.codigo]
+            if not elegidas:
+                return _error("estado_estacion", f"No hay ninguna estación con el código {args.codigo!r}.")
+        else:
+            candidatas = self.cliente.estaciones(q=args.nombre)  # la API ya aplica alias y ordena por importancia
+            if not candidatas:
+                return _error("estado_estacion", f"No hay ninguna estación que se llame {args.nombre!r}.")
+            exactas = [e for e in candidatas if normalizar(e.nombre) == normalizar(args.nombre)]
+            complejos = {e.complejo for e in candidatas}
+            if len(candidatas) > 1 and len(complejos) == 1 and None not in complejos:
+                elegidas = candidatas  # un complejo ("Atocha"): sus estaciones, juntas (E2, 2026-12-11)
+            elif len(candidatas) > 1 and len(exactas) != 1:
+                # Ambigua ("Madrid", o dos "Cartagena"): las candidatas, para que el agente pregunte cuál (A5).
+                datos = [
+                    {"codigo": e.codigo, "nombre": e.nombre, "ciudad": e.ciudad, "cercanias": e.es_cercanias}
+                    for e in candidatas[:MAX_ELEMENTOS]
+                ]
+                resultado = _resultado("estado_estacion", datos, len(candidatas))
+                resultado.nota = (
+                    "Varias estaciones encajan: pregunta al usuario cuál (por su nombre, su ciudad o si es de Cercanías) "
+                    "y vuelve a llamar a estado_estacion con el `codigo` de la elegida."
+                )
+                return resultado
+            else:
+                elegidas = [exactas[0] if exactas else candidatas[0]]
+        codigos = {e.codigo for e in elegidas}
 
-        trenes = self.cliente.trenes(estacion=estacion.codigo)  # trenes cuya PRÓXIMA estación es esta
-        # Y los que ya pasaron por ella, ya ordenados por la API: sin esto, "¿cuál acaba de salir de…?" no tenía datos
-        # y el modelo se enredaba razonando (2026-12-09: 1.400 tokens y la consulta pasó de 90 s).
-        pasados = self.cliente.pasados(estacion.codigo)
+        # Trenes cuya PRÓXIMA estación es una de estas (sin repetir) y los que ya pasaron, del más reciente al más
+        # antiguo (la API los ordena por estación; con un complejo hay que volver a ordenarlos juntos).
+        trenes = list({t.id: t for c in sorted(codigos) for t in self.cliente.trenes(estacion=c)}.values())
+        pasados = [p for c in sorted(codigos) for p in self.cliente.pasados(c)]
+        pasados.sort(key=lambda p: (p.hora_paso is not None, p.hora_paso or datetime.min), reverse=True)
         # La API no filtra incidencias ni alertas por estación: se filtran aquí por el código.
-        incidencias = [i for i in self.cliente.incidencias() if any(a.codigo == estacion.codigo for a in i.estaciones)]
-        alertas = [a for a in self.cliente.alertas().items if estacion.codigo in a.estaciones]
+        incidencias = [i for i in self.cliente.incidencias() if any(a.codigo in codigos for a in i.estaciones)]
+        alertas = [a for a in self.cliente.alertas().items if codigos & set(a.estaciones)]
+        if len(elegidas) == 1:
+            estacion = {"codigo": elegidas[0].codigo, "nombre": elegidas[0].nombre, "ciudad": elegidas[0].ciudad}
+        else:
+            estacion = {"complejo": elegidas[0].complejo, "ciudad": elegidas[0].ciudad,
+                        "estaciones": [{"codigo": e.codigo, "nombre": e.nombre} for e in elegidas]}
         datos = [{
-            "estacion": {"codigo": estacion.codigo, "nombre": estacion.nombre, "ciudad": estacion.ciudad},
+            "estacion": estacion,
             "trenes": [_tren(t) for t in trenes[:MAX_ELEMENTOS]],
             "trenes_total": len(trenes),
             "ya_pasaron": [{**_tren(p.tren), "hora_paso": p.hora_paso} for p in pasados[:MAX_ELEMENTOS]],

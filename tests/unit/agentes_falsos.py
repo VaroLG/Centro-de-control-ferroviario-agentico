@@ -72,6 +72,9 @@ def _poblar(motor) -> None:
              proxima_estacion_codigo="17000", proxima_estacion_nombre="Madrid-Chamartín"),
         # Cercanías congelado (posición fija, retraso que sube con el reloj): obsoleto. No debe salir como el más retrasado.
         tren("15255", segmento="cercanias", producto="Cercanías", retraso_min=379, retraso_registrado_min=379, obsoleto=True),
+        # Cercanías camino de Atocha Cercanías (retraso < 5: no cambia las cuentas de trenes_con_retraso).
+        tren("20113", segmento="cercanias", producto="Cercanías", retraso_min=3, retraso_registrado_min=3,
+             proxima_estacion_codigo="18000", proxima_estacion_nombre="Madrid - Atocha Cercanías"),
         # En el andén de Ávila: Radar da la misma estación como última y como próxima. Aún no ha pasado por ella.
         tren("301", retraso_min=1, retraso_registrado_min=1, ultima_estacion_codigo=AVILA,
              proxima_estacion_codigo=AVILA, proxima_estacion_nombre="Ávila"),
@@ -108,6 +111,12 @@ def _poblar(motor) -> None:
         Estacion(codigo=AVILA, nombre="Ávila", lat=40.66, lon=-4.68, ciudad="Ávila", es_cercanias=False),
         Estacion(codigo="37201", nombre="Ávila-Norte", lat=40.67, lon=-4.69, ciudad="Ávila", es_cercanias=False),
         Estacion(codigo="17000", nombre="Madrid-Chamartín", lat=40.47, lon=-3.68, ciudad="Madrid", es_cercanias=True),
+        # Con 60000, el complejo "Atocha" de data/estaciones_alias.json (E2, 2026-12-11).
+        Estacion(codigo="18000", nombre="Madrid - Atocha Cercanías", lat=40.41, lon=-3.69, ciudad="Madrid",
+                 es_cercanias=True),
+        # Dos estaciones con el MISMO nombre, como en el catálogo real (E1): solo se distinguen por el código.
+        Estacion(codigo="05951", nombre="Cartagena", lat=37.60, lon=-0.98, es_cercanias=False),
+        Estacion(codigo="61307", nombre="Cartagena", lat=37.61, lon=-0.98, ciudad="Cartagena", es_cercanias=False),
         Estacion(codigo="60000", nombre="Madrid-Puerta de Atocha", lat=40.41, lon=-3.69, ciudad="Madrid",
                  es_cercanias=True),
     ]
