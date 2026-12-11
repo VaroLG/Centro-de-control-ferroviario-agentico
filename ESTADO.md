@@ -80,7 +80,7 @@ Paréntesis cerrado: auditoría ponytail 2026-12-09 subsanada (8 de 8 puntos, un
   estado_estacion admite `codigo` (nombres repetidos) y junta los complejos · api/alias_estaciones.py
 
 ## Estado
-- 856 tests rápidos (+1 que necesita torch: extra `rag-modelos`) + 10 `lento` en verde (2026-12-11), ruff limpio, 6 migraciones, CI con extra `rag` y `-m "not lento"`.
+- 858 tests rápidos (+1 que necesita torch: extra `rag-modelos`) + 10 `lento` en verde (2026-12-11), ruff limpio, 6 migraciones, CI con extra `rag` y `-m "not lento"`.
   Tests que necesiten Streamlit: `pytest.importorskip("streamlit")` (la CI no instala `ui`).
 - Panel y API probados con datos reales (2026-12-03/04). Corpus RAG en data/knowledge_base/; Renfe/Ouigo/Iryo solo en local.
 - Pendientes menores: núcleo "45" sin traducir; núcleo con dos nombres
@@ -111,7 +111,9 @@ Parpadeo desaparece/aparece (15061 cada minuto, 8 trenes y 92 cierres de 08:36 a
 (10:13) ninguno en 11 min y el 15061 se cerró una sola vez. Causa no demostrada (pedir las flotas por separado);
 sin arreglo: volver a medir tras una hora de sondeo (trenes con ≥ 3 desaparece desde el arranque).
 T3 hecho (2026-12-11): estado_tren da `proximas_paradas` (3 + destino, llegada prevista + retraso actual) y, con
-`estacion`, `parada_pedida`; Cercanías sin recorrido: lo dice la nota. Falta probarlo en el chat.
+`estacion`, `parada_pedida`; Cercanías sin recorrido: lo dice la nota. Probado en el chat (00605): sin recorrido,
+lo dijo bien. Causa: 32 de 115 LD sin recorrido (/stops solo se pedía para la fecha); arreglado: se vuelve a pedir
+hasta 3 vueltas, también tras reiniciar. 5 LD con /stops fallido 3 veces sin 429 (10:07-10:41): causa sin mirar.
 SIGUIENTE: T4 (`trenes_entre`: origen A y destino
 B del tren, todas las estaciones de cada ciudad), diseño ya elegido por Álvaro; luego validar preguntas_agente.yaml y lanzar
 `uv run python scripts/evaluar_agente.py` (Tarea 10, paso 4; resumen al ADR 0012); Tarea 11. A12 de §9: falta revisarlo en el navegador (Álvaro; el chat ya responde).

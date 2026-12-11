@@ -13,7 +13,7 @@ from pathlib import Path
 
 import httpx
 import pytest
-from sqlalchemy import func, select
+from sqlalchemy import delete, func, select
 
 from ccf.ingestion.bucle import Memoria, SondeoEnMarcha, recuperar_memoria, reservar_sondeo, una_vuelta
 from ccf.ingestion.cliente import ClienteHTTP
@@ -210,8 +210,8 @@ def test_paradas_caidas_el_tren_espera(motor):
 def test_paradas_caidas_tres_vueltas_fecha_por_defecto(motor):
     """Auditoría 2026-12-09, punto 1: con /stops caído para siempre, el tren LD no puede esperar sin fin.
 
-    Tras 3 vueltas fallidas se usa el día en Madrid (como Cercanías) y /stops no se vuelve a pedir:
-    el tren aparece y deja de frenar la vuelta.
+    Tras 3 vueltas fallidas se usa el día en Madrid (como Cercanías): el tren aparece. Para el recorrido, /stops se
+    intenta 3 vueltas más y luego se deja (2026-12-11): no puede frenar todas las vueltas.
     """
     red = Red()
     caidas = {f"/api/v1/trains/{t['id']}/stops" for t in FLOTA_LD["trains"]}
@@ -236,8 +236,49 @@ def test_paradas_caidas_tres_vueltas_fecha_por_defecto(motor):
     assert fechas_ld == {dia_en_madrid(AHORA)}
 
     paradas_pedidas.clear()
+    for i in range(3, 7):
+        una_vuelta(motor, c, memoria, AHORA + timedelta(seconds=10 * i), reloj=10.0 * i)
+    # 3 intentos por el recorrido (x2: el cliente reintenta una vez cada 503) y luego nada.
+    assert len(paradas_pedidas) == 3 * 2 * len(FLOTA_LD["trains"])
+
+    caidas.clear()  # aunque /stops vuelva, ya no se insiste: el tren se queda sin recorrido
+    paradas_pedidas.clear()
+    una_vuelta(motor, c, memoria, AHORA + timedelta(seconds=70), reloj=70.0)
+    assert paradas_pedidas == []
+
+
+def test_recorrido_que_falto_se_pide_aunque_ya_haya_fecha(motor):
+    """En vivo (2026-12-11): 32 de 115 LD sin recorrido. /stops solo se pedía para la fecha; si fallaba (los 429) y
+    luego se sabía la fecha (por defecto, o de la base tras reiniciar), no se volvía a pedir y el tren se quedaba sin
+    paradas para siempre (el 00605: "no tengo su hora de llegada a Pamplona")."""
+    red = Red()
+    caidas = {f"/api/v1/trains/{t['id']}/stops" for t in FLOTA_LD["trains"]}
+
+    def paradas_a_veces(request):
+        return httpx.Response(503) if request.url.raw_path.decode() in caidas else red(request)
+
+    c = ClienteHTTP("ccf-test", transport=httpx.MockTransport(paradas_a_veces), dormir=lambda _: None)
+    memoria = Memoria()
+    for i in range(3):  # fecha por defecto
+        una_vuelta(motor, c, memoria, AHORA + timedelta(seconds=10 * i), reloj=10.0 * i)
+    caidas.clear()  # /stops vuelve
     una_vuelta(motor, c, memoria, AHORA + timedelta(seconds=30), reloj=30.0)
-    assert paradas_pedidas == []  # fecha ya fijada: no se insiste
+
+    p = tablas.paradas_recorrido.c
+    with motor.connect() as con:
+        con_recorrido = set(con.execute(select(p.tren_id).distinct()).scalars())
+    assert len(con_recorrido) == len(FLOTA_LD["trains"])
+
+
+def test_al_reiniciar_pide_el_recorrido_de_los_que_no_lo_tienen(motor):
+    una_vuelta(motor, cliente(Red()), Memoria(), AHORA, reloj=0.0)
+    sin_recorrido = FLOTA_LD["trains"][0]
+    p = tablas.paradas_recorrido.c
+    with motor.begin() as con:  # como si su /stops hubiera fallado antes de reiniciar
+        con.execute(delete(tablas.paradas_recorrido).where(p.tren_id.like(f"ld-{sin_recorrido['trainCode']}-%")))
+    red = Red()
+    una_vuelta(motor, cliente(red), recuperar_memoria(motor), AHORA + timedelta(seconds=10), reloj=0.0)
+    assert [r for r in red.pedidas if r.endswith("/stops")] == [f"/api/v1/trains/{sin_recorrido['id']}/stops"]
 
 
 def test_cercanias_quieto_20_min_con_retraso_subiendo_queda_obsoleto(motor):

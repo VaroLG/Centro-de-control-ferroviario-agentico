@@ -59,6 +59,9 @@ Se lee cuando se toca el área correspondiente (ESTADO.md solo guarda las que af
 - Radar limita `/fleet` a **10/min** por IP (además de 100/s). Pedir ld y commuter cada 10 s (12/min) dio un 429
   cada 30 s, siempre a la segunda (Cercanías), del 2026-12-10 al 11 sin que nadie lo viera. Desde entonces una sola
   petición `/fleet?type=all`. Antes de añadir peticiones a Radar, mirar sus cuotas por ruta (docs/fuentes_datos.md).
+- /stops de Radar se pedía solo para la fecha: si fallaba (429) y luego la fecha se sabía (por defecto o de la base
+  al reiniciar), el LD se quedaba sin recorrido para siempre (32 de 115 el 2026-12-11; el agente no daba la llegada
+  del 00605 a Pamplona). Desde entonces se pide también para el recorrido (`Memoria.paradas_pedidas`), 3 intentos.
 - Dos `ccf-sondeo` a la vez (uno olvidado en otra terminal + `ccf-todo`) duplican las peticiones (Radar responde 429)
   y cada uno tiene su memoria: se pisan en la base. Se ve en los segundos de `eventos_retraso.ts` (dos fases). Desde
   2026-12-11 el segundo no arranca (puerto 47811); un test que use ese puerto chocaría con un sondeo de verdad.

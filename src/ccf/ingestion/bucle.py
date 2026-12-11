@@ -24,7 +24,8 @@ Decisiones (2026-12-02)
   /stops roto para siempre no puede dejar al tren fuera del centro de control ni frenar cada vuelta.
   Cercanías y trenes solo de Trenalia: día (Madrid) en que se ven por primera vez (esquema §1).
 - Recorrido LD (2026-12-09): el mismo /stops trae las paradas en orden; se guardan (paradas_recorrido) en la
-  vuelta en que se conoce la fecha, solo con horas previstas. Si una parada no valida, el tren entra sin
+  vuelta en que se conoce la fecha, solo con horas previstas. Si esa vez /stops falló (o tras reiniciar), se vuelve
+  a pedir para el recorrido hasta FALLOS_PARADAS_MAX vueltas (2026-12-11: 32 de 115 LD se habían quedado sin él). Si una parada no valida, el tren entra sin
   recorrido (log `recorrido_descartado`): un hueco en el orden engañaría a "ya ha pasado por X".
 - Memoria entre vueltas: caché de fechas y último tren de Radar en memoria; al arrancar, las fechas
   se recuperan de los trenes guardados (el "último Radar" se pierde: una vuelta sin respaldo completo).
@@ -159,6 +160,10 @@ class Memoria:
     respuestas: dict[str, Respuesta] = field(default_factory=dict)  # endpoint -> última respuesta
     fechas: dict[tuple[str, str], date] = field(default_factory=dict)  # (origen, código) -> fecha_salida
     fallos_paradas: dict[tuple[str, str], int] = field(default_factory=dict)  # (segmento, código) -> vueltas
+    # Recorrido (2026-12-11): LD cuyo /stops ya dio paradas, y fallos de los que aún no. Sin esto, un /stops fallido
+    # (los 429) o un reinicio dejaban al tren sin recorrido para siempre: solo se pedía para saber la fecha.
+    paradas_pedidas: set[tuple[str, str]] = field(default_factory=set)  # (segmento, código)
+    fallos_recorrido: dict[tuple[str, str], int] = field(default_factory=dict)  # (segmento, código) -> vueltas
     ultimo_radar: dict[str, Tren] = field(default_factory=dict)  # id -> último Tren visto en Radar
     quietos: dict[str, Quietud] = field(default_factory=dict)  # id -> desde cuándo no se mueve (Cercanías)
     estaciones: list[Estacion] = field(default_factory=list)
@@ -191,11 +196,14 @@ class Resumen:
 
 
 def recuperar_memoria(motor: Engine) -> Memoria:
-    """Al arrancar: fechas de los trenes guardados (sus ids no deben cambiar) y catálogo de estaciones."""
+    """Al arrancar: fechas de los trenes guardados (sus ids no deben cambiar), quién tiene ya recorrido y catálogo."""
     memoria = Memoria()
     with motor.connect() as con:
+        con_recorrido = set(con.execute(select(tablas.paradas_recorrido.c.tren_id).distinct()).scalars())
         for t in leer_trenes(con).values():
             memoria.fechas[(t.segmento, t.codigo_tren)] = t.fecha_salida
+            if t.id in con_recorrido:  # los que no lo tienen lo vuelven a pedir (hasta FALLOS_PARADAS_MAX vueltas)
+                memoria.paradas_pedidas.add((t.segmento, t.codigo_tren))
         memoria.estaciones = [de_fila(Estacion, f) for f in con.execute(select(tablas.estaciones))]
         memoria.referencias = leer_referencias(con)
     return memoria
@@ -232,7 +240,17 @@ def _fecha_radar(
     clave = (segmento, t.train_code)
     paradas = None
     if clave in memoria.fechas:
-        return memoria.fechas[clave], None
+        fecha = memoria.fechas[clave]
+        # Fecha ya sabida, pero sin recorrido: /stops otra vez, hasta FALLOS_PARADAS_MAX vueltas (2026-12-11).
+        if segmento != "ld" or clave in memoria.paradas_pedidas:
+            return fecha, None
+        if memoria.fallos_recorrido.get(clave, 0) >= FALLOS_PARADAS_MAX:
+            return fecha, None  # shortcut: /stops roto para este tren; se queda sin recorrido mientras circule
+        r = fuentes.paradas_radar(cliente, t.id)
+        if r.ok and r.datos.detail.stops:
+            return fecha, r.datos
+        memoria.fallos_recorrido[clave] = memoria.fallos_recorrido.get(clave, 0) + 1
+        return fecha, None
     if segmento == "ld":
         r = fuentes.paradas_radar(cliente, t.id)
         try:  # petición fallida, sin paradas o ninguna con hora de salida: los tres cuentan como fallo
@@ -321,6 +339,8 @@ def una_vuelta(motor: Engine, cliente: ClienteHTTP, memoria: Memoria, ahora: dat
             observacion_desde_radar(t, tren_id=tren.id, ts_fuente=flota.updated_at, ts_ingesta=ahora)
         )
         if paradas is not None:
+            # Pedidas con éxito: no se vuelven a pedir aunque el recorrido se descarte (no cambiaría a la próxima).
+            memoria.paradas_pedidas.add((tren.segmento, tren.codigo_tren))
             try:
                 recorridos += recorrido_desde_paradas(paradas, tren_id=tren.id)
             except ValueError:  # incluye ValidationError: sin recorrido, pero el tren se queda
@@ -492,6 +512,8 @@ def una_vuelta(motor: Engine, cliente: ClienteHTTP, memoria: Memoria, ahora: dat
     memoria.fechas = {
         k: v for k, v in memoria.fechas.items() if k in vivos or (k[0] == "trenalia" and k[1] in codigos_vivos)
     }
+    memoria.paradas_pedidas &= vivos
+    memoria.fallos_recorrido = {k: v for k, v in memoria.fallos_recorrido.items() if k in vivos}
     resumen.trenes, resumen.eventos, resumen.borrados = (
         len(plan.trenes),
         len(plan.eventos),
