@@ -126,6 +126,11 @@ class ArgsHistorialTren(ModeloDominio):
     desde: HoraMadrid | None = Field(None, description="Solo eventos desde esta hora (ISO 8601)")
 
 
+class ArgsTrenesEntre(ModeloDominio):
+    origen: str = Field(description="Ciudad o estación de salida del tren, p. ej. 'Madrid' o 'Chamartín'")
+    destino: str = Field(description="Ciudad o estación de destino final del tren, p. ej. 'Barcelona'")
+
+
 class ArgsBuscarProcedimientos(ModeloDominio):
     pregunta: str = Field(min_length=1, description="Pregunta autocontenida sobre normativa o condiciones de viaje")
     operador: OperadorRag | None = Field(None, description="Operador con el que viaja el usuario, si lo ha dicho")
@@ -174,6 +179,12 @@ _CATALOGO: dict[str, tuple[type[ModeloDominio], str]] = {
         ArgsBuscarProcedimientos,
         "Busca en la normativa ferroviaria y en las condiciones de viaje de los operadores. Devuelve fragmentos "
         "con su cita, o un rechazo si no hay información fiable. Úsala como mucho una vez por pregunta.",
+    ),
+    "trenes_entre": (
+        ArgsTrenesEntre,
+        "Trenes que circulan AHORA con salida en `origen` y destino final en `destino` (ciudad = todas sus "
+        "estaciones; estación = solo esa). No es el horario: los que aún no han salido no aparecen, ni los que solo "
+        "paran en `destino` y siguen más allá.",
     ),
 }
 NOMBRES: tuple[str, ...] = tuple(_CATALOGO)
@@ -228,7 +239,7 @@ def _error(herramienta: str, mensaje: str) -> ResultadoHerramienta:
 
 
 class Herramientas:
-    """Las 7 herramientas, con sus dependencias inyectadas (en los tests: TestClient, buscador falso, reloj fijo).
+    """Las 8 herramientas, con sus dependencias inyectadas (en los tests: TestClient, buscador falso, reloj fijo).
 
     `buscar` tiene la firma de `ccf.rag.busqueda.buscar`; `ahora` da la hora actual (para el "hoy" de
     `historial_tren`); `glosario` = None carga data/knowledge_base/siglas.yaml.
@@ -468,6 +479,37 @@ class Herramientas:
             fuente=reciente.fuente_original if reciente else None,
             hora=reciente.ts_ingesta if reciente else None,
         )
+
+    def trenes_entre(self, args: ArgsTrenesEntre) -> ResultadoHerramienta:
+        # T4 (2026-12-11): "¿qué trenes van de Madrid a Barcelona?" no tenía herramienta. Decidido por Álvaro: solo
+        # origen y destino FINAL del tren (no los que pasan), y una ciudad cuenta con todas sus estaciones.
+        codigos = {}
+        for lado, texto in (("origen", args.origen), ("destino", args.destino)):
+            codigos[lado] = self._codigos_de(texto)
+            if not codigos[lado]:
+                return _error("trenes_entre", f"No hay ninguna ciudad ni estación que se llame {texto!r}.")
+        # shortcut: filtra en la herramienta los ~500 trenes de /trenes; si crecen mucho, filtro origen/destino en la API.
+        trenes = [
+            t for t in self.cliente.trenes()
+            if t.origen_codigo in codigos["origen"] and t.destino_codigo in codigos["destino"]
+        ]
+        datos = [_tren(t) for t in trenes[:MAX_ELEMENTOS]]
+        resultado = self._con_lo_mas_reciente("trenes_entre", datos, len(trenes), trenes)
+        nota = (
+            f"Trenes que circulan ahora con salida en {args.origen} y destino final en {args.destino}: no es el "
+            "horario del día (los que aún no han salido no salen) ni cuenta los que paran allí pero siguen más allá"
+        )
+        if no_fiables := sum(t.obsoleto for t in trenes):
+            nota += f". {no_fiables} con dato no fiable (posición congelada o sin actualizar)"
+        resultado.nota = nota + "."
+        return resultado
+
+    def _codigos_de(self, texto: str) -> set[str]:
+        """Estaciones de `texto`: todas las de la ciudad si es una ciudad ("Madrid"); si no, las que se llaman así
+        (la API aplica alias y complejos: "Puerta de Atocha", "Atocha")."""
+        candidatas = self.cliente.estaciones(q=texto)  # `q` busca en nombre y ciudad
+        de_la_ciudad = [e for e in candidatas if e.ciudad and normalizar(e.ciudad) == normalizar(texto)]
+        return {e.codigo for e in de_la_ciudad or candidatas}
 
     def historial_tren(self, args: ArgsHistorialTren) -> ResultadoHerramienta:
         ids = [t.id for t in self.cliente.trenes(codigo=args.codigo)]

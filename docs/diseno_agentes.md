@@ -79,6 +79,7 @@ máx. ~10 elementos, el resto resumido como "y N más") para no gastar tokens:
 | `alertas(activas, segmento, nucleo, tipo, severidad_min, desde, hasta)` | Alertas activas o históricas | `GET /alertas` |
 | `incidencias(segmento, nucleo)` | Avisos de Adif/Renfe, con su fuente original | `GET /incidencias` |
 | `historial_tren(codigo, desde)` | Evolución del retraso del tren | `GET /trenes/{id}/eventos` (nueva) |
+| `trenes_entre(origen, destino)` | Trenes que circulan ahora con salida en `origen` y destino final en `destino` (ciudad = todas sus estaciones; estación concreta o alias = solo esa); `nota`: no es el horario ni cuenta los que siguen más allá (T4, 2026-12-11) | `GET /estaciones?q=` (x2) → `GET /trenes`, filtrado en la herramienta |
 | `buscar_procedimientos(pregunta, operador, solo_vigentes)` | Fragmentos con cita, o rechazo explicado | `buscar()` |
 
 Cambios en la API [C]: filtros `codigo` y `estacion` (próxima estación) en `GET /trenes`; ruta

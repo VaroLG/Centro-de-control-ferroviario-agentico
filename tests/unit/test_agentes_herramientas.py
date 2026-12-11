@@ -65,9 +65,10 @@ def test_definiciones_con_nombres_y_argumentos_de_a5(herr):
         "incidencias": {"segmento", "nucleo"},
         "historial_tren": {"codigo", "desde"},
         "buscar_procedimientos": {"pregunta", "operador", "solo_vigentes"},
+        "trenes_entre": {"origen", "destino"},  # T4 (2026-12-11)
     }
     definiciones = herr.definiciones()
-    assert set(NOMBRES) == set(esperado) and len(NOMBRES) == 7
+    assert set(NOMBRES) == set(esperado) and len(NOMBRES) == 8
     assert {t.name: set(t.args) for t in definiciones} == esperado
     assert all(t.description for t in definiciones)  # el LLM elige la herramienta por su descripción
 
@@ -167,6 +168,27 @@ def test_estado_tren_por_una_parada_concreta(herr):
 def test_estado_tren_por_parada_sin_recorrido_lo_dice(herr):
     r = herr.ejecutar("estado_tren", {"codigo": "622", "estacion": "Ávila"})  # sin recorrido (como Cercanías)
     assert [d["parada_pedida"] for d in r.datos] == [None, None] and "no tiene recorrido" in r.nota
+
+
+def test_trenes_entre_dos_ciudades_cuenta_todas_sus_estaciones(herr):
+    """T4 (2026-12-11): "¿qué trenes van de Madrid a Pamplona?" no tenía herramienta: el agente improvisaba con
+    estado_estacion. Madrid = todas sus estaciones (el 00605 sale de Puerta de Atocha)."""
+    r = herr.ejecutar("trenes_entre", {"origen": "Madrid", "destino": "Pamplona"})
+    assert r.error is None and [d["codigo_tren"] for d in r.datos] == ["00605"]
+    assert "circulan ahora" in r.nota and "siguen más allá" in r.nota  # no es el horario ni cuenta los de paso
+
+
+def test_trenes_entre_una_estacion_concreta_solo_esa(herr):
+    # "Puerta de Atocha" es un alias de 60000 (E3): de ahí sale el 00605; de Chamartín, ninguno a Pamplona.
+    r = herr.ejecutar("trenes_entre", {"origen": "Puerta de Atocha", "destino": "Pamplona"})
+    assert [d["codigo_tren"] for d in r.datos] == ["00605"]
+    r = herr.ejecutar("trenes_entre", {"origen": "Chamartín", "destino": "Pamplona"})
+    assert r.error is None and r.datos == [] and r.total == 0
+
+
+def test_trenes_entre_lugar_desconocido_es_error(herr):
+    r = herr.ejecutar("trenes_entre", {"origen": "Narnia", "destino": "Pamplona"})
+    assert r.datos == [] and "Narnia" in r.error
 
 
 def test_estado_tren_sin_recorrido_no_inventa_paradas(herr):
