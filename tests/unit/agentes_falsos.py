@@ -88,6 +88,10 @@ def _poblar(motor) -> None:
              ultima_estacion_codigo="17000", proxima_estacion_codigo="60000", proxima_estacion_nombre="Madrid-Puerta de Atocha", destino_nombre="Madrid"),
         tren("00403", retraso_min=2, retraso_registrado_min=2, proxima_estacion_codigo=AVILA, proxima_estacion_nombre="Ávila",
              destino_nombre="Ávila"),
+        # Madrid → Pamplona con 6 paradas, camino de la 2.ª (Guadalajara): 5 por delante, para T3 (2026-12-11).
+        tren("00605", retraso_min=3, retraso_registrado_min=3, ultima_estacion_codigo="60000",
+             proxima_estacion_codigo="70200", proxima_estacion_nombre="Guadalajara", destino_codigo="80100",
+             destino_nombre="Pamplona/Iruña"),
     ]
 
     def recorrido(codigo: str, *paradas: tuple[str, str, datetime | None, datetime | None]) -> list[ParadaRecorrido]:
@@ -106,6 +110,10 @@ def _poblar(motor) -> None:
         *recorrido("00402", (AVILA, "Ávila", None, a_las(9, 0)), ("17000", "Madrid-Chamartín", a_las(10, 30), a_las(10, 32)),
                    ("60000", "Madrid-Puerta de Atocha", a_las(10, 45), None)),
         *recorrido("00403", ("60000", "Madrid-Puerta de Atocha", None, a_las(11, 30)), (AVILA, "Ávila", a_las(12, 50), None)),
+        *recorrido("00605", ("60000", "Madrid-Puerta de Atocha", None, a_las(8, 0)),
+                   ("70200", "Guadalajara", a_las(8, 30), a_las(8, 31)), ("70600", "Calatayud", a_las(9, 20), a_las(9, 22)),
+                   ("71801", "Zaragoza-Delicias", a_las(10, 0), a_las(10, 5)), ("80001", "Tudela de Navarra", a_las(10, 50),
+                   a_las(10, 52)), ("80100", "Pamplona/Iruña", a_las(11, 40), None)),
     ]
     estaciones = [
         Estacion(codigo=AVILA, nombre="Ávila", lat=40.66, lon=-4.68, ciudad="Ávila", es_cercanias=False),
@@ -117,6 +125,7 @@ def _poblar(motor) -> None:
         # Dos estaciones con el MISMO nombre, como en el catálogo real (E1): solo se distinguen por el código.
         Estacion(codigo="05951", nombre="Cartagena", lat=37.60, lon=-0.98, es_cercanias=False),
         Estacion(codigo="61307", nombre="Cartagena", lat=37.61, lon=-0.98, ciudad="Cartagena", es_cercanias=False),
+        Estacion(codigo="80100", nombre="Pamplona/Iruña", lat=42.83, lon=-1.66, ciudad="Pamplona", es_cercanias=False),
         Estacion(codigo="60000", nombre="Madrid-Puerta de Atocha", lat=40.41, lon=-3.69, ciudad="Madrid",
                  es_cercanias=True),
     ]

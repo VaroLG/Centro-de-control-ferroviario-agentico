@@ -15,7 +15,7 @@ from __future__ import annotations
 
 import logging
 from collections.abc import Callable
-from datetime import datetime
+from datetime import datetime, timedelta
 from typing import Annotated, Any
 
 from langchain_core.tools import BaseTool, StructuredTool
@@ -82,6 +82,9 @@ _NUCLEO = "Núcleo de Cercanías por su número, p. ej. '10' (Madrid) o '50' (Ba
 
 class ArgsEstadoTren(ModeloDominio):
     codigo: str = Field(description="Código comercial del tren, p. ej. '622' o '00622'")
+    estacion: str | None = Field(
+        None, description="Una parada por la que se pregunta (\"¿a qué hora llega a Pamplona?\"), si la pregunta la nombra"
+    )
 
 
 class ArgsTrenesConRetraso(ModeloDominio):
@@ -135,8 +138,10 @@ _CATALOGO: dict[str, tuple[type[ModeloDominio], str]] = {
         ArgsEstadoTren,
         "Estado actual de un tren por su código: posición, retraso, próxima estación, hora y fuente del dato, "
         "qué dice cada fuente y por qué estaciones ha pasado ya (`ya_paso_por`: las últimas, en orden, con su hora "
-        "de paso aproximada = prevista + retraso actual; vacío en Cercanías, que no tiene recorrido). Si el código "
-        "circula en varias fechas (salió ayer y sale hoy), devuelve todas.",
+        "de paso aproximada = prevista + retraso actual; vacío en Cercanías, que no tiene recorrido) y sus próximas "
+        "paradas (`proximas_paradas`: las 3 siguientes y el destino, con la llegada estimada). Con `estacion`, "
+        "`parada_pedida`: si ya pasó por ella y a qué hora (o a qué hora llegará). Si el código circula en varias "
+        "fechas (salió ayer y sale hoy), devuelve todas.",
     ),
     "trenes_con_retraso": (
         ArgsTrenesConRetraso,
@@ -192,6 +197,13 @@ def _tren(t: TrenSalida) -> dict[str, Any]:
         "hora_del_dato": t.ts_ingesta,  # cuándo llegó el dato, NO cuándo pasó por una estación (eso es hora_paso)
         "fuente": t.fuente,
     }
+
+
+def _llegada_aprox(parada: Any, retraso_min: int | None) -> datetime | None:
+    """Llegada prevista (salida si no la hay: origen) + retraso actual. Como recorrido._hora_aprox, pero para lo que
+    está por delante se pregunta la llegada ("¿a qué hora llega a Pamplona?"), no la salida."""
+    prevista = parada.llegada_prevista or parada.salida_prevista
+    return prevista + timedelta(minutes=retraso_min or 0) if prevista else None
 
 
 def _recortar(texto: str) -> str:
@@ -289,6 +301,8 @@ class Herramientas:
             if detalle is None or recorrido is None:  # dejó de circular entre las llamadas
                 continue
             pasadas = [p for p in recorrido if p.pasada]
+            proximas = [p for p in recorrido if not p.pasada]
+            retraso = detalle.retraso_min
             datos.append({
                 **_tren(detalle),
                 "segmento": detalle.segmento,
@@ -305,7 +319,28 @@ class Herramientas:
                 # Las últimas MAX_ELEMENTOS, en orden de paso (A5): lo próximo ya va en proxima_estacion.
                 "ya_paso_por": [{"estacion": p.estacion_nombre, "hora_paso": p.hora_aprox} for p in pasadas[-MAX_ELEMENTOS:]],
                 "ya_paso_por_total": len(pasadas),
+                # T3 (2026-12-11): "¿a qué hora llega a Pamplona?" no tenía respuesta. Las 3 siguientes + el destino.
+                "proximas_paradas": [
+                    {"estacion": p.estacion_nombre, "llegada_aprox": _llegada_aprox(p, retraso)}
+                    for p in proximas[:3] + proximas[3:][-1:]
+                ],
+                "proximas_paradas_total": len(proximas),
             })
+            if args.estacion is not None:
+                pedida = self._parada_pedida(recorrido, args.estacion)
+                datos[-1]["parada_pedida"] = pedida and {
+                    "estacion": pedida.estacion_nombre,
+                    "ya_paso": pedida.pasada,
+                    # Ya pasó: hora de paso (salida); por delante: la de llegada, la que se pregunta.
+                    "hora": pedida.hora_aprox if pedida.pasada else _llegada_aprox(pedida, retraso),
+                }
+                if pedida is None:
+                    notas.append(
+                        f"El tren {detalle.codigo_tren} no tiene recorrido guardado (Cercanías o tren solo de Trenalia): "
+                        f"de sus paradas solo se sabe la próxima, no si pasa por {args.estacion} ni a qué hora"
+                        if not recorrido
+                        else f"Según su recorrido, el tren {detalle.codigo_tren} no para en {args.estacion}"
+                    )
             if detalle.obsoleto:  # sin esta nota, el 75530 salía como "lleva 7 min de retraso" (2026-12-11)
                 notas.append(
                     f"El tren {detalle.codigo_tren} del {detalle.fecha_salida} tiene dato no fiable (posición congelada o "
@@ -318,8 +353,18 @@ class Herramientas:
                 "(historial_tren lo sabría) o que el código no exista"
             )
         resultado = self._con_lo_mas_reciente("estado_tren", datos, len(trenes), trenes)
-        resultado.nota = ". ".join(notas) + "." if notas else None
+        # dict.fromkeys: sin repetir la misma nota por cada fecha del tren (el orden se conserva).
+        resultado.nota = ". ".join(dict.fromkeys(notas)) + "." if notas else None
         return resultado
+
+    def _parada_pedida(self, recorrido: list, nombre: str):
+        """La parada del recorrido que se llama `nombre`: por los códigos del catálogo (la API aplica alias y
+        complejos: "Atocha") o, si el catálogo no la tiene, porque su nombre en el recorrido lo contiene."""
+        codigos = {e.codigo for e in self.cliente.estaciones(q=nombre)}
+        buscado = normalizar(nombre)
+        return next(
+            (p for p in recorrido if p.estacion_codigo in codigos or buscado in normalizar(p.estacion_nombre)), None
+        )
 
     def trenes_con_retraso(self, args: ArgsTrenesConRetraso) -> ResultadoHerramienta:
         # retraso_min filtra "al menos N" en la API y deja fuera los de retraso desconocido (None).

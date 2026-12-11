@@ -73,7 +73,7 @@ máx. ~10 elementos, el resto resumido como "y N más") para no gastar tokens:
 
 | Herramienta | Qué devuelve | Origen |
 |---|---|---|
-| `estado_tren(codigo)` | Última y próxima estación, retraso, hora y fuente del dato, qué dice cada fuente, últimas paradas pasadas con hora (`ya_paso_por`, LD); `nota` si el dato no es fiable o el código no circula | `GET /trenes?codigo=` → `GET /trenes/{id}` + `/recorrido` (+ `/estaciones`, una vez) |
+| `estado_tren(codigo, estacion?)` | Última y próxima estación, retraso, hora y fuente del dato, qué dice cada fuente, últimas paradas pasadas con hora (`ya_paso_por`, LD), las 3 próximas + destino con llegada estimada (`proximas_paradas`, LD) y, con `estacion`, `parada_pedida` (si ya pasó y a qué hora); `nota` si el dato no es fiable, el código no circula, no para en esa estación o no hay recorrido | `GET /trenes?codigo=` → `GET /trenes/{id}` + `/recorrido` (+ `/estaciones`, una vez) |
 | `trenes_con_retraso(segmento, nucleo, minimo)` | Los más retrasados, ordenados por retraso | `GET /trenes` |
 | `estado_estacion(nombre \| codigo)` | Complejos (Atocha) juntos; si es ambigua, candidatas con código para volver a llamar. Trenes con esa próxima estación, los que ya pasaron (`ya_pasaron`, con hora de paso), incidencias y alertas que la afectan | `GET /estaciones?q=` + `GET /trenes?estacion=` + `/estaciones/{codigo}/pasados` + `/incidencias` + `/alertas` |
 | `alertas(activas, segmento, nucleo, tipo, severidad_min, desde, hasta)` | Alertas activas o históricas | `GET /alertas` |

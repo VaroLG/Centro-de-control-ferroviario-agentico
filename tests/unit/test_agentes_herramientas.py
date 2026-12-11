@@ -58,7 +58,7 @@ def herr_sin_api(buscador):
 
 def test_definiciones_con_nombres_y_argumentos_de_a5(herr):
     esperado = {
-        "estado_tren": {"codigo"},
+        "estado_tren": {"codigo", "estacion"},
         "trenes_con_retraso": {"segmento", "nucleo", "minimo"},
         "estado_estacion": {"nombre", "codigo"},
         "alertas": {"activas", "segmento", "nucleo", "tipo", "severidad_min", "desde", "hasta"},
@@ -139,9 +139,40 @@ def test_estado_tren_dice_por_donde_ha_pasado_y_a_que_hora(herr):
     assert datos["hora_del_dato"] == "2026-12-09 13:00"  # T0 = 12:00 UTC
 
 
+def test_estado_tren_da_las_tres_proximas_paradas_y_el_destino(herr):
+    """T3 (2026-12-11): "¿a qué hora llega el 605 a Pamplona?" no tenía respuesta: solo se daba la próxima parada.
+    Por delante: Guadalajara, Calatayud, Zaragoza, Tudela y Pamplona → las 3 primeras + el destino, con la LLEGADA
+    estimada (prevista + retraso actual, 3 min) en hora de Madrid."""
+    (datos,) = herr.ejecutar("estado_tren", {"codigo": "605"}).datos
+    assert [(p["estacion"], p["llegada_aprox"]) for p in datos["proximas_paradas"]] == [
+        ("Guadalajara", "2026-12-09 09:33"), ("Calatayud", "2026-12-09 10:23"),
+        ("Zaragoza-Delicias", "2026-12-09 11:03"), ("Pamplona/Iruña", "2026-12-09 12:43"),
+    ]
+    assert datos["proximas_paradas_total"] == 5  # Tudela no sale, pero se sabe que hay más
+
+
+def test_estado_tren_por_una_parada_concreta(herr):
+    """Con `estacion`, la parada pedida aunque no esté entre las mostradas: por nombre del catálogo (con alias) o
+    por el nombre de la parada en el recorrido."""
+    r = herr.ejecutar("estado_tren", {"codigo": "605", "estacion": "Tudela"})  # no está en el catálogo
+    assert r.datos[0]["parada_pedida"] == {"estacion": "Tudela de Navarra", "ya_paso": False,
+                                           "hora": "2026-12-09 11:53"}
+    r = herr.ejecutar("estado_tren", {"codigo": "605", "estacion": "Madrid"})  # ya pasó: hora de paso (salida)
+    assert r.datos[0]["parada_pedida"] == {"estacion": "Madrid-Puerta de Atocha", "ya_paso": True,
+                                           "hora": "2026-12-09 09:03"}
+    r = herr.ejecutar("estado_tren", {"codigo": "605", "estacion": "Sevilla"})
+    assert r.datos[0]["parada_pedida"] is None and "no para en Sevilla" in r.nota
+
+
+def test_estado_tren_por_parada_sin_recorrido_lo_dice(herr):
+    r = herr.ejecutar("estado_tren", {"codigo": "622", "estacion": "Ávila"})  # sin recorrido (como Cercanías)
+    assert [d["parada_pedida"] for d in r.datos] == [None, None] and "no tiene recorrido" in r.nota
+
+
 def test_estado_tren_sin_recorrido_no_inventa_paradas(herr):
     r = herr.ejecutar("estado_tren", {"codigo": "622"})  # el 00622 no tiene recorrido (circula dos días)
     assert r.total == 2 and all(d["ya_paso_por"] == [] and d["ya_paso_por_total"] == 0 for d in r.datos)
+    assert all(d["proximas_paradas"] == [] for d in r.datos)
 
 
 def test_estado_tren_desconocido_no_es_error(herr):
@@ -190,9 +221,9 @@ def test_estacion_complejo_junta_las_dos_de_atocha(herr):
     assert {e["codigo"] for e in d["estacion"]["estaciones"]} == {"60000", "18000"}
     # Próxima parada en cualquiera de las dos: 20113 (Atocha Cercanías) y 00402 (Puerta de Atocha).
     assert {t["codigo_tren"] for t in d["trenes"]} == {"20113", "00402"}
-    # Por Puerta de Atocha, del más reciente al más antiguo: 00403 a las 12:32 y 00400 a las 11:04 (Madrid).
+    # Por Puerta de Atocha, del más reciente al más antiguo: 00403 a las 12:32, 00400 a las 11:04 y 00605 a las 09:03.
     assert [(t["codigo_tren"], t["hora_paso"]) for t in d["ya_pasaron"]] == [
-        ("00403", "2026-12-09 12:32"), ("00400", "2026-12-09 11:04"),
+        ("00403", "2026-12-09 12:32"), ("00400", "2026-12-09 11:04"), ("00605", "2026-12-09 09:03"),
     ]
 
 
