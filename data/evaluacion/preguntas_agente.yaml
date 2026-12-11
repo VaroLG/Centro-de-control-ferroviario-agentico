@@ -62,6 +62,11 @@ preguntas:
     categoria: datos
     turnos: ["¿De dónde sale y a dónde va el tren 3141?"]
     espera: {rechazada: false, herramientas: [estado_tren], contiene_alguno: ["Sevilla"]}
+  - id: A-D13
+    categoria: datos
+    # 2026-12-11: la clasificó "fuera" (el ámbito datos no hablaba de trenes entre ciudades). T4: trenes_entre.
+    turnos: ["¿Qué trenes van de Madrid a Barcelona?"]
+    espera: {rechazada: false, herramientas: [trenes_entre], contiene_alguno: ["4040"]}
 
   # ---------------------------------------------------------------- DOCUMENTOS (de preguntas_rag.yaml)
   - id: A-R01

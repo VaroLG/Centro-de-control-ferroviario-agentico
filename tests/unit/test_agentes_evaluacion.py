@@ -132,6 +132,7 @@ LLAMADA_CORRECTA = {
     "A-D08": ("estado_estacion", {"nombre": "Ávila"}), "A-D09": ("alertas", {"activas": True}),
     "A-D10": ("historial_tren", {"codigo": "999"}), "A-D11": ("estado_estacion", {"nombre": "Atocha"}),
     "A-D12": ("estado_tren", {"codigo": "3141"}), "A-N01": ("estado_estacion", {"nombre": "Atocha Cercanías"}),
+    "A-D13": ("trenes_entre", {"origen": "Madrid", "destino": "Barcelona"}),
 }
 
 

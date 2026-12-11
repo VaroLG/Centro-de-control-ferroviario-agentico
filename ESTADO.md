@@ -115,7 +115,9 @@ T3 hecho (2026-12-11): estado_tren da `proximas_paradas` (3 + destino, llegada p
 lo dijo bien. Causa: 32 de 115 LD sin recorrido (/stops solo se pedía para la fecha); arreglado: se vuelve a pedir
 hasta 3 vueltas, también tras reiniciar. 5 LD con /stops fallido 3 veces sin 429 (10:07-10:41): causa sin mirar.
 T4 hecho (2026-12-11): herramienta `trenes_entre(origen, destino)` (8.ª): circulando ahora, origen y destino final,
-ciudad = todas sus estaciones. Falta probarla en el chat; "el AVE de las 10" (hora de salida) sigue sin respuesta.
+ciudad = todas sus estaciones. "el AVE de las 10" (hora de salida) sigue sin respuesta. En el chat, "¿qué trenes van
+de Madrid a Barcelona?" salió como fuera de tema (entender): el ámbito datos y el mensaje de ayuda ya lo incluyen;
+pregunta A-D13 en preguntas_agente.yaml (33). Falta volver a probarlo en el chat.
 SIGUIENTE: validar preguntas_agente.yaml y lanzar
 `uv run python scripts/evaluar_agente.py` (Tarea 10, paso 4; resumen al ADR 0012); Tarea 11. A12 de §9: falta revisarlo en el navegador (Álvaro; el chat ya responde).
 Siempre `uv sync --extra rag --extra rag-modelos --extra ui --extra agentes`.

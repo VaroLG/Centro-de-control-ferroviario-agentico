@@ -49,6 +49,9 @@ Se lee cuando se toca el área correspondiente (ESTADO.md solo guarda las que af
   checkpoint guarda `tiempos` por nodo y `tokens` acumulados.
 - `hora_del_dato` (ts_ingesta) no es la hora de paso por una estación: el modelo la usaba para ordenar "el último".
 - Radar da última = próxima estación cuando el tren está en el andén: aún no ha pasado por ella.
+- Una herramienta nueva no basta: `entender` clasifica antes y lo que su lista de ámbitos no nombra va a "fuera"
+  ("¿qué trenes van de Madrid a Barcelona?", 2026-12-11). Al añadir una herramienta, ampliar el ámbito en
+  prompts.entender, el mensaje de "ayuda" y una pregunta en preguntas_agente.yaml.
 - Redactar NO ve las descripciones de las herramientas (solo las ve planificar, por bind_tools): lo que deba saber
   para leer un resultado va en `ResultadoHerramienta.nota`. Sin ella, ante "(y 434 más)" dudó del máximo (2026-12-10).
 - Radar da trenes "congelados" (sobre todo Cercanías): misma posición durante horas y retraso que sube al ritmo del

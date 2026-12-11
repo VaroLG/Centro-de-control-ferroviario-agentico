@@ -36,7 +36,8 @@ Fecha y hora actual: {_fecha(ahora)}.
 
 Rellena Comprension:
 - ambito:
-  · datos: estado de trenes o estaciones, retrasos, alertas, incidencias.
+  · datos: estado de trenes o estaciones, retrasos, alertas, incidencias, qué trenes circulan entre dos ciudades o
+    estaciones ("¿qué trenes van de Madrid a Barcelona?") o a qué hora llega un tren a una parada.
   · documentos: normativa ferroviaria, reglamentos, derechos del viajero, condiciones de Renfe, Ouigo o Iryo.
   · mixta: las dos cosas a la vez (p. ej. "mi tren va con retraso, ¿qué me devuelven?").
   · ayuda: saludos, agradecimientos o "¿qué sabes hacer?".

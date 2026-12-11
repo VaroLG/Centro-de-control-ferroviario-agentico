@@ -79,8 +79,8 @@ MENSAJES: dict[str, str] = {
         "alertas e incidencias, y lo que dicen los reglamentos y las condiciones de viaje de Renfe, Ouigo e Iryo."
     ),
     "ayuda": (
-        "Soy el asistente del centro de control ferroviario. Puedo decirte cómo va un tren (por su número), qué "
-        "trenes llegan a una estación, qué alertas e incidencias hay activas o cómo ha evolucionado un retraso, y "
+        "Soy el asistente del centro de control ferroviario. Puedo decirte cómo va un tren (por su número) y a qué "
+        "hora llegará a sus paradas, qué trenes llegan a una estación o circulan entre dos ciudades, qué alertas e incidencias hay activas o cómo ha evolucionado un retraso, y "
         "buscar en la normativa (RCF, Ley del Sector Ferroviario, derechos del viajero) y en las condiciones de "
         "Renfe, Ouigo e Iryo, siempre con la fuente citada."
     ),
