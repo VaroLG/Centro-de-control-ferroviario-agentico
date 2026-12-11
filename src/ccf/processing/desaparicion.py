@@ -11,13 +11,14 @@ La regla (regla D, elegida tras simular 4 reglas con los datos reales)
 Mientras falta en Radar, el tren se sigue mostrando con su último dato, marcado obsoleto. Se da
 por desaparecido cuando:
 - Ninguna fuente lo tiene ahora (ni Trenalia en tiempo real, ni su viaje en servicio en Renfe), Y
-- o llevaba como próxima parada su destino Y hay un feed de Renfe reciente que confirma que su
-  viaje ya no está (ha terminado el trayecto) -> se cierra ya,
-- o hace 5 min o más que ninguna fuente lo tenía.
+- hace 5 min o más que ninguna fuente lo tenía.
 
-Simulación con datos reales (notebooks/02 §8b): los trayectos terminados se cierran en menos de
-1 min en vez de 5. El cierre por destino SIN Renfe que lo confirme daba 13 de 49 falsos (frente a
-4 de 49 esperando 5 min): por eso exige Renfe disponible.
+Hasta el 2026-12-11 había además un cierre INMEDIATO si su próxima parada era el destino y Renfe confirmaba
+que el viaje terminó (notebooks/02 §8b: cerraba los trayectos terminados en < 1 min). En vivo parpadeaba: la
+fuente omite un tren en una respuesta y lo vuelve a dar; de 5951 cierres así, 696 volvieron (la mitad en 18 s)
+y cada uno dejaba un desaparece/aparece falso (scripts/medir_parpadeo.py). Decidido por Álvaro: 5 min para
+todos (evita el 86 %). El motivo sigue siendo `llego_a_destino` si la próxima parada era el destino.
+Excepción: un Cercanías que Radar da PARADO en su destino se cierra en esa vuelta (en_destino, T2).
 
 `desaparece` sigue siendo solo un hecho observado: NUNCA implica cancelación (ADR 0007).
 
@@ -92,21 +93,16 @@ def ha_desaparecido(
     *,
     ahora: datetime,
     cubierto_ahora: bool,
-    renfe_disponible: bool,
     margen: timedelta = MARGEN_DESAPARICION,
 ) -> bool:
     """Regla D para un tren que en esta instantánea NO está en Radar.
 
     - cubierto_ahora: Trenalia lo tiene en tiempo real o su viaje sigue en servicio en Renfe.
       Si es True, quien llama debe actualizar `tren.visto_por_ultima_vez = ahora`.
-    - renfe_disponible: hay un feed de trip updates de Renfe reciente para su segmento. Solo
-      entonces "no está en Renfe" confirma que el viaje terminó.
     - Usa `tren.visto_por_ultima_vez` (o, si no hay, `ts_fuente`) como última evidencia.
     """
     if cubierto_ahora:
         return False  # alguna fuente dice que sigue circulando
-    if llegaba_a_destino(tren) and renfe_disponible:
-        return True  # terminó su trayecto y Renfe lo confirma: no hace falta esperar
     ultima_evidencia = tren.visto_por_ultima_vez or tren.ts_fuente
     return ahora - ultima_evidencia >= margen
 

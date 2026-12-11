@@ -8,7 +8,7 @@ La traducción al esquema común la hace processing/normalizacion.py.
 Una fuente cuenta como disponible en una ronda si su respuesta es válida (200 o 304) Y su propio
 timestamp tiene menos de 120 s. Medido en 3 capturas: todas llegan con < 30 s (mediana 2–10 s), así que
 120 s no rechaza un feed sano y sí uno que contesta pero está parado. Es el criterio que usan la regla D
-(renfe_disponible), la vigencia de cancelaciones e incidencias y la consolidación.
+(cobertura de Renfe), la vigencia de cancelaciones e incidencias y la consolidación.
 """
 
 from __future__ import annotations

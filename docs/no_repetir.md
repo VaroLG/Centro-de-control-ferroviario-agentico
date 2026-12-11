@@ -62,6 +62,9 @@ Se lee cuando se toca el área correspondiente (ESTADO.md solo guarda las que af
 - /stops de Radar se pedía solo para la fecha: si fallaba (429) y luego la fecha se sabía (por defecto o de la base
   al reiniciar), el LD se quedaba sin recorrido para siempre (32 de 115 el 2026-12-11; el agente no daba la llegada
   del 00605 a Pamplona). Desde entonces se pide también para el recorrido (`Memoria.paradas_pedidas`), 3 intentos.
+- El cierre INMEDIATO por destino de la regla D (próxima = destino + Renfe confirma) parpadeaba: Radar o Trenalia
+  omiten un tren en una respuesta y lo vuelven a dar (15061, 04187: un desaparece/aparece por minuto). Desde el
+  2026-12-11 todos esperan los 5 min (`scripts/medir_parpadeo.py`). No volver a acortarlo sin medir.
 - Dos `ccf-sondeo` a la vez (uno olvidado en otra terminal + `ccf-todo`) duplican las peticiones (Radar responde 429)
   y cada uno tiene su memoria: se pisan en la base. Se ve en los segundos de `eventos_retraso.ts` (dos fases). Desde
   2026-12-11 el segundo no arranca (puerto 47811); un test que use ese puerto chocaría con un sondeo de verdad.

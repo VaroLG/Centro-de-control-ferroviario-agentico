@@ -160,8 +160,9 @@ Base de "lo normal" y de la detección. Tabla `eventos_retraso`.
 
 `desaparece` es solo un hecho observado: **no implica cancelación** (ADR 0007).
 **Cuándo se registra `desaparece`** (`processing/desaparicion.py`, regla D): el tren falta en Radar, ninguna otra fuente
-lo tiene (Trenalia en tiempo real o su viaje en servicio en Renfe) y, o su próxima parada era el destino **y un feed de
-Renfe reciente confirma que el viaje terminó** (cierre inmediato), o hace ≥ 5 min de `visto_por_ultima_vez`. Simulado
+lo tiene (Trenalia en tiempo real o su viaje en servicio en Renfe) y hace ≥ 5 min de `visto_por_ultima_vez`. Hasta el
+2026-12-11 un tren cuya próxima parada era el destino se cerraba al momento si Renfe confirmaba el final del viaje; se
+quitó porque parpadeaba (696 de 5951 cierres volvieron, la mitad en 18 s: `scripts/medir_parpadeo.py`). Simulado
 (notebook 02 §8b): Cercanías 4/49 falsos sin Renfe y 5/40 con Renfe; LD 1/12 y 0/8; terminados cerrados en < 1 min con
 Renfe. Mientras tanto el tren se muestra con su último dato, `obsoleto`.
 Excepción (T2, 2026-12-11): un Cercanías que Radar da **parado en su destino** (última = próxima = destino,

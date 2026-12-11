@@ -80,7 +80,7 @@ Paréntesis cerrado: auditoría ponytail 2026-12-09 subsanada (8 de 8 puntos, un
   estado_estacion admite `codigo` (nombres repetidos) y junta los complejos · api/alias_estaciones.py
 
 ## Estado
-- 861 tests rápidos (+1 que necesita torch: extra `rag-modelos`) + 10 `lento` en verde (2026-12-11), ruff limpio, 6 migraciones, CI con extra `rag` y `-m "not lento"`.
+- 859 tests rápidos (+1 que necesita torch: extra `rag-modelos`) + 10 `lento` en verde (2026-12-11), ruff limpio, 6 migraciones, CI con extra `rag` y `-m "not lento"`.
   Tests que necesiten Streamlit: `pytest.importorskip("streamlit")` (la CI no instala `ui`).
 - Panel y API probados con datos reales (2026-12-03/04). Corpus RAG en data/knowledge_base/; Renfe/Ouigo/Iryo solo en local.
 - Pendientes menores: núcleo "45" sin traducir; núcleo con dos nombres
@@ -107,16 +107,16 @@ sin Trenalia). Comprobado en vivo (10:34): ningún Cercanías parado en su desti
 `/fleet?type=all` (6/min). Comprobado en vivo (11:13): 20 vueltas sin 429, los dos segmentos llegan.
 Emparejar Radar–Trenalia por código + origen, sin exigir destino (2026-12-11, decidido por Álvaro): Radar puede dar
 solo el tramo de Cercanías de un regional (15856 R2N) · scripts/medir_emparejamiento.py, docs/esquema_datos.md.
-Parpadeo desaparece/aparece (15061 cada minuto, 8 trenes y 92 cierres de 08:36 a 10:13): desde /fleet?type=all
-(10:13) ninguno en 11 min y el 15061 se cerró una sola vez. Causa no demostrada (pedir las flotas por separado);
-sin arreglo: volver a medir tras una hora de sondeo (trenes con ≥ 3 desaparece desde el arranque).
+Parpadeo desaparece/aparece arreglado (2026-12-11): era el cierre inmediato por destino de la regla D (la fuente
+omite un tren una respuesta y lo vuelve a dar: 696 de 5951 cierres volvieron). Ahora 5 min para todos (Álvaro) ·
+scripts/medir_parpadeo.py. Los que llegan de verdad tardan 5 min en cerrarse (salvo Cercanías parados: T2).
 T3 hecho (2026-12-11): estado_tren da `proximas_paradas` (3 + destino, llegada prevista + retraso actual) y, con
 `estacion`, `parada_pedida`; Cercanías sin recorrido: lo dice la nota. Probado en el chat (00605): sin recorrido,
 lo dijo bien. Causa: 32 de 115 LD sin recorrido (/stops solo se pedía para la fecha); arreglado: se vuelve a pedir
 hasta 3 vueltas, también tras reiniciar. 5 LD con /stops fallido 3 veces sin 429 (10:07-10:41): causa sin mirar.
 T4 hecho (2026-12-11): herramienta `trenes_entre(origen, destino)` (8.ª): circulando ahora, origen y destino final,
 ciudad = todas sus estaciones. Falta probarla en el chat; "el AVE de las 10" (hora de salida) sigue sin respuesta.
-SIGUIENTE: volver a medir el parpadeo (≥ 3 desaparece por tren desde el arranque); luego validar preguntas_agente.yaml y lanzar
+SIGUIENTE: validar preguntas_agente.yaml y lanzar
 `uv run python scripts/evaluar_agente.py` (Tarea 10, paso 4; resumen al ADR 0012); Tarea 11. A12 de §9: falta revisarlo en el navegador (Álvaro; el chat ya responde).
 Siempre `uv sync --extra rag --extra rag-modelos --extra ui --extra agentes`.
 Fuera de la auditoría (anotado, sin hacer): `pydantic>=2.12` en pyproject (detection/modelos.py usa

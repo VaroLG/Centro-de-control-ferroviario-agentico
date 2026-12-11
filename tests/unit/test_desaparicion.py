@@ -41,31 +41,22 @@ def tren(hace_min: float = 1, **cambios) -> Tren:
 
 def test_si_otra_fuente_lo_tiene_no_desaparece():
     # Aunque lleve 30 min sin salir en Radar: Renfe o Trenalia dicen que sigue circulando.
-    assert ha_desaparecido(tren(30), ahora=AHORA, cubierto_ahora=True, renfe_disponible=True) is False
+    assert ha_desaparecido(tren(30), ahora=AHORA, cubierto_ahora=True) is False
 
 
 @pytest.mark.parametrize(("minutos", "esperado"), [(0.5, False), (4.9, False), (5, True), (12, True)])
 def test_margen_de_5_minutos_sin_cobertura(minutos, esperado):
-    assert ha_desaparecido(tren(minutos), ahora=AHORA, cubierto_ahora=False, renfe_disponible=True) is esperado
+    assert ha_desaparecido(tren(minutos), ahora=AHORA, cubierto_ahora=False) is esperado
 
 
-def test_llegando_a_destino_se_cierra_enseguida():
+def test_llegando_a_destino_tambien_espera_los_5_minutos():
+    """2026-12-11 (scripts/medir_parpadeo.py): el cierre inmediato por destino (con Renfe confirmando) parpadeaba: de
+    5951 cierres, 696 volvieron (la mitad en 18 s), y cada uno dejaba un desaparece/aparece falso. Decidido por
+    Álvaro: el mismo margen de 5 min que el resto (evita el 86 %). Sigue saliendo con motivo llego_a_destino."""
     t = tren(0.5, proxima_estacion_codigo="51113")  # próxima parada = destino
     assert llegaba_a_destino(t)
-    assert ha_desaparecido(t, ahora=AHORA, cubierto_ahora=False, renfe_disponible=True) is True
-
-
-def test_llegando_a_destino_sin_renfe_espera_los_5_minutos():
-    # Sin un feed de Renfe que confirme que el viaje terminó, el cierre inmediato daba 13/49 falsos.
-    t = tren(0.5, proxima_estacion_codigo="51113")
-    assert ha_desaparecido(t, ahora=AHORA, cubierto_ahora=False, renfe_disponible=False) is False
-    t_viejo = tren(5, proxima_estacion_codigo="51113")
-    assert ha_desaparecido(t_viejo, ahora=AHORA, cubierto_ahora=False, renfe_disponible=False) is True
-
-
-def test_llegando_a_destino_pero_renfe_lo_tiene_no_se_cierra():
-    t = tren(0.5, proxima_estacion_codigo="51113")
-    assert ha_desaparecido(t, ahora=AHORA, cubierto_ahora=True, renfe_disponible=True) is False
+    assert ha_desaparecido(t, ahora=AHORA, cubierto_ahora=False) is False
+    assert ha_desaparecido(tren(5, proxima_estacion_codigo="51113"), ahora=AHORA, cubierto_ahora=False) is True
 
 
 def test_destino_desconocido_no_cuenta_como_llegada():
@@ -76,7 +67,7 @@ def test_destino_desconocido_no_cuenta_como_llegada():
 
 def test_sin_visto_por_ultima_vez_usa_ts_fuente():
     t = tren(6, visto_por_ultima_vez=None)
-    assert ha_desaparecido(t, ahora=AHORA, cubierto_ahora=False, renfe_disponible=True) is True
+    assert ha_desaparecido(t, ahora=AHORA, cubierto_ahora=False) is True
 
 
 # -------------------------------------------------------------------------------------

@@ -144,11 +144,14 @@ def test_ausente_cinco_minutos_desaparece_y_se_borra():
     assert {e.motivo for e in plan.eventos} == {"sin_senal"}
 
 
-def test_llegando_a_destino_con_renfe_se_cierra_al_momento():
+def test_llegando_a_destino_espera_el_margen_aunque_renfe_confirme():
+    """2026-12-11: el cierre inmediato parpadeaba (la fuente lo omitía una respuesta y volvía): 5 min, como el resto."""
     anterior = tren(hace_min=0.5, proxima_estacion_codigo="71801")  # próxima parada = destino
     plan = calcular_cambios(guardados(anterior), [], ahora=AHORA, viajes_renfe={"ld": set()})
-    assert plan.ids_a_borrar == [anterior.id]
-    assert plan.eventos[0].motivo == "llego_a_destino"
+    assert plan.ids_a_borrar == [] and plan.trenes[0].obsoleto
+    viejo = tren(hace_min=6, proxima_estacion_codigo="71801")
+    plan = calcular_cambios(guardados(viejo), [], ahora=AHORA, viajes_renfe={"ld": set()})
+    assert plan.ids_a_borrar == [viejo.id] and plan.eventos[0].motivo == "llego_a_destino"
 
 
 def test_llegado_a_destino_se_cierra_ya_aunque_renfe_lo_de_en_servicio():
@@ -187,13 +190,6 @@ def test_duplicado_fusionado_se_borra_sin_evento():
     plan = calcular_cambios(guardados(copia), [], ahora=AHORA, viajes_renfe={"ld": {copia.codigo_tren}},
                             duplicados=[copia.id, "no-guardado"])
     assert (plan.ids_a_borrar, plan.eventos, plan.trenes) == ([copia.id], [], [])
-
-
-def test_llegando_a_destino_sin_renfe_espera():
-    """Sin feed de Renfe para su segmento, nadie confirma que terminó: se espera el margen."""
-    anterior = tren(hace_min=0.5, proxima_estacion_codigo="71801")
-    plan = calcular_cambios(guardados(anterior), [], ahora=AHORA, viajes_renfe={"cercanias": set()})
-    assert plan.ids_a_borrar == []
 
 
 def test_sin_flota_de_radar_no_se_evalua_la_desaparicion():

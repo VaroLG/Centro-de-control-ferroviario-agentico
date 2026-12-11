@@ -187,7 +187,6 @@ def calcular_cambios(
             anterior,
             ahora=ahora,
             cubierto_ahora=cubierto,
-            renfe_disponible=viajes is not None,
         ):
             perdidos.append(anterior)
         else:
