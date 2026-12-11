@@ -16,11 +16,11 @@ Leyenda de **Hoy**: ✅ lo responde · 🟡 en parte (solo LD, solo ahora…) ·
 | paso | ¿Ha pasado el 605 por Calatayud? | 🟡 | estado_tren(estacion) | Cercanías sin recorrido | su última y próxima estación |
 | llegada | ¿A qué hora llega el 605 a Pamplona? | 🟡 | estado_tren(estacion) | Cercanías sin recorrido; hora = prevista + retraso de ahora | próxima estación y su llegada |
 | origen_destino | ¿De dónde sale y a dónde va el 3141? | ✅ | estado_tren | — | — |
-| anden | ¿Por qué vía llega el 605? | ❌ | — | `anden_proximo` se guarda (216/439 trenes) pero ninguna herramienta lo da | próxima estación y hora |
-| detalle_tren | ¿Qué tren es, va rápido, es accesible? | ❌ | — | `velocidad_kmh`, `material`, `accesible` se guardan, no se dan | producto, operador, retraso |
-| cancelado | ¿Está cancelado el 622? | ❌ | — | la tabla `cancelaciones` (400 filas, feed de Renfe) no tiene ruta en la API ni herramienta | si circula ahora o no (estado_tren) e incidencias |
+| anden | ¿Por qué vía llega el 605? | 🟡 | estado_tren (`anden_proximo`) | solo ~50 % de los trenes lo traen | próxima estación y hora |
+| detalle_tren | ¿Qué tren es, va rápido, es accesible? | 🟡 | estado_tren (`velocidad_kmh`, `material`, `accesible`) | velocidad ~40 %, material ~25 % | producto, operador, retraso |
+| cancelado | ¿Está cancelado el 622? | 🟡 | estado_tren (`cancelacion_renfe`, `GET /cancelaciones`) | en LD la fecha de Renfe no es la del tren: si circula, "puede ser de otro día o parcial" | si circula ahora o no e incidencias |
 | entre_ciudades | ¿Qué trenes van de Madrid a Barcelona? | 🟡 | trenes_entre | solo origen y destino final; solo los que circulan ahora | los que salen de A o llegan a B (estado_estacion) |
-| tren_por_hora | El AVE de las 10 a Barcelona | ❌ | — | no hay horario; la salida prevista del origen está en el recorrido (LD) | trenes_entre con sus próximas paradas |
+| tren_por_hora | El AVE de las 10 a Barcelona | 🟡 | trenes_entre (`salida_prevista`, LD) | solo los que ya circulan; sin horario de los que no han salido | trenes_entre con sus próximas paradas |
 | horario_futuro | ¿Qué trenes hay mañana a Sevilla? | ❌ | — | no hay horario cargado (GTFS) | lo que circula ahora en ese trayecto, dicho como "ahora" |
 
 ## Estaciones
@@ -30,7 +30,7 @@ Leyenda de **Hoy**: ✅ lo responde · 🟡 en parte (solo LD, solo ahora…) ·
 | llegan_a | ¿Qué trenes llegan a Atocha? | ✅ | estado_estacion (próxima = esa) | — | — |
 | pasaron_por | ¿Qué tren acaba de salir de Ávila? | 🟡 | estado_estacion (`ya_pasaron`) | solo LD con recorrido | los que tienen esa estación como próxima |
 | panel | Salidas de Chamartín de esta tarde | ❌ | — | no se ingiere el panel (`/board-renfe` de Radar, 40/min) | llegan_a + pasaron_por, dicho como "ahora" |
-| estacion_servicios | ¿Es accesible la estación de Ávila? | ❌ | — | `accesibilidad` (0-2) en 1005 de 1507 estaciones, no se da | incidencias de la estación |
+| estacion_servicios | ¿Es accesible la estación de Ávila? | 🟡 | estado_estacion (`accesibilidad_radar`) | escala 0-2 que Radar no documenta: se da tal cual, sin traducir | incidencias de la estación (ascensores…) |
 | estacion_ambigua | ¿Cómo está Cartagena? | ✅ | estado_estacion (candidatas con código) | — | — |
 
 ## La red en conjunto
@@ -38,7 +38,7 @@ Leyenda de **Hoy**: ✅ lo responde · 🟡 en parte (solo LD, solo ahora…) ·
 | Tipo | Ejemplo | Hoy | Lo responde | Hueco | Si no hay dato exacto, dar… |
 |---|---|---|---|---|---|
 | mas_retraso | ¿Cuál es el tren con más retraso? | ✅ | trenes_con_retraso | — | — |
-| nucleo_linea | ¿Cómo va la C5 de Madrid? | 🟡 | trenes_con_retraso(nucleo) | sin filtro de línea | el núcleo entero |
+| nucleo_linea | ¿Cómo va la C5 de Madrid? | 🟡 | trenes_con_retraso(nucleo por nombre; la nota da cuántos circulan) | sin filtro de línea | el núcleo entero |
 | problemas | ¿Hay problemas en la red? / ¿Cómo va todo? | ✅ | alertas + incidencias | — | — |
 | incidencias_zona | ¿Hay obras en Ávila? | ✅ | incidencias / estado_estacion | — | — |
 | historial | ¿Cómo ha ido hoy el 999? | ✅ | historial_tren | — | — |
@@ -65,11 +65,10 @@ Decidido por Álvaro (2026-12-11): solo lo que **no es de trenes**, **trenes de 
 | personal_imposible | ¿Dónde está mi maleta? ¿Hay sitio en el vagón 5? ¿Cuánto cuesta mi billete? | nadie de nuestras fuentes lo sabe |
 | personal_parcial (**no** es fuera) | ¿Llegaré a tiempo a mi enlace en Zaragoza? | se responde en parte: llegada estimada del tren a Zaragoza |
 
-## Huecos baratos de cerrar (datos que ya se guardan)
+## Resultado de la primera tanda amplia (2026-12-11 12:30, 56 preguntas)
 
-1. **cancelado**: ruta `GET /cancelaciones` + que `estado_tren` diga si el código tiene una cancelación vigente.
-2. **anden** y **detalle_tren**: añadir `anden_proximo`, `velocidad_kmh`, `material` y `accesible` a `estado_tren`.
-3. **estacion_servicios**: `accesibilidad` en `estado_estacion`.
-4. **tren_por_hora**: salida prevista del origen (recorrido, orden 1) en `trenes_entre`.
-
-Los de horario (horario_futuro, panel) y estadística piden fuentes o herramientas nuevas: se deciden aparte.
+47 bien a mano; fallos agrupados por causa y arreglados el mismo día: hora estimada leída como del horario
+(ahora `*_prevista` y `*_estimada`), núcleos por número (ahora por nombre, validados), códigos de estación en el
+historial (ahora nombres) y los cuatro huecos baratos (andén/velocidad/material, cancelaciones, accesibilidad de
+estación, salida prevista). Siguen abiertos: horario de lo que aún no circula (horario_futuro, panel), filtro de
+línea y estadística agregada: piden fuentes o herramientas nuevas.

@@ -55,6 +55,14 @@ Se lee cuando se toca el área correspondiente (ESTADO.md solo guarda las que af
 - No responder con una negativa seca (2026-12-11): sin dato exacto, decir qué no se sabe y dar lo relacionado. El
   mensaje fijo solo para lo de verdad fuera (no ferroviario, otra red, lo personal imposible) o si no hay nada
   citable. Antes de tocar `entender`, mirar docs/mapa_preguntas_agente.md y pasar `preguntar_agente.py --amplia`.
+- Horas de paradas: dar SIEMPRE la del horario y la estimada por separado (`*_prevista`, `*_estimada`). Con una sola
+  ("llegada_aprox", ya con retraso), el modelo le volvía a sumar el retraso: un transbordo salió con 9 min de margen
+  en vez de 15 (tanda amplia 2026-12-11).
+- Núcleos: trenes y alertas guardan el NOMBRE ("Bilbao", "Murcia/Alicante"); las incidencias de Renfe otra forma
+  ("bilbao", "murcia", "sansebastian"). La descripción pedía el número y el modelo mandó "20" (Asturias) para Bilbao:
+  "no hay retrasos" con 22 trenes. Las herramientas validan y traducen el nombre (herramientas.Nucleo).
+- Cancelaciones de Renfe: en LD la fecha del trip_id no es la del tren; 5 de 16 vigentes tenían el tren circulando.
+  Nunca decir "cancelado" de un tren que circula: "Renfe publica una cancelación, pero aparece circulando".
 - Redactar NO ve las descripciones de las herramientas (solo las ve planificar, por bind_tools): lo que deba saber
   para leer un resultado va en `ResultadoHerramienta.nota`. Sin ella, ante "(y 434 más)" dudó del máximo (2026-12-10).
 - Radar da trenes "congelados" (sobre todo Cercanías): misma posición durante horas y retraso que sube al ritmo del

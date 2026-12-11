@@ -354,6 +354,19 @@ def leer_estaciones(con: Connection, *, cercanias: bool | None = None, q: str | 
     return estaciones
 
 
+def buscar_cancelaciones(con: Connection, *, codigo: str | None = None, solo_vigentes: bool = True) -> list[Cancelacion]:
+    """Cancelaciones de Renfe por código de tren (con los ceros rellenados, como `buscar_trenes`), las más
+    recientes primero dentro de cada código. Las de Cercanías sin cruce con Radar no tienen código: solo salen
+    sin filtro de código."""
+    c = tablas.cancelaciones.c
+    consulta = select(tablas.cancelaciones).order_by(c.codigo_tren, c.primera_vez_vista.desc())
+    if solo_vigentes:
+        consulta = consulta.where(c.vigente.is_(True))
+    if codigo is not None:
+        consulta = consulta.where(c.codigo_tren == (codigo.zfill(5) if codigo.isdigit() else codigo))
+    return [de_fila(Cancelacion, f) for f in con.execute(consulta)]
+
+
 def leer_incidencias(
     con: Connection,
     *,

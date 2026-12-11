@@ -80,7 +80,7 @@ Paréntesis cerrado: auditoría ponytail 2026-12-09 subsanada (8 de 8 puntos, un
   estado_estacion admite `codigo` (nombres repetidos) y junta los complejos · api/alias_estaciones.py
 
 ## Estado
-- 867 tests rápidos (+1 que necesita torch: extra `rag-modelos`) + 10 `lento` en verde (2026-12-11), ruff limpio, 6 migraciones, CI con extra `rag` y `-m "not lento"`.
+- 874 tests rápidos (+1 que necesita torch: extra `rag-modelos`) + 10 `lento` en verde (2026-12-11), ruff limpio, 6 migraciones, CI con extra `rag` y `-m "not lento"`.
   Tests que necesiten Streamlit: `pytest.importorskip("streamlit")` (la CI no instala `ui`).
 - Panel y API probados con datos reales (2026-12-03/04). Corpus RAG en data/knowledge_base/; Renfe/Ouigo/Iryo solo en local.
 - Pendientes menores: núcleo "45" sin traducir; núcleo con dos nombres
@@ -123,9 +123,12 @@ pregunta → dato → hueco → qué dar si no hay dato exacto). El agente aport
 ferroviario, otras redes y lo personal imposible; planificar insiste una vez si no pide nada; redactar = lo que no
 sabe + lo relacionado; si las citas fallan dos veces, respuesta con los datos (citas.respuesta_con_datos).
 preguntas_agente.yaml: 36 (A-D14, A-F04, A-F05). Tanda amplia: `preguntar_agente.py --amplia` (~55, ~70 min).
-SIGUIENTE: Álvaro lanza la tanda amplia; Claude agrupa los fallos POR TIPO del mapa y arregla por causa. Huecos
-baratos del mapa sin hacer (esperan a la tanda): cancelaciones, andén/material/velocidad/accesible en estado_tren,
-accesibilidad de estación, salida prevista en trenes_entre. Después: validar preguntas_agente.yaml y lanzar
+Tanda amplia 1 (12:30, en_vivo_amplia_2026-12-11_1230.jsonl): 47/56 bien a mano. Arreglado por causa: horas
+`*_prevista`/`*_estimada` (el modelo sumaba el retraso dos veces), núcleos por nombre validados (mandó "20" para
+Bilbao), nombres en historial_tren, y andén/velocidad/material, cancelaciones (`GET /cancelaciones`, nueva),
+accesibilidad de estación y salida prevista en trenes_entre. Detalle en docs/mapa_preguntas_agente.md.
+SIGUIENTE: reiniciar ccf-todo y otra tanda amplia para comprobarlo; latencia 18-135 s (mediana ~35 s) sin mirar.
+Después: validar preguntas_agente.yaml y lanzar
 `uv run python scripts/evaluar_agente.py` (Tarea 10, paso 4; resumen al ADR 0012); Tarea 11. A12 de §9: falta revisarlo en el navegador (Álvaro; el chat ya responde).
 Siempre `uv sync --extra rag --extra rag-modelos --extra ui --extra agentes`.
 Fuera de la auditoría (anotado, sin hacer): `pydantic>=2.12` en pyproject (detection/modelos.py usa

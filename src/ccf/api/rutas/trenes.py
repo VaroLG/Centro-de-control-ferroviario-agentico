@@ -21,7 +21,7 @@ def listar_trenes(
     con: Conexion,
     # Query(...): parámetro de la URL (?segmento=ld). La descripción sale en /docs.
     segmento: Annotated[Segmento | None, Query(description="ld o cercanias (ADR 0004: una pestaña cada uno)")] = None,
-    nucleo: Annotated[str | None, Query(description="Núcleo de Cercanías, p. ej. '10' (Madrid)")] = None,
+    nucleo: Annotated[str | None, Query(description="Núcleo de Cercanías por su nombre, p. ej. 'Madrid' o 'Murcia/Alicante'")] = None,
     retraso_min: Annotated[
         int | None, Query(description="Solo trenes con AL MENOS este retraso (filtro de vista; no crea alertas)")
     ] = None,

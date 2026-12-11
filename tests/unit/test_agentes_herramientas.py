@@ -106,9 +106,26 @@ def test_la_nota_de_trenes_con_retraso_describe_el_filtro(herr):
     # Con la lista filtrada decía "el que más retraso lleva de toda la red": falso (auditoría del 2026-12-11).
     cercanias = herr.ejecutar("trenes_con_retraso", {"segmento": "cercanias", "minimo": 0}).nota
     assert "de los trenes de Cercanías" in cercanias and "toda la red" not in cercanias
-    nucleo = herr.ejecutar("trenes_con_retraso", {"nucleo": "10", "minimo": 0}).nota
-    assert "de los trenes del núcleo 10" in nucleo
+    nucleo = herr.ejecutar("trenes_con_retraso", {"nucleo": "Madrid", "minimo": 0}).nota
+    assert "de los trenes del núcleo Madrid" in nucleo
     assert "de toda la red" in herr.ejecutar("trenes_con_retraso", {}).nota
+
+
+def test_nucleo_por_su_nombre_y_error_con_la_lista_si_no_existe(herr):
+    """Tanda amplia 2026-12-11: la descripción pedía el número ('10' = Madrid) pero se guardan nombres; para Bilbao el
+    modelo mandó "20" (que es Asturias), salieron 0 trenes y contestó "no hay retrasos" con 22 circulando."""
+    r = herr.ejecutar("trenes_con_retraso", {"nucleo": "20"})
+    assert r.datos == [] and "Bilbao" in r.error and "Asturias" in r.error  # un número no vale: la lista de nombres
+    assert herr.ejecutar("trenes_con_retraso", {"nucleo": "murcia"}).error is None  # una parte de "Murcia/Alicante"
+    # Las incidencias de Renfe usan otra forma ("sevilla", "sansebastian"): la herramienta traduce.
+    assert [i["titulo"] for i in herr.ejecutar("incidencias", {"nucleo": "Sevilla"}).datos] == ["Avería en Sevilla"]
+    assert herr.ejecutar("alertas", {"nucleo": "Narnia"}).error is not None
+
+
+def test_trenes_con_retraso_dice_cuantos_circulan(herr):
+    # "¿Cómo van los Cercanías de X?": sin el total, "ninguno con retraso" no dice si circula alguno.
+    r = herr.ejecutar("trenes_con_retraso", {"segmento": "cercanias", "minimo": 5})
+    assert "Circulan ahora 2 trenes de Cercanías" in r.nota  # 15255 (obsoleto) y 20113
 
 
 def test_trenes_con_retraso_deja_fuera_los_de_dato_no_fiable(herr):
@@ -144,12 +161,17 @@ def test_estado_tren_da_las_tres_proximas_paradas_y_el_destino(herr):
     """T3 (2026-12-11): "¿a qué hora llega el 605 a Pamplona?" no tenía respuesta: solo se daba la próxima parada.
     Por delante: Guadalajara, Calatayud, Zaragoza, Tudela y Pamplona → las 3 primeras + el destino, con la LLEGADA
     estimada (prevista + retraso actual, 3 min) en hora de Madrid."""
-    (datos,) = herr.ejecutar("estado_tren", {"codigo": "605"}).datos
-    assert [(p["estacion"], p["llegada_aprox"]) for p in datos["proximas_paradas"]] == [
-        ("Guadalajara", "2026-12-09 09:33"), ("Calatayud", "2026-12-09 10:23"),
-        ("Zaragoza-Delicias", "2026-12-09 11:03"), ("Pamplona/Iruña", "2026-12-09 12:43"),
+    r = herr.ejecutar("estado_tren", {"codigo": "605"})
+    (datos,) = r.datos
+    # Tanda amplia 2026-12-11: con una sola hora ("llegada_aprox") el modelo la tomaba por la del horario y sumaba el
+    # retraso otra vez (transbordo con 9 min de margen en vez de 15). Ahora las dos, con nombre claro, y la nota.
+    assert [(p["estacion"], p["llegada_prevista"], p["llegada_estimada"]) for p in datos["proximas_paradas"]] == [
+        ("Guadalajara", "2026-12-09 09:30", "2026-12-09 09:33"), ("Calatayud", "2026-12-09 10:20", "2026-12-09 10:23"),
+        ("Zaragoza-Delicias", "2026-12-09 11:00", "2026-12-09 11:03"),
+        ("Pamplona/Iruña", "2026-12-09 12:40", "2026-12-09 12:43"),
     ]
     assert datos["proximas_paradas_total"] == 5  # Tudela no sale, pero se sabe que hay más
+    assert "ya incluye" in r.nota and "no lo sumes" in r.nota
 
 
 def test_estado_tren_por_una_parada_concreta(herr):
@@ -157,10 +179,10 @@ def test_estado_tren_por_una_parada_concreta(herr):
     por el nombre de la parada en el recorrido."""
     r = herr.ejecutar("estado_tren", {"codigo": "605", "estacion": "Tudela"})  # no está en el catálogo
     assert r.datos[0]["parada_pedida"] == {"estacion": "Tudela de Navarra", "ya_paso": False,
-                                           "hora": "2026-12-09 11:53"}
+                                           "hora_prevista": "2026-12-09 11:50", "hora_estimada": "2026-12-09 11:53"}
     r = herr.ejecutar("estado_tren", {"codigo": "605", "estacion": "Madrid"})  # ya pasó: hora de paso (salida)
     assert r.datos[0]["parada_pedida"] == {"estacion": "Madrid-Puerta de Atocha", "ya_paso": True,
-                                           "hora": "2026-12-09 09:03"}
+                                           "hora_prevista": "2026-12-09 09:00", "hora_estimada": "2026-12-09 09:03"}
     r = herr.ejecutar("estado_tren", {"codigo": "605", "estacion": "Sevilla"})
     assert r.datos[0]["parada_pedida"] is None and "no para en Sevilla" in r.nota
 
@@ -178,6 +200,12 @@ def test_trenes_entre_dos_ciudades_cuenta_todas_sus_estaciones(herr):
     assert "circulan ahora" in r.nota and "siguen más allá" in r.nota  # no es el horario ni cuenta los de paso
 
 
+def test_trenes_entre_da_la_salida_prevista_del_origen(herr):
+    # "¿A qué hora sale el próximo tren de A a B?": la salida del horario está en el recorrido (solo LD).
+    (d,) = herr.ejecutar("trenes_entre", {"origen": "Madrid", "destino": "Pamplona"}).datos
+    assert d["salida_prevista"] == "2026-12-09 09:00"
+
+
 def test_trenes_entre_una_estacion_concreta_solo_esa(herr):
     # "Puerta de Atocha" es un alias de 60000 (E3): de ahí sale el 00605; de Chamartín, ninguno a Pamplona.
     r = herr.ejecutar("trenes_entre", {"origen": "Puerta de Atocha", "destino": "Pamplona"})
@@ -189,6 +217,28 @@ def test_trenes_entre_una_estacion_concreta_solo_esa(herr):
 def test_trenes_entre_lugar_desconocido_es_error(herr):
     r = herr.ejecutar("trenes_entre", {"origen": "Narnia", "destino": "Pamplona"})
     assert r.datos == [] and "Narnia" in r.error
+
+
+def test_estado_tren_da_anden_velocidad_material_y_accesible_si_los_hay(herr):
+    # Tanda amplia 2026-12-11: "no tengo la vía" con el andén guardado en la base. Solo los que traen valor.
+    (d,) = herr.ejecutar("estado_tren", {"codigo": "605"}).datos
+    assert (d["anden_proximo"], d["velocidad_kmh"], d["material"], d["accesible"]) == ("3", 180, ["S-120"], True)
+    (d,) = herr.ejecutar("estado_tren", {"codigo": "400"}).datos
+    assert "anden_proximo" not in d and "velocidad_kmh" not in d and "material" not in d
+
+
+def test_estado_tren_dice_si_renfe_publica_una_cancelacion(herr):
+    """Tanda amplia 2026-12-11: "no está cancelado" solo porque circulaba, con 400 cancelaciones sin usar. La fecha
+    del trip_id de Renfe no es la del tren: si el tren circula, la cancelación puede ser de otro día o parcial."""
+    no_circula = herr.ejecutar("estado_tren", {"codigo": "777"})
+    assert no_circula.datos == [] and "Renfe da el tren 00777 como cancelado" in no_circula.nota
+    circula = herr.ejecutar("estado_tren", {"codigo": "622"})
+    assert all(d["cancelacion_renfe"]["vigente_desde"] for d in circula.datos)
+    assert "aparece circulando" in circula.nota and "otro día o parcial" in circula.nota
+    al_dia = herr.ejecutar("estado_tren", {"codigo": "400"})  # su cancelación ya no está vigente
+    assert al_dia.datos[0]["cancelacion_renfe"] is None and "cancel" not in al_dia.nota
+    assert [c.codigo_tren for c in herr.cliente.cancelaciones()] == ["00622", "00777"]  # vigentes, por código
+    assert [c.codigo_tren for c in herr.cliente.cancelaciones(codigo="777")] == ["00777"]
 
 
 def test_estado_tren_sin_recorrido_no_inventa_paradas(herr):
@@ -208,7 +258,7 @@ def test_estado_tren_avisa_si_el_dato_no_es_fiable(herr):
     # El 75530 (obsoleto) salía como "lleva 7 minutos de retraso", sin avisar (2026-12-11).
     r = herr.ejecutar("estado_tren", {"codigo": "15255"})
     assert "15255" in r.nota and "no fiable" in r.nota
-    assert herr.ejecutar("estado_tren", {"codigo": "400"}).nota is None  # dato al día: sin avisos
+    assert "no fiable" not in herr.ejecutar("estado_tren", {"codigo": "400"}).nota  # dato al día: sin ese aviso
 
 
 def test_estacion_ambigua_devuelve_candidatos(herr):
@@ -258,6 +308,13 @@ def test_estacion_con_nombre_repetido_se_elige_por_codigo(herr):
     assert herr.ejecutar("estado_estacion", {}).error  # hace falta el nombre o el código
 
 
+def test_estacion_da_la_accesibilidad_de_radar_sin_traducirla(herr):
+    # Radar no documenta qué es cada nivel (0-2): se da tal cual y la nota pide no traducirlo a "adaptada".
+    r = herr.ejecutar("estado_estacion", {"nombre": "Ávila"})
+    assert r.datos[0]["estacion"]["accesibilidad_radar"] == "nivel 2 de 2"
+    assert "no documenta" in r.nota
+
+
 def test_estacion_inexistente_es_error(herr):
     assert herr.ejecutar("estado_estacion", {"nombre": "Atlántida"}).error
 
@@ -282,6 +339,8 @@ def test_historial_de_un_tren_que_ya_no_circula(herr):
     assert r.error is None and r.total == 12
     retrasos = [e["retraso_min"] for e in r.datos]
     assert retrasos == list(range(2, 12))  # los 10 últimos, en orden cronológico
+    # Tanda amplia 2026-12-11: con el código, la respuesta decía "aparece en la estación 78604".
+    assert {e["proxima_estacion"] for e in r.datos} == {"Ávila"} and "proxima_estacion_codigo" not in r.datos[0]
 
 
 def test_historial_desde_sin_zona_es_hora_de_madrid(herr):

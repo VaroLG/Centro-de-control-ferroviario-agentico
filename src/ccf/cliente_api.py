@@ -25,6 +25,7 @@ import httpx
 
 from ccf.api.esquemas import (
     AlertaSalida,
+    CancelacionSalida,
     ConsultaSalida,
     ConversacionSalida,
     EstacionSalida,
@@ -228,6 +229,12 @@ class ClienteAPI:
         respuesta = self._pedir("GET", f"/estaciones/{quote(codigo, safe='')}/pasados")
         with _interpretando(respuesta):
             return [PasoSalida.model_validate(p) for p in respuesta.json()]
+
+    def cancelaciones(self, codigo: str | None = None, vigentes: bool = True) -> list[CancelacionSalida]:
+        """Trenes que Renfe publica como cancelados (por defecto, solo las vigentes)."""
+        respuesta = self._pedir("GET", "/cancelaciones", params={"codigo": codigo, "vigentes": vigentes})
+        with _interpretando(respuesta):
+            return [CancelacionSalida.model_validate(c) for c in respuesta.json()]
 
     def incidencias(
         self, segmento: Segmento | None = None, nucleo: str | None = None, estado: str = "activas"

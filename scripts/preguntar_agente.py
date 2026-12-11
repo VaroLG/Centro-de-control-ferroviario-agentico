@@ -94,8 +94,11 @@ def _nombra_tren(respuesta: str, codigo: str) -> bool:
 
 
 def _minutos_citados(respuesta: str) -> list[int]:
-    """Cifras seguidas de "min" ("21 minutos", "−3 min"): los retrasos que da la respuesta."""
-    return [int(n.replace("−", "-")) for n in re.findall(r"([−-]?\d+)\s*min", respuesta)]
+    """Cifras seguidas de "min" ("21 minutos", "−3 min", "–2 min"): los retrasos que da la respuesta.
+
+    El signo menos puede llegar como guion (-), signo menos (−) o guion largo (–): tanda amplia 2026-12-11.
+    """
+    return [int(re.sub("[−–]", "-", n)) for n in re.findall(r"([−–-]?\d+)\s*min", respuesta)]
 
 
 def _horas_citadas(respuesta: str) -> list[int]:

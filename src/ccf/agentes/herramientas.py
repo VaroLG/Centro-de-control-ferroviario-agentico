@@ -29,7 +29,7 @@ from ccf.api.esquemas import TipoAlerta, TrenSalida
 from ccf.cliente_api import APINoDisponible, ClienteAPI, ErrorAPI
 from ccf.detection.modelos import Severidad
 from ccf.processing.modelos import CodigoEstacion, ModeloDominio, Segmento
-from ccf.processing.normalizacion import MADRID
+from ccf.processing.normalizacion import MADRID, NUCLEOS
 from ccf.rag.busqueda import K
 from ccf.rag.modelos import Filtros, OperadorRag, ResultadoBusqueda
 
@@ -48,6 +48,29 @@ def _con_zona(hora: datetime) -> datetime:
 
 # Annotated + AfterValidator: un datetime normal al que pydantic aplica `_con_zona` tras validarlo.
 HoraMadrid = Annotated[datetime, AfterValidator(_con_zona)]
+
+# Núcleos de Cercanías por su NOMBRE, como los guardan trenes y alertas (normalizacion.NUCLEOS). Hasta la tanda amplia
+# del 2026-12-11 la descripción pedía el número ('10' = Madrid): para Bilbao el modelo mandó "20" (Asturias) y
+# contestó "no hay retrasos" con 22 trenes circulando. Un número ya no vale: devuelve la lista de nombres.
+NUCLEOS_CERCANIAS: tuple[str, ...] = tuple(sorted(set(NUCLEOS.values())))
+
+
+def _nucleo_canonico(texto: str) -> str:
+    """'bilbao', 'Murcia' o 'San Sebastian' → el nombre guardado ('Bilbao', 'Murcia/Alicante', 'San Sebastián')."""
+    buscado = normalizar(texto).strip()
+    for nombre in NUCLEOS_CERCANIAS:
+        if buscado == normalizar(nombre) or buscado in (normalizar(parte) for parte in nombre.split("/")):
+            return nombre
+    raise ValueError(f"no hay núcleo {texto!r}; núcleos de Cercanías: {', '.join(NUCLEOS_CERCANIAS)}")
+
+
+def _nucleo_incidencias(nombre: str) -> str:
+    """Las incidencias de Renfe usan otra forma del nombre: 'San Sebastián' → 'sansebastian', 'Murcia/Alicante' →
+    'murcia' (medido en la base el 2026-12-11)."""
+    return normalizar(nombre.split("/")[0]).replace(" ", "")
+
+
+Nucleo = Annotated[str, AfterValidator(_nucleo_canonico)]
 
 
 def hora_madrid(hora: datetime) -> str:
@@ -77,7 +100,7 @@ def _horas_a_madrid(valor: Any) -> Any:
 # inventado ("extra": 1) es un error que se le devuelve al LLM, no algo que se ignore en silencio.
 
 _SEGMENTO = "ld (larga distancia y media distancia) o cercanias"
-_NUCLEO = "Núcleo de Cercanías por su número, p. ej. '10' (Madrid) o '50' (Barcelona)"
+_NUCLEO = f"Núcleo de Cercanías por su nombre: {', '.join(NUCLEOS_CERCANIAS)}"
 
 
 class ArgsEstadoTren(ModeloDominio):
@@ -89,7 +112,7 @@ class ArgsEstadoTren(ModeloDominio):
 
 class ArgsTrenesConRetraso(ModeloDominio):
     segmento: Segmento | None = Field(None, description=_SEGMENTO)
-    nucleo: str | None = Field(None, description=_NUCLEO)
+    nucleo: Nucleo | None = Field(None, description=_NUCLEO)
     minimo: int = Field(5, ge=0, description="Solo trenes con al menos estos minutos de retraso")
 
 
@@ -109,7 +132,7 @@ class ArgsEstadoEstacion(ModeloDominio):
 class ArgsAlertas(ModeloDominio):
     activas: bool = Field(True, description="true = solo las activas ahora; false = también las ya cerradas")
     segmento: Segmento | None = Field(None, description=_SEGMENTO)
-    nucleo: str | None = Field(None, description=_NUCLEO)
+    nucleo: Nucleo | None = Field(None, description=_NUCLEO)
     tipo: TipoAlerta | None = Field(None, description="Tipo de anomalía")
     severidad_min: Severidad | None = Field(None, description="Severidad mínima")
     desde: HoraMadrid | None = Field(None, description="Activas en algún momento desde esta hora (ISO 8601)")
@@ -118,7 +141,7 @@ class ArgsAlertas(ModeloDominio):
 
 class ArgsIncidencias(ModeloDominio):
     segmento: Segmento | None = Field(None, description=_SEGMENTO)
-    nucleo: str | None = Field(None, description=_NUCLEO)
+    nucleo: Nucleo | None = Field(None, description=_NUCLEO)
 
 
 class ArgsHistorialTren(ModeloDominio):
@@ -210,11 +233,23 @@ def _tren(t: TrenSalida) -> dict[str, Any]:
     }
 
 
-def _llegada_aprox(parada: Any, retraso_min: int | None) -> datetime | None:
-    """Llegada prevista (salida si no la hay: origen) + retraso actual. Como recorrido._hora_aprox, pero para lo que
-    está por delante se pregunta la llegada ("¿a qué hora llega a Pamplona?"), no la salida."""
-    prevista = parada.llegada_prevista or parada.salida_prevista
-    return prevista + timedelta(minutes=retraso_min or 0) if prevista else None
+def _horas(parada: Any, retraso_min: int | None, pasada: bool) -> tuple[datetime | None, datetime | None]:
+    """(hora del horario, hora estimada = horario + retraso actual) de una parada del recorrido.
+
+    Por delante se pregunta la LLEGADA ("¿a qué hora llega a Pamplona?"); ya pasada, la de paso (salida), como
+    recorrido._hora_aprox. Las dos por separado (tanda amplia 2026-12-11): con una sola, el modelo la tomaba por la
+    del horario y le sumaba el retraso otra vez.
+    """
+    prevista = (parada.salida_prevista or parada.llegada_prevista) if pasada else (
+        parada.llegada_prevista or parada.salida_prevista
+    )
+    return prevista, prevista + timedelta(minutes=retraso_min or 0) if prevista else None
+
+
+# Va en la nota cuando el resultado lleva horas de paradas: el redactor no ve esta explicación en otro sitio.
+NOTA_HORAS = (
+    "En las paradas, *_prevista es la hora del horario y *_estimada ya incluye el retraso actual: no lo sumes otra vez"
+)
 
 
 def _recortar(texto: str) -> str:
@@ -305,6 +340,8 @@ class Herramientas:
 
     def estado_tren(self, args: ArgsEstadoTren) -> ResultadoHerramienta:
         trenes = self.cliente.trenes(codigo=args.codigo)  # la API rellena los ceros ("622" → "00622")
+        # Tanda amplia 2026-12-11: "no está cancelado" solo porque circulaba, con las cancelaciones de Renfe sin usar.
+        cancelacion = next(iter(self.cliente.cancelaciones(codigo=args.codigo)), None)  # vigentes, la más reciente
         datos, notas = [], []
         for t in trenes[:MAX_ELEMENTOS]:
             detalle = self.cliente.tren(t.id)
@@ -332,19 +369,23 @@ class Herramientas:
                 "ya_paso_por_total": len(pasadas),
                 # T3 (2026-12-11): "¿a qué hora llega a Pamplona?" no tenía respuesta. Las 3 siguientes + el destino.
                 "proximas_paradas": [
-                    {"estacion": p.estacion_nombre, "llegada_aprox": _llegada_aprox(p, retraso)}
+                    dict(zip(("estacion", "llegada_prevista", "llegada_estimada"),
+                             (p.estacion_nombre, *_horas(p, retraso, pasada=False)), strict=True))
                     for p in proximas[:3] + proximas[3:][-1:]
                 ],
                 "proximas_paradas_total": len(proximas),
+                "cancelacion_renfe": cancelacion and {"vigente_desde": cancelacion.primera_vez_vista},
             })
+            # Datos que ya se guardaban y no se daban ("no tengo la vía"): solo los que traen valor (tanda amplia).
+            extras = {"anden_proximo": detalle.anden_proximo, "velocidad_kmh": detalle.velocidad_kmh,
+                      "material": detalle.material, "accesible": detalle.accesible}
+            datos[-1] |= {k: v for k, v in extras.items() if v not in (None, [])}
             if args.estacion is not None:
                 pedida = self._parada_pedida(recorrido, args.estacion)
-                datos[-1]["parada_pedida"] = pedida and {
-                    "estacion": pedida.estacion_nombre,
-                    "ya_paso": pedida.pasada,
-                    # Ya pasó: hora de paso (salida); por delante: la de llegada, la que se pregunta.
-                    "hora": pedida.hora_aprox if pedida.pasada else _llegada_aprox(pedida, retraso),
-                }
+                datos[-1]["parada_pedida"] = pedida and dict(zip(
+                    ("estacion", "ya_paso", "hora_prevista", "hora_estimada"),
+                    (pedida.estacion_nombre, pedida.pasada, *_horas(pedida, retraso, pedida.pasada)), strict=True,
+                ))
                 if pedida is None:
                     notas.append(
                         f"El tren {detalle.codigo_tren} no tiene recorrido guardado (Cercanías o tren solo de Trenalia): "
@@ -352,12 +393,22 @@ class Herramientas:
                         if not recorrido
                         else f"Según su recorrido, el tren {detalle.codigo_tren} no para en {args.estacion}"
                     )
+            if proximas or datos[-1].get("parada_pedida"):
+                notas.append(NOTA_HORAS)
             if detalle.obsoleto:  # sin esta nota, el 75530 salía como "lleva 7 min de retraso" (2026-12-11)
                 notas.append(
                     f"El tren {detalle.codigo_tren} del {detalle.fecha_salida} tiene dato no fiable (posición congelada o "
                     f"sin actualizar; último dato: {hora_madrid(detalle.ts_ingesta)}): dilo y no des su retraso ni su "
                     "posición como actuales"
                 )
+        if cancelacion is not None:
+            desde = hora_madrid(cancelacion.primera_vez_vista)
+            notas.append(
+                f"Renfe publica una cancelación vigente del tren {cancelacion.codigo_tren} (desde {desde}), pero el tren "
+                "aparece circulando: puede ser de otro día o parcial (la fecha de Renfe no es la del tren); dilo así"
+                if trenes
+                else f"Renfe da el tren {cancelacion.codigo_tren} como cancelado (aviso vigente desde {desde}): dilo"
+            )
         if not trenes:  # sin nota, contestaba "no hay información fiable" en vez de "no circula"
             notas.append(
                 f"Ningún tren con el código {args.codigo} circula ahora: puede que ya haya llegado a destino "
@@ -397,6 +448,9 @@ class Herramientas:
         if fuera := len(todos) - len(trenes):
             n = "n" if fuera > 1 else ""
             nota += f". No se cuenta{n} {fuera} tren{'es' if n else ''} con dato no fiable (posición congelada o sin actualizar)"
+        # "¿Cómo van los Cercanías de X?": sin el total, "ninguno con retraso" no dice si circula alguno (2026-12-11).
+        circulan = len(self.cliente.trenes(segmento=args.segmento, nucleo=args.nucleo))
+        nota += f". Circulan ahora {circulan} trenes{de}; {len(trenes)} con al menos {args.minimo} min de retraso"
         resultado.nota = nota + "."
         return resultado
 
@@ -437,11 +491,17 @@ class Herramientas:
         # La API no filtra incidencias ni alertas por estación: se filtran aquí por el código.
         incidencias = [i for i in self.cliente.incidencias() if any(a.codigo in codigos for a in i.estaciones)]
         alertas = [a for a in self.cliente.alertas().items if codigos & set(a.estaciones)]
+        def ficha(e: Any) -> dict[str, Any]:
+            # Tanda amplia 2026-12-11: la accesibilidad (0-2 de Radar) se guardaba y no se daba.
+            return {"codigo": e.codigo, "nombre": e.nombre} | (
+                {"accesibilidad_radar": f"nivel {e.accesibilidad} de 2"} if e.accesibilidad is not None else {}
+            )
+
         if len(elegidas) == 1:
-            estacion = {"codigo": elegidas[0].codigo, "nombre": elegidas[0].nombre, "ciudad": elegidas[0].ciudad}
+            estacion = ficha(elegidas[0]) | {"ciudad": elegidas[0].ciudad}
         else:
             estacion = {"complejo": elegidas[0].complejo, "ciudad": elegidas[0].ciudad,
-                        "estaciones": [{"codigo": e.codigo, "nombre": e.nombre} for e in elegidas]}
+                        "estaciones": [ficha(e) for e in elegidas]}
         datos = [{
             "estacion": estacion,
             "trenes": [_tren(t) for t in trenes[:MAX_ELEMENTOS]],
@@ -453,7 +513,14 @@ class Herramientas:
             "alertas": [self._alerta(a) for a in alertas[:MAX_ELEMENTOS]],
             "alertas_total": len(alertas),
         }]
-        return self._con_lo_mas_reciente("estado_estacion", datos, 1, trenes + [p.tren for p in pasados])
+        resultado = self._con_lo_mas_reciente("estado_estacion", datos, 1, trenes + [p.tren for p in pasados])
+        if any(e.accesibilidad is not None for e in elegidas):
+            # Radar no define los niveles (openapi: "Accessibility level reported by the source"): no inventar.
+            resultado.nota = (
+                "accesibilidad_radar es la escala de Radar (0-2), que no documenta qué significa cada nivel: dila así "
+                "(\"nivel N de 2 según Radar\") y no la traduzcas a \"adaptada\" o \"no adaptada\"."
+            )
+        return resultado
 
     def alertas(self, args: ArgsAlertas) -> ResultadoHerramienta:
         pagina = self.cliente.alertas(
@@ -470,7 +537,8 @@ class Herramientas:
         return _resultado("alertas", [self._alerta(a) for a in pagina.items], pagina.total, hora=hora)
 
     def incidencias(self, args: ArgsIncidencias) -> ResultadoHerramienta:
-        incidencias = self.cliente.incidencias(segmento=args.segmento, nucleo=args.nucleo)
+        nucleo = _nucleo_incidencias(args.nucleo) if args.nucleo else None
+        incidencias = self.cliente.incidencias(segmento=args.segmento, nucleo=nucleo)
         reciente = max(incidencias, key=lambda i: i.ts_ingesta, default=None)
         return _resultado(
             "incidencias",
@@ -493,7 +561,8 @@ class Herramientas:
             t for t in self.cliente.trenes()
             if t.origen_codigo in codigos["origen"] and t.destino_codigo in codigos["destino"]
         ]
-        datos = [_tren(t) for t in trenes[:MAX_ELEMENTOS]]
+        # "¿A qué hora sale el próximo tren de A a B?": la salida del horario está en el recorrido (solo LD).
+        datos = [_tren(t) | self._salida_prevista(t) for t in trenes[:MAX_ELEMENTOS]]
         resultado = self._con_lo_mas_reciente("trenes_entre", datos, len(trenes), trenes)
         nota = (
             f"Trenes que circulan ahora con salida en {args.origen} y destino final en {args.destino}: no es el "
@@ -503,6 +572,12 @@ class Herramientas:
             nota += f". {no_fiables} con dato no fiable (posición congelada o sin actualizar)"
         resultado.nota = nota + "."
         return resultado
+
+    def _salida_prevista(self, tren: TrenSalida) -> dict[str, Any]:
+        """{"salida_prevista": hora del horario en su origen} si el tren tiene recorrido; si no, {}."""
+        recorrido = self.cliente.recorrido(tren.id) if tren.segmento == "ld" else None
+        origen = recorrido[0] if recorrido else None
+        return {"salida_prevista": origen.salida_prevista} if origen and origen.salida_prevista else {}
 
     def _codigos_de(self, texto: str) -> set[str]:
         """Estaciones de `texto`: todas las de la ciudad si es una ciudad ("Madrid"); si no, las que se llaman así
@@ -523,9 +598,13 @@ class Herramientas:
         for tren_id in ids:
             eventos += self.cliente.eventos_tren(tren_id, desde=args.desde) or []  # None = la API no lo conoce
         eventos.sort(key=lambda e: e.ts)
-        campos = {"tren_id", "tipo", "ts", "retraso_anterior_min", "retraso_min", "proxima_estacion_codigo", "motivo"}
-        # Los ÚLTIMOS, en orden cronológico: para "¿cómo ha ido?" importa lo más reciente.
-        datos = [e.model_dump(include=campos) for e in eventos[-MAX_ELEMENTOS:]]
+        campos = {"tren_id", "tipo", "ts", "retraso_anterior_min", "retraso_min", "motivo"}
+        # Los ÚLTIMOS, en orden cronológico: para "¿cómo ha ido?" importa lo más reciente. Con el nombre de la
+        # estación: con el código, la respuesta decía "aparece en la estación 78604" (tanda amplia 2026-12-11).
+        datos = [
+            e.model_dump(include=campos) | {"proxima_estacion": self._nombre_estacion(e.proxima_estacion_codigo)}
+            for e in eventos[-MAX_ELEMENTOS:]
+        ]
         return _resultado("historial_tren", datos, len(eventos), hora=eventos[-1].ts if eventos else None)
 
     def buscar_procedimientos(self, args: ArgsBuscarProcedimientos) -> ResultadoHerramienta:

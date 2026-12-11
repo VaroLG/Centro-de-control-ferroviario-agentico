@@ -24,7 +24,15 @@ from ccf.api.app import crear_app
 from ccf.api.dependencias import ahora
 from ccf.cliente_api import ClienteAPI
 from ccf.detection.modelos import Alerta, EvidenciaRetraso
-from ccf.processing.modelos import Estacion, EstacionAfectada, EventoRetraso, Incidencia, ParadaRecorrido, Tren
+from ccf.processing.modelos import (
+    Cancelacion,
+    Estacion,
+    EstacionAfectada,
+    EventoRetraso,
+    Incidencia,
+    ParadaRecorrido,
+    Tren,
+)
 from ccf.rag.modelos import Filtros, Fragmento, FragmentoEncontrado, ResultadoBusqueda
 from ccf.storage import tablas
 from ccf.storage.conexion import crear_motor
@@ -91,7 +99,7 @@ def _poblar(motor) -> None:
         # Madrid → Pamplona con 6 paradas, camino de la 2.ª (Guadalajara): 5 por delante, para T3 (2026-12-11).
         tren("00605", retraso_min=3, retraso_registrado_min=3, ultima_estacion_codigo="60000",
              proxima_estacion_codigo="70200", proxima_estacion_nombre="Guadalajara", destino_codigo="80100",
-             destino_nombre="Pamplona/Iruña"),
+             destino_nombre="Pamplona/Iruña", anden_proximo="3", velocidad_kmh=180, material=["S-120"], accesible=True),
     ]
 
     def recorrido(codigo: str, *paradas: tuple[str, str, datetime | None, datetime | None]) -> list[ParadaRecorrido]:
@@ -116,7 +124,7 @@ def _poblar(motor) -> None:
                    a_las(10, 52)), ("80100", "Pamplona/Iruña", a_las(11, 40), None)),
     ]
     estaciones = [
-        Estacion(codigo=AVILA, nombre="Ávila", lat=40.66, lon=-4.68, ciudad="Ávila", es_cercanias=False),
+        Estacion(codigo=AVILA, nombre="Ávila", lat=40.66, lon=-4.68, ciudad="Ávila", es_cercanias=False, accesibilidad=2),
         Estacion(codigo="37201", nombre="Ávila-Norte", lat=40.67, lon=-4.69, ciudad="Ávila", es_cercanias=False),
         Estacion(codigo="17000", nombre="Madrid-Chamartín", lat=40.47, lon=-3.68, ciudad="Madrid", es_cercanias=True),
         # Con 60000, el complejo "Atocha" de data/estaciones_alias.json (E2, 2026-12-11).
@@ -136,7 +144,7 @@ def _poblar(motor) -> None:
     incidencias = [
         Incidencia(id="I-AVILA", titulo="Obras en Ávila", texto=TEXTO_LARGO,
                    estaciones=[EstacionAfectada(nombre="Ávila", codigo=AVILA)], **base_incidencia),
-        Incidencia(id="I-OTRA", titulo="Avería en Sevilla", texto="Avería.",
+        Incidencia(id="I-OTRA", titulo="Avería en Sevilla", texto="Avería.", nucleo="sevilla",  # así lo da Renfe
                    estaciones=[EstacionAfectada(nombre="Sevilla")], **base_incidencia),
     ]
     evidencia = EvidenciaRetraso(tren_id=f"ld-00622-{HOY}", retraso_min=35, ts=T0, aviso_min=30, grave_min=60)
@@ -153,14 +161,21 @@ def _poblar(motor) -> None:
     eventos = [
         EventoRetraso(tren_id=id_que_llego, codigo_tren="00999", segmento="ld", ts=T0 + timedelta(minutes=m),
                       tipo="aparece" if m == 0 else "cambio_retraso", retraso_min=m,
-                      retraso_anterior_min=None if m == 0 else m - 1)
+                      retraso_anterior_min=None if m == 0 else m - 1, proxima_estacion_codigo=AVILA)
         for m in range(12)
+    ]
+    # Cancelaciones de Renfe (C3, 2026-12-11): el 00777 no circula; el 00622 SÍ (la fecha del trip_id de Renfe no es
+    # la del tren: puede ser de otro día o parcial); la del 00400 ya no está vigente.
+    cancelaciones = [
+        Cancelacion(trip_id=f"{c}1{HOY}", segmento="ld", fecha_salida=HOY, codigo_tren=c, primera_vez_vista=T0,
+                    ts_fuente=T0, vigente=vigente)
+        for c, vigente in [("00777", True), ("00622", True), ("00400", False)]
     ]
     with motor.begin() as con:
         for tabla, modelos in [
             (tablas.trenes, trenes), (tablas.paradas_recorrido, paradas),  # paradas detrás: clave foránea
             (tablas.estaciones, estaciones), (tablas.incidencias, incidencias),
-            (tablas.alertas, alertas), (tablas.eventos_retraso, eventos),
+            (tablas.alertas, alertas), (tablas.eventos_retraso, eventos), (tablas.cancelaciones, cancelaciones),
         ]:
             upsert(con, tabla, modelos)
 

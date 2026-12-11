@@ -183,6 +183,20 @@ class EstacionAfectadaSalida(EsquemaSalida):
     codigo: str | None = Field(None, description="None si no se encontró en el catálogo")
 
 
+class CancelacionSalida(EsquemaSalida):
+    """Un tren que Renfe Data publica como cancelado. En LD la fecha del trip_id no es la del tren: si el tren
+    circula, la cancelación puede ser de otro día o parcial."""
+
+    trip_id: str
+    segmento: Segmento
+    fecha_salida: date = Field(description="Día (Madrid) en que se vio en el feed, no necesariamente el del tren")
+    codigo_tren: str | None = Field(None, description="Vacío en Cercanías si no se cruzó con un tren de Radar")
+    tren_id: str | None = None
+    primera_vez_vista: datetime
+    ts_fuente: datetime
+    vigente: bool = Field(description="Sigue apareciendo en el feed de Renfe")
+
+
 class IncidenciaSalida(EsquemaSalida):
     id: str
     fuente_original: str = Field(description="Atribución: 'ADIF', 'Renfe Cercanías'...")

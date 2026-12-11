@@ -28,7 +28,7 @@ from fastapi import FastAPI
 from sqlalchemy import Engine
 
 from ccf.api.metricas import instalar_metricas
-from ccf.api.rutas import alertas, consulta, estaciones, incidencias, salud, trenes, umbrales
+from ccf.api.rutas import alertas, cancelaciones, consulta, estaciones, incidencias, salud, trenes, umbrales
 from ccf.config import api_host, api_puerto, cargar_env
 from ccf.observability.logs import configurar_logging
 from ccf.storage.conexion import comprobar_esquema, crear_motor
@@ -47,6 +47,7 @@ ETIQUETAS = [
     {"name": "trenes", "description": "Estado actual de los trenes en circulación"},
     {"name": "estaciones", "description": "Catálogo de estaciones"},
     {"name": "incidencias", "description": "Avisos e incidencias de ADIF y Renfe (vía Trenalia)"},
+    {"name": "cancelaciones", "description": "Trenes que Renfe Data publica como cancelados"},
     {"name": "alertas", "description": "Anomalías detectadas por las reglas (sin LLM): activas e histórico"},
     {"name": "umbrales", "description": "Umbrales de las alertas de retraso, configurables"},
     {"name": "agente", "description": "Preguntas en lenguaje natural sobre la red y la normativa (con citas)"},
@@ -100,7 +101,7 @@ def crear_app(motor: Engine | None = None, agente: Any = POR_DEFECTO) -> FastAPI
         openapi_tags=ETIQUETAS,
         lifespan=lifespan,
     )
-    for modulo in (trenes, estaciones, incidencias, alertas, umbrales, consulta, salud):
+    for modulo in (trenes, estaciones, incidencias, cancelaciones, alertas, umbrales, consulta, salud):
         app.include_router(modulo.router)
     # Métricas de peticiones, latencias y errores en GET /metrics (metricas.py). Se guardan en app.state
     # para que los tests puedan leerlas.

@@ -26,6 +26,7 @@ prueba real (unas 6.000 al día).
 - Endpoints: `GET /trenes?segmento=&nucleo=&retraso_min=&codigo=&estacion=` (los dos últimos, fase 7),
   `GET /trenes/{id}` (con lo que dice cada fuente), `GET /trenes/{id}/eventos?desde=` (historial; fase 7; 404
   solo si ni eventos ni tren), `GET /estaciones?cercanias=&q=`, `GET /incidencias?estado=&segmento=&nucleo=`,
+  `GET /cancelaciones?codigo=&vigentes=` (2026-12-11: las de Renfe Data, que el agente no podía leer),
   `GET /alertas?estado=&segmento=&nucleo=&tipo=&severidad_min=&desde=&hasta=&limit=&offset=`,
   `GET /alertas/{id}`, `GET /umbrales`, `PUT /umbrales/{segmento}` y `GET /health`.
 - `estado` = `activas` (por defecto) | `cerradas` | `todas`, igual en alertas e incidencias.

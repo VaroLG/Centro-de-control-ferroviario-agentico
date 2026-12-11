@@ -73,13 +73,13 @@ máx. ~10 elementos, el resto resumido como "y N más") para no gastar tokens:
 
 | Herramienta | Qué devuelve | Origen |
 |---|---|---|
-| `estado_tren(codigo, estacion?)` | Última y próxima estación, retraso, hora y fuente del dato, qué dice cada fuente, últimas paradas pasadas con hora (`ya_paso_por`, LD), las 3 próximas + destino con llegada estimada (`proximas_paradas`, LD) y, con `estacion`, `parada_pedida` (si ya pasó y a qué hora); `nota` si el dato no es fiable, el código no circula, no para en esa estación o no hay recorrido | `GET /trenes?codigo=` → `GET /trenes/{id}` + `/recorrido` (+ `/estaciones`, una vez) |
-| `trenes_con_retraso(segmento, nucleo, minimo)` | Los más retrasados, ordenados por retraso | `GET /trenes` |
+| `estado_tren(codigo, estacion?)` | Última y próxima estación, retraso, hora y fuente del dato, qué dice cada fuente, últimas paradas pasadas con hora (`ya_paso_por`, LD), las 3 próximas + destino con `llegada_prevista` (horario) y `llegada_estimada` (con el retraso) por separado (`proximas_paradas`, LD) y, con `estacion`, `parada_pedida`; andén, velocidad, material y accesible si los hay; `cancelacion_renfe` si Renfe publica una vigente; `nota` si el dato no es fiable, el código no circula, está cancelado (o lo parece y circula), no para en esa estación o no hay recorrido | `GET /trenes?codigo=` → `GET /trenes/{id}` + `/recorrido` (+ `/estaciones`, una vez) |
+| `trenes_con_retraso(segmento, nucleo, minimo)` | Los más retrasados, ordenados por retraso; la nota dice cuántos circulan en el filtro. `nucleo` por su NOMBRE (validado: uno desconocido da error con la lista) | `GET /trenes` |
 | `estado_estacion(nombre \| codigo)` | Complejos (Atocha) juntos; si es ambigua, candidatas con código para volver a llamar. Trenes con esa próxima estación, los que ya pasaron (`ya_pasaron`, con hora de paso), incidencias y alertas que la afectan | `GET /estaciones?q=` + `GET /trenes?estacion=` + `/estaciones/{codigo}/pasados` + `/incidencias` + `/alertas` |
 | `alertas(activas, segmento, nucleo, tipo, severidad_min, desde, hasta)` | Alertas activas o históricas | `GET /alertas` |
 | `incidencias(segmento, nucleo)` | Avisos de Adif/Renfe, con su fuente original | `GET /incidencias` |
 | `historial_tren(codigo, desde)` | Evolución del retraso del tren | `GET /trenes/{id}/eventos` (nueva) |
-| `trenes_entre(origen, destino)` | Trenes que circulan ahora con salida en `origen` y destino final en `destino` (ciudad = todas sus estaciones; estación concreta o alias = solo esa); `nota`: no es el horario ni cuenta los que siguen más allá (T4, 2026-12-11) | `GET /estaciones?q=` (x2) → `GET /trenes`, filtrado en la herramienta |
+| `trenes_entre(origen, destino)` | Trenes que circulan ahora con salida en `origen` y destino final en `destino` (ciudad = todas sus estaciones; estación concreta o alias = solo esa), con su `salida_prevista` del origen (LD con recorrido); `nota`: no es el horario ni cuenta los que siguen más allá (T4, 2026-12-11) | `GET /estaciones?q=` (x2) → `GET /trenes`, filtrado en la herramienta |
 | `buscar_procedimientos(pregunta, operador, solo_vigentes)` | Fragmentos con cita, o rechazo explicado | `buscar()` |
 
 Cambios en la API [C]: filtros `codigo` y `estacion` (próxima estación) en `GET /trenes`; ruta

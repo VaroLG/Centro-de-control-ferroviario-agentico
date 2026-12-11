@@ -179,3 +179,9 @@ def test_comprobaciones_de_la_tanda_amplia(script):
     con_fuente = respuesta("No tengo el horario de mañana, pero ahora circula el 605 [D1].").model_copy(
         update={"fuentes": [{"marca": "D1", "herramienta": "trenes_entre", "fuente": "radar", "hora": None}]})
     assert all(script.comprobar(cercana, con_fuente).values())
+
+
+def test_retraso_negativo_con_guion_largo(script):
+    # Tanda amplia 2026-12-11 (#2): "–2 minutos" (guion largo) no se leía y la respuesta, correcta, salía mal.
+    assert script._minutos_citados("registra un retraso de –2 minutos") == [-2]
+    assert script._minutos_citados("−3 min y -4 min") == [-3, -4]
