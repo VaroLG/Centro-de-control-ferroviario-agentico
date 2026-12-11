@@ -34,8 +34,12 @@ def auditoria(script):
 
 def test_estaciones_resueltas_ambiguas_y_que_no_existen(auditoria):
     e = auditoria["estaciones"]
-    assert e["resuelta"] == {"Ávila": "Ávila", "avila norte": "Ávila-Norte"}
-    assert e["candidatas"] == {"Madrid": ["Madrid - Atocha Cercanías", "Madrid-Chamartín", "Madrid-Puerta de Atocha"]}
+    assert e["resuelta"] == {"avila norte": "Ávila-Norte"}
+    # E6 (2026-12-11): "Ávila" es exacta, pero "Ávila-Norte" la contiene: se pregunta cuál.
+    assert e["candidatas"] == {
+        "Ávila": ["Ávila", "Ávila-Norte"],
+        "Madrid": ["Madrid - Atocha Cercanías", "Madrid-Chamartín", "Madrid-Puerta de Atocha"],
+    }
     assert e["no_existe"] == ["Atlántida"]
 
 

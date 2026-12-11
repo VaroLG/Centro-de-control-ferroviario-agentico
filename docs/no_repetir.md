@@ -63,6 +63,11 @@ Se lee cuando se toca el área correspondiente (ESTADO.md solo guarda las que af
   "no hay retrasos" con 22 trenes. Las herramientas validan y traducen el nombre (herramientas.Nucleo).
 - Cancelaciones de Renfe: en LD la fecha del trip_id no es la del tren; 5 de 16 vigentes tenían el tren circulando.
   Nunca decir "cancelado" de un tren que circula: "Renfe publica una cancelación, pero aparece circulando".
+- Estaciones (E6, 2026-12-11, Álvaro): un nombre exacto que otra estación contiene como palabra entera ("Delicias"
+  → "Zaragoza - Delicias", "Ávila" → "Ávila-Norte") se pregunta siempre (herramientas.contiene_palabra). Los
+  generadores de preguntar_agente.py usan la misma regla para no elegir estaciones por las que el agente preguntaría.
+- Conversaciones (T9): el serializador de LangGraph solo admite los tipos de conversaciones.TIPOS_GUARDADOS. Un
+  modelo propio nuevo en el PRIMER nivel del estado del grafo va en esa lista, o la conversación vuelve a medias.
 - Redactar NO ve las descripciones de las herramientas (solo las ve planificar, por bind_tools): lo que deba saber
   para leer un resultado va en `ResultadoHerramienta.nota`. Sin ella, ante "(y 434 más)" dudó del máximo (2026-12-10).
 - Radar da trenes "congelados" (sobre todo Cercanías): misma posición durante horas y retraso que sube al ritmo del

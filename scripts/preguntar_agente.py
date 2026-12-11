@@ -35,6 +35,7 @@ from datetime import datetime, timedelta
 from pathlib import Path
 from typing import Any
 
+from ccf.agentes.herramientas import contiene_palabra
 from ccf.api.esquemas import ConsultaSalida, TrenSalida
 from ccf.cliente_api import APINoDisponible, ClienteAPI, ErrorAPI
 from ccf.config import cargar_env
@@ -191,6 +192,14 @@ def _ha_pasado(paso: bool) -> Callable[[ClienteAPI, random.Random, set[str]], Pr
     return generar
 
 
+def _una_sola_estacion(cliente: ClienteAPI, nombre: str) -> bool:
+    """¿El nombre lleva a UNA estación sin que el agente pregunte? Si no, estado_estacion devuelve candidatas y la
+    pregunta mediría otra cosa: exacta y sin otra que la contenga ("Delicias" → "Zaragoza - Delicias": E6)."""
+    candidatas = cliente.estaciones(q=nombre)
+    exactas = [e for e in candidatas if _normalizar(e.nombre) == _normalizar(nombre)]
+    return len(exactas) == 1 and not any(contiene_palabra(e.nombre, nombre) for e in candidatas if e not in exactas)
+
+
 def _salida_estacion(cliente: ClienteAPI, rng: random.Random, usados: set[str]) -> Pregunta | None:
     """"¿Qué tren acaba de salir de X?": X = última estación pasada de un LD; respuesta = el primero de pasados."""
     candidatos = [t for t in cliente.trenes(segmento="ld") if t.ultima_estacion_codigo and not t.obsoleto]
@@ -201,9 +210,7 @@ def _salida_estacion(cliente: ClienteAPI, rng: random.Random, usados: set[str]) 
         if not pasados or not catalogo or catalogo[0].nombre in usados:  # la misma estación dos veces no aporta
             continue
         nombre = catalogo[0].nombre
-        # El nombre debe llevar a UNA estación: si no, estado_estacion devuelve candidatas y el agente pregunta.
-        exactas = [e for e in cliente.estaciones(q=nombre) if _normalizar(e.nombre) == _normalizar(nombre)]
-        if len(exactas) == 1:
+        if _una_sola_estacion(cliente, nombre):
             return {
                 "tipo": "salida_estacion", "pregunta": f"¿Qué tren acaba de salir de {nombre}?",
                 "herramientas": ["estado_estacion"], "esperado": {"estacion": nombre, "codigo": pasados[0].tren.codigo_tren},
@@ -316,8 +323,7 @@ def _estacion_con_trenes(cliente: ClienteAPI, rng: random.Random, usados: set[st
     nombres = list(por_estacion)
     rng.shuffle(nombres)
     for nombre in sorted(nombres, key=lambda n: n in usados):
-        exactas = [e for e in cliente.estaciones(q=nombre) if _normalizar(e.nombre) == _normalizar(nombre)]
-        if len(exactas) == 1:
+        if _una_sola_estacion(cliente, nombre):
             return nombre, por_estacion[nombre]
     return None
 

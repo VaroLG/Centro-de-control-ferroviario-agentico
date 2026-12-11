@@ -241,6 +241,12 @@ def test_estado_tren_dice_si_renfe_publica_una_cancelacion(herr):
     assert [c.codigo_tren for c in herr.cliente.cancelaciones(codigo="777")] == ["00777"]
 
 
+def test_estado_tren_sin_ultima_estacion_lo_dice(herr):
+    # T5/T8 (2026-12-11): ~90 trenes (los que solo da Trenalia) no traen última estación: que no parezca un fallo.
+    assert "no se sabe su última estación" in herr.ejecutar("estado_tren", {"codigo": "622"}).nota
+    assert "última estación" not in herr.ejecutar("estado_tren", {"codigo": "605"}).nota  # la tiene (Madrid)
+
+
 def test_estado_tren_sin_recorrido_no_inventa_paradas(herr):
     r = herr.ejecutar("estado_tren", {"codigo": "622"})  # el 00622 no tiene recorrido (circula dos días)
     assert r.total == 2 and all(d["ya_paso_por"] == [] and d["ya_paso_por_total"] == 0 for d in r.datos)
@@ -268,9 +274,20 @@ def test_estacion_ambigua_devuelve_candidatos(herr):
     assert all("trenes" not in d for d in r.datos)  # candidatos para que el agente pregunte, sin trenes
 
 
-def test_estacion_con_nombre_exacto_trae_trenes_incidencias_y_alertas(herr):
-    # "avila" coincide con "Ávila" y con "Ávila-Norte", pero solo una es exacta (sin tildes ni mayúsculas).
+def test_nombre_exacto_contenido_en_otra_estacion_pregunta_cual(herr):
+    """E6 (2026-12-11, decidido por Álvaro): "Delicias" se resolvía sin avisar a la de Madrid, cuando casi siempre se
+    pregunta por Zaragoza - Delicias. Si otra estación contiene el nombre como palabra entera, se pregunta siempre
+    ("Ávila" y "Ávila-Norte"). Una palabra a medias no cuenta ("Tol" no está en "Tolosa")."""
     r = herr.ejecutar("estado_estacion", {"nombre": "avila"})
+    assert {d["codigo"] for d in r.datos} == {AVILA, "37201"} and "pregunta" in r.nota
+    from ccf.agentes.herramientas import contiene_palabra
+
+    assert contiene_palabra("Zaragoza - Delicias", "Delicias") and contiene_palabra("Ávila-Norte", "avila")
+    assert not contiene_palabra("Tolosa", "Tol")
+
+
+def test_estacion_elegida_trae_trenes_incidencias_y_alertas(herr):
+    r = herr.ejecutar("estado_estacion", {"codigo": AVILA})
     assert r.error is None and len(r.datos) == 1
     estado = r.datos[0]
     assert estado["estacion"]["codigo"] == AVILA
@@ -284,6 +301,22 @@ def test_estacion_con_nombre_exacto_trae_trenes_incidencias_y_alertas(herr):
     ]
     assert [i["titulo"] for i in estado["incidencias"]] == ["Obras en Ávila"]  # la de Sevilla, fuera
     assert [a["titulo"] for a in estado["alertas"]] == ["Retraso en Ávila"]
+
+
+def test_estacion_resultado_compacto(herr, monkeypatch):
+    """T7 (2026-12-11): Chamartín o Sants daban ~6.000 caracteres (~2.000 tokens, más latencia). Sin lo repetido (la
+    próxima estación de los que llegan es la consultada; hora y fuente ya van en el resultado; vacíos) y menos trenes
+    por lista, con el total para el "y N más"."""
+    from ccf.agentes import herramientas as modulo
+
+    assert modulo.MAX_TRENES_ESTACION == 5
+    monkeypatch.setattr(modulo, "MAX_TRENES_ESTACION", 2)  # Ávila tiene 4 que llegan y 3 que ya pasaron
+    estado = herr.ejecutar("estado_estacion", {"codigo": AVILA}).datos[0]
+    assert (len(estado["trenes"]), estado["trenes_total"]) == (2, 4)
+    assert (len(estado["ya_pasaron"]), estado["ya_pasaron_total"]) == (2, 3)
+    llega, paso = estado["trenes"][0], estado["ya_pasaron"][0]
+    assert not {"proxima_estacion", "hora_del_dato", "fuente"} & set(llega) and None not in llega.values()
+    assert not {"hora_del_dato", "fuente"} & set(paso) and "proxima_estacion" in paso  # a dónde va tras pasar
 
 
 def test_estacion_complejo_junta_las_dos_de_atocha(herr):
@@ -310,7 +343,7 @@ def test_estacion_con_nombre_repetido_se_elige_por_codigo(herr):
 
 def test_estacion_da_la_accesibilidad_de_radar_sin_traducirla(herr):
     # Radar no documenta qué es cada nivel (0-2): se da tal cual y la nota pide no traducirlo a "adaptada".
-    r = herr.ejecutar("estado_estacion", {"nombre": "Ávila"})
+    r = herr.ejecutar("estado_estacion", {"codigo": AVILA})
     assert r.datos[0]["estacion"]["accesibilidad_radar"] == "nivel 2 de 2"
     assert "no documenta" in r.nota
 

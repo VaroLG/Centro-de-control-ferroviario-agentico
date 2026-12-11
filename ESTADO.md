@@ -80,7 +80,7 @@ Paréntesis cerrado: auditoría ponytail 2026-12-09 subsanada (8 de 8 puntos, un
   estado_estacion admite `codigo` (nombres repetidos) y junta los complejos · api/alias_estaciones.py
 
 ## Estado
-- 875 tests rápidos (+1 que necesita torch: extra `rag-modelos`) + 10 `lento` en verde (2026-12-11), ruff limpio, 6 migraciones, CI con extra `rag` y `-m "not lento"`.
+- 879 tests rápidos (+1 que necesita torch: extra `rag-modelos`) + 10 `lento` en verde (2026-12-11), ruff limpio, 6 migraciones, CI con extra `rag` y `-m "not lento"`.
   Tests que necesiten Streamlit: `pytest.importorskip("streamlit")` (la CI no instala `ui`).
 - Panel y API probados con datos reales (2026-12-03/04). Corpus RAG en data/knowledge_base/; Renfe/Ouigo/Iryo solo en local.
 - Pendientes menores: núcleo "45" sin traducir; núcleo con dos nombres
@@ -129,7 +129,12 @@ Bilbao), nombres en historial_tren, y andén/velocidad/material, cancelaciones (
 accesibilidad de estación y salida prevista en trenes_entre. Detalle en docs/mapa_preguntas_agente.md.
 Tanda amplia 2 (13:56): perdida, el proveedor del LLM (NVIDIA) dio 429 desde la 3.ª pregunta y el script quemó
 las 56 en 2 min. preguntar_agente.py ahora espera 60 s y repite (3 veces) y para tras 3 preguntas seguidas sin modelo.
-SIGUIENTE: relanzar la tanda amplia cuando NVIDIA vuelva; latencia 18-135 s (mediana ~35 s) sin mirar.
+Tanda amplia 3 (14:33): NVIDIA siguió con 429; Álvaro la paró. Mientras: T7 hecho (estado_estacion sin repetidos
+ni vacíos y 5 trenes por lista: Chamartín 6.400 → 2.500 caracteres).
+E6 (preguntar si otra estación contiene el nombre; Álvaro eligió "siempre": 119 estaciones), T5/T8 (nota sin
+última estación) y T9 (tipos propios registrados en el serializador de LangGraph) hechos (2026-12-11).
+SIGUIENTE: relanzar la tanda amplia cuando NVIDIA vuelva (o con Groq);
+latencia 18-135 s (mediana ~35 s) sin mirar.
 Después: validar preguntas_agente.yaml y lanzar
 `uv run python scripts/evaluar_agente.py` (Tarea 10, paso 4; resumen al ADR 0012); Tarea 11. A12 de §9: falta revisarlo en el navegador (Álvaro; el chat ya responde).
 Siempre `uv sync --extra rag --extra rag-modelos --extra ui --extra agentes`.

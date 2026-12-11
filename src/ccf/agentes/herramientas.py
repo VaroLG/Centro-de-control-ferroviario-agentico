@@ -14,6 +14,7 @@ Cómo encaja:
 from __future__ import annotations
 
 import logging
+import re
 from collections.abc import Callable
 from datetime import datetime, timedelta
 from typing import Annotated, Any
@@ -36,6 +37,9 @@ from ccf.rag.modelos import Filtros, OperadorRag, ResultadoBusqueda
 log = logging.getLogger(__name__)
 
 MAX_ELEMENTOS = 10  # por herramienta (A5); el resto se resume con `total` → "y N más"
+# estado_estacion lleva DOS listas de trenes: con 10 en cada una, Chamartín o Sants daban ~6.000 caracteres (~2.000
+# tokens, más latencia). Con 5 y sin campos repetidos, 2.000-2.800 (T7, 2026-12-11, decidido por Álvaro).
+MAX_TRENES_ESTACION = 5
 MAX_TEXTO_INCIDENCIA = 300  # caracteres: el texto de un aviso puede ser una página entera
 Buscar = Callable[[str, int, Filtros | None], ResultadoBusqueda]  # la firma de ccf.rag.busqueda.buscar
 
@@ -233,6 +237,21 @@ def _tren(t: TrenSalida) -> dict[str, Any]:
     }
 
 
+def contiene_palabra(nombre: str, buscado: str) -> bool:
+    """¿`nombre` contiene `buscado` como palabra(s) entera(s), sin tildes ni mayúsculas? "Zaragoza - Delicias" contiene
+    "Delicias"; "Tolosa" no contiene "Tol". Lo usa estado_estacion para E6 (y preguntar_agente, para no elegir
+    estaciones por las que el agente preguntaría)."""
+    patron = rf"(?<![a-z0-9]){re.escape(normalizar(buscado).strip())}(?![a-z0-9])"
+    return re.search(patron, normalizar(nombre)) is not None
+
+
+def _tren_compacto(t: TrenSalida, *quitar: str) -> dict[str, Any]:
+    """`_tren` sin lo que en una lista larga se repite en cada tren (hora y fuente del dato, que ya van en el
+    resultado), sin los campos vacíos y sin `quitar` (T7, 2026-12-11)."""
+    fuera = {"hora_del_dato", "fuente", *quitar}
+    return {k: v for k, v in _tren(t).items() if v is not None and k not in fuera}
+
+
 def _horas(parada: Any, retraso_min: int | None, pasada: bool) -> tuple[datetime | None, datetime | None]:
     """(hora del horario, hora estimada = horario + retraso actual) de una parada del recorrido.
 
@@ -395,6 +414,12 @@ class Herramientas:
                     )
             if proximas or datos[-1].get("parada_pedida"):
                 notas.append(NOTA_HORAS)
+            if detalle.ultima_estacion_codigo is None and detalle.proxima_estacion_codigo is not None:
+                # T5/T8 (2026-12-11): ~90 trenes (los que solo da Trenalia) no la traen; que no parezca un fallo.
+                notas.append(
+                    f"Del tren {detalle.codigo_tren} no se sabe su última estación (la fuente no la da): a \"¿dónde "
+                    "está?\" responde con su próxima estación"
+                )
             if detalle.obsoleto:  # sin esta nota, el 75530 salía como "lleva 7 min de retraso" (2026-12-11)
                 notas.append(
                     f"El tren {detalle.codigo_tren} del {detalle.fecha_salida} tiene dato no fiable (posición congelada o "
@@ -464,16 +489,20 @@ class Herramientas:
             if not candidatas:
                 return _error("estado_estacion", f"No hay ninguna estación que se llame {args.nombre!r}.")
             exactas = [e for e in candidatas if normalizar(e.nombre) == normalizar(args.nombre)]
+            # E6 (2026-12-11, decidido por Álvaro): con una exacta, si OTRA la contiene como palabra entera
+            # ("Delicias" → "Zaragoza - Delicias"), también se pregunta: casi siempre se quería la otra.
+            contenedoras = [e for e in candidatas if e not in exactas and contiene_palabra(e.nombre, args.nombre)]
             complejos = {e.complejo for e in candidatas}
             if len(candidatas) > 1 and len(complejos) == 1 and None not in complejos:
                 elegidas = candidatas  # un complejo ("Atocha"): sus estaciones, juntas (E2, 2026-12-11)
-            elif len(candidatas) > 1 and len(exactas) != 1:
-                # Ambigua ("Madrid", o dos "Cartagena"): las candidatas, para que el agente pregunte cuál (A5).
+            elif len(candidatas) > 1 and (len(exactas) != 1 or contenedoras):
+                # Ambigua ("Madrid", dos "Cartagena", "Delicias"): las candidatas, para que el agente pregunte (A5).
+                ambiguas = candidatas if len(exactas) != 1 else exactas + contenedoras
                 datos = [
                     {"codigo": e.codigo, "nombre": e.nombre, "ciudad": e.ciudad, "cercanias": e.es_cercanias}
-                    for e in candidatas[:MAX_ELEMENTOS]
+                    for e in ambiguas[:MAX_ELEMENTOS]
                 ]
-                resultado = _resultado("estado_estacion", datos, len(candidatas))
+                resultado = _resultado("estado_estacion", datos, len(ambiguas))
                 resultado.nota = (
                     "Varias estaciones encajan: pregunta al usuario cuál (por su nombre, su ciudad o si es de Cercanías) "
                     "y vuelve a llamar a estado_estacion con el `codigo` de la elegida."
@@ -504,9 +533,11 @@ class Herramientas:
                         "estaciones": [ficha(e) for e in elegidas]}
         datos = [{
             "estacion": estacion,
-            "trenes": [_tren(t) for t in trenes[:MAX_ELEMENTOS]],
+            # Los que llegan: su próxima estación es la consultada, no se repite.
+            "trenes": [_tren_compacto(t, "proxima_estacion") for t in trenes[:MAX_TRENES_ESTACION]],
             "trenes_total": len(trenes),
-            "ya_pasaron": [{**_tren(p.tren), "hora_paso": p.hora_paso} for p in pasados[:MAX_ELEMENTOS]],
+            # Los que pasaron: su próxima estación dice a dónde van; la hora de paso va aunque sea desconocida.
+            "ya_pasaron": [_tren_compacto(p.tren) | {"hora_paso": p.hora_paso} for p in pasados[:MAX_TRENES_ESTACION]],
             "ya_pasaron_total": len(pasados),
             "incidencias": [self._incidencia(i) for i in incidencias[:MAX_ELEMENTOS]],
             "incidencias_total": len(incidencias),

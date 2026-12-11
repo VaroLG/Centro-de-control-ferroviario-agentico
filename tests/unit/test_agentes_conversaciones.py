@@ -113,3 +113,33 @@ def test_conversaciones_db_ignorada():
     # Se comprueba lo que hace git (hoy la cubre `data/*.db`), no que exista una línea concreta en .gitignore.
     raiz = Path(__file__).resolve().parents[2]
     assert subprocess.run(["git", "check-ignore", "-q", "data/conversaciones.db"], cwd=raiz).returncode == 0
+
+
+def test_los_tipos_propios_se_recuperan_tal_cual_y_con_lista_explicita(herramientas, tmp_path):
+    """T9 (2026-12-11): LangGraph avisaba "Deserializing unregistered type ccf.agentes.modelos.Comprension… will be
+    blocked in a future version". Se registran los tipos propios en el serializador; con lista explícita, un tipo
+    que faltara se bloquearía y la conversación volvería a medias: por eso se guarda y se relee un turno COMPLETO
+    (datos y documentos) y se comprueba que cada objeto vuelve con su clase."""
+    from test_agentes_grafo import BUSCA, TREN, pide
+
+    from ccf.agentes.conversaciones import TIPOS_GUARDADOS
+    from ccf.agentes.modelos import Comprension, ResultadoHerramienta
+
+    assert TIPOS_GUARDADOS  # lista explícita, no "todo vale con aviso"
+    ruta = str(tmp_path / "conversaciones.db")
+    texto = "El 622 lleva 3 min de retraso [D1]. Tienes derecho a una indemnización [F1]."
+    guion = [entiende("mixta"), pide(TREN), pide(BUSCA), AIMessage(content=texto)]
+    checkpointer = abrir_checkpointer(ruta)
+    grafo = construir_grafo(ModeloFalso(guion=guion), herramientas, checkpointer, GLOSARIO, lambda: T0)
+    grafo.invoke({"pregunta": "¿Cómo va el 622 y qué me devuelven?"}, config=_config("t9"))
+    checkpointer.conn.close()
+
+    releido = abrir_checkpointer(ruta)  # como al reiniciar la API
+    estado = releido.get_tuple(_config("t9")).checkpoint["channel_values"]
+    releido.conn.close()
+    assert isinstance(estado["comprension"], Comprension)
+    assert all(isinstance(r, ResultadoHerramienta) for r in estado["resultados"])
+    assert isinstance(estado["respuesta"], RespuestaAgente)
+    assert estado["respuesta"].citas[0].marca == "F1"
+    # Los fragmentos vuelven como diccionario (model_construct de LangGraph, ya era así): basta con que estén enteros.
+    assert [f["fragmento"]["doc"] for r in estado["resultados"] for f in r.fragmentos] == ["rcf"]

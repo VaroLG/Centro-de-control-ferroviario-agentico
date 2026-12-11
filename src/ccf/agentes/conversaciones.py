@@ -20,8 +20,10 @@ from pathlib import Path
 
 from langchain_core.messages import AIMessage, AnyMessage, HumanMessage
 from langgraph.checkpoint.base import BaseCheckpointSaver
+from langgraph.checkpoint.serde.jsonplus import JsonPlusSerializer
 from langgraph.checkpoint.sqlite import SqliteSaver
 
+from ccf.agentes import modelos
 from ccf.agentes.modelos import RespuestaAgente, TurnoGuardado
 
 TURNOS_CONTEXTO = 3  # A10: el LLM ve los 3 últimos turnos; más contexto = más tokens y más latencia
@@ -33,13 +35,23 @@ def ultimos_turnos(mensajes: list[AnyMessage], n: int = TURNOS_CONTEXTO) -> list
     return mensajes[-2 * n:] if n > 0 else []  # ojo: mensajes[-0:] devolvería TODA la lista
 
 
+# Tipos propios que viajan en el estado del grafo (T9, 2026-12-11). Sin lista, LangGraph los carga con el aviso
+# "Deserializing unregistered type … will be blocked in a future version"; con lista, uno que falte se bloquea y la
+# conversación vuelve a medias: test_los_tipos_propios_se_recuperan_tal_cual_y_con_lista_explicita relee un turno
+# completo (datos + documentos). Solo los del PRIMER nivel del estado: LangGraph los rehace con model_construct y
+# lo anidado (fragmentos, citas) vuelve como diccionario, sin pasar por la lista. Si se añade un campo al estado
+# con un modelo propio, añadirlo aquí.
+TIPOS_GUARDADOS = (modelos.Comprension, modelos.ResultadoHerramienta, modelos.RespuestaAgente)
+
+
 def abrir_checkpointer(ruta: str) -> SqliteSaver:
     """Abre (o crea) la base de conversaciones; las tablas las crea SqliteSaver al primer uso (sin Alembic).
     Quien la abre la cierra con `checkpointer.conn.close()`."""
     Path(ruta).parent.mkdir(parents=True, exist_ok=True)  # en un clon limpio la carpeta puede no existir
     # check_same_thread=False: FastAPI atiende cada petición `def` en un hilo distinto y todas comparten esta
     # conexión. Es seguro porque SqliteSaver ya pasa cada operación por su propio lock.
-    return SqliteSaver(sqlite3.connect(ruta, check_same_thread=False))
+    serde = JsonPlusSerializer(allowed_msgpack_modules=[(t.__module__, t.__name__) for t in TIPOS_GUARDADOS])
+    return SqliteSaver(sqlite3.connect(ruta, check_same_thread=False), serde=serde)
 
 
 def mensaje_final(respuesta: RespuestaAgente) -> AIMessage:
