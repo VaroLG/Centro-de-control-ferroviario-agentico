@@ -222,6 +222,30 @@ def test_estaciones_busqueda(cliente, motor):
     assert [e["codigo"] for e in cliente.get("/estaciones", params={"cercanias": True}).json()] == ["04040"]
 
 
+def test_estaciones_alias_complejo_y_orden_por_importancia(cliente, motor):
+    # Revisión anticipada del 2026-12-11 (E2-E5): "Gerona" y "Puerta de Atocha" no existían, "Atocha" eran dos
+    # estaciones sin más y en "Madrid" las principales quedaban fuera de las 10 primeras (orden alfabético).
+    def estacion(codigo, nombre, nivel):
+        return Estacion(codigo=codigo, nombre=nombre, lat=40.4, lon=-3.7, es_cercanias=True, nivel_servicio=nivel)
+
+    guardar(motor, tablas.estaciones, [
+        estacion("79300", "Girona", 1), estacion("60000", "Madrid Pta.Atocha - Almudena Grandes", 1),
+        estacion("18000", "Madrid - Atocha Cercanías", 1), estacion("70002", "Asamblea de Madrid-Entrevías", 3),
+        estacion("70100", "Alcobendas Madrid Norte", None),
+    ])
+
+    def buscar(q):
+        return cliente.get("/estaciones", params={"q": q}).json()
+
+    assert [e["nombre"] for e in buscar("Gerona")] == ["Girona"]  # alias
+    assert [e["codigo"] for e in buscar("PUERTA DE ATOCHA")] == ["60000"]  # alias, sin mayúsculas ni tildes
+    atocha = buscar("Atocha")
+    assert {e["codigo"] for e in atocha} == {"60000", "18000"} and {e["complejo"] for e in atocha} == {"Atocha"}
+    assert buscar("Gerona")[0]["complejo"] is None  # un alias de una sola estación no es un complejo
+    # Por nivel de servicio (1 = principal; sin nivel, al final) y luego por nombre.
+    assert [e["codigo"] for e in buscar("Madrid")] == ["18000", "60000", "70002", "70100"]
+
+
 def test_incidencias_activas_por_defecto(cliente, motor):
     base = {"fuente_original": "ADIF", "titulo": "t", "texto": "x", "nivel": "afecta", "segmento": "ld",
             "primera_vez_vista": T0, "ts_fuente": T0, "ts_ingesta": T0}

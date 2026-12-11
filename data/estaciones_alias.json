@@ -1,0 +1,24 @@
+{
+  "_para_que": "Cómo nombra una persona las estaciones -> códigos del catálogo (revisión del agente 2026-12-11, E2-E4). Lo usa GET /estaciones?q= (src/ccf/api/alias_estaciones.py), para el agente y para el buscador de la UI. Un alias con VARIOS códigos es un complejo: estado_estacion junta sus datos (p. ej. las dos estaciones de Atocha). Se compara sin mayúsculas, tildes ni signos.",
+  "alias": {
+    "Atocha": ["60000", "18000"],
+    "Madrid Atocha": ["60000", "18000"],
+    "Puerta de Atocha": ["60000"],
+    "Almudena Grandes": ["60000"],
+    "María Zambrano": ["54413", "54500"],
+    "Málaga María Zambrano": ["54413", "54500"],
+    "Gerona": ["79300"],
+    "Lérida": ["78400"],
+    "Lleida": ["78400"],
+    "Orense": ["22100"],
+    "La Coruña": ["31412"],
+    "Coruña": ["31412"],
+    "Plaza de Cataluña": ["78805"],
+    "Plaza Cataluña": ["78805"],
+    "Plaça de Catalunya": ["78805"],
+    "San Sebastián": ["11511"],
+    "Donostia": ["11511"],
+    "Castellón": ["65300"],
+    "Alicante": ["60911"]
+  }
+}

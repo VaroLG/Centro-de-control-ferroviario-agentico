@@ -171,8 +171,9 @@ class EstacionSalida(EsquemaSalida):
     provincia: str | None = None
     es_cercanias: bool
     tipo: str | None = None
-    nivel_servicio: int | None = None
+    nivel_servicio: int | None = Field(None, description="Importancia según Radar: 1 = principal; vacío = solo Cercanías")
     accesibilidad: int | None = Field(None, description="Escala de la fuente: 0-2")
+    complejo: str | None = Field(None, description="Complejo al que pertenece (p. ej. 'Atocha': Cercanías + Alta Velocidad)")
 
 
 class EstacionAfectadaSalida(EsquemaSalida):

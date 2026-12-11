@@ -6,6 +6,7 @@ from typing import Annotated
 
 from fastapi import APIRouter, Query
 
+from ccf.api import alias_estaciones
 from ccf.api.dependencias import Conexion
 from ccf.api.esquemas import EstacionSalida, PasoSalida, TrenSalida
 from ccf.processing.modelos import CodigoEstacion
@@ -22,10 +23,21 @@ def listar_estaciones(
         bool | None, Query(description="true = solo estaciones con Cercanías; false = sin Cercanías")
     ] = None,
     q: Annotated[
-        str | None, Query(min_length=2, description="Busca en nombre y ciudad, sin distinguir tildes ni mayúsculas")
+        str | None,
+        Query(min_length=2, description="Busca en nombre y ciudad, sin distinguir tildes ni mayúsculas; admite alias "
+              "('Gerona', 'Puerta de Atocha'; data/estaciones_alias.json) y ordena por importancia"),
     ] = None,
 ) -> list[EstacionSalida]:
-    return [EstacionSalida.model_validate(e) for e in repositorio.leer_estaciones(con, cercanias=cercanias, q=q)]
+    alias = alias_estaciones.codigos(q) if q else None
+    estaciones = repositorio.leer_estaciones(con, cercanias=cercanias, q=None if alias else q)
+    if alias:
+        estaciones = [e for e in estaciones if e.codigo in alias]
+    if q:  # con búsqueda, las principales primero: en "Madrid" (18) quedaban fuera Atocha y Chamartín (2026-12-11)
+        estaciones.sort(key=lambda e: (e.nivel_servicio is None, e.nivel_servicio or 0, e.nombre))
+    return [
+        EstacionSalida.model_validate(e).model_copy(update={"complejo": alias_estaciones.complejo(e.codigo)})
+        for e in estaciones
+    ]
 
 
 @router.get(
