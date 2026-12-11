@@ -185,3 +185,23 @@ def test_retraso_negativo_con_guion_largo(script):
     # Tanda amplia 2026-12-11 (#2): "–2 minutos" (guion largo) no se leía y la respuesta, correcta, salía mal.
     assert script._minutos_citados("registra un retraso de –2 minutos") == [-2]
     assert script._minutos_citados("−3 min y -4 min") == [-3, -4]
+
+
+def test_si_el_modelo_no_responde_espera_y_repite_la_pregunta(script, cliente, monkeypatch):
+    """Tanda 2026-12-11 13:56: el proveedor del LLM dio 429; cada pregunta fallaba en segundos y la tanda se gastó
+    entera en 2 min (55 consultas, empeorando el límite). Ahora espera y repite; si no vuelve, se rinde."""
+    caido = respuesta("El modelo de lenguaje no responde en este momento.").model_copy(
+        update={"rechazada": True, "motivo": "error"})
+    bien = respuesta("El 114 lleva 20 min [D1].")
+    guion = [caido, caido, bien]
+    monkeypatch.setattr(cliente, "consultar", lambda pregunta: guion.pop(0))
+    esperas: list[float] = []
+    p = {"tipo": "retraso", "pregunta": "¿Cuánto retraso lleva el tren 114?", "herramientas": ["estado_tren"],
+         "esperado": {"codigo": "114", "retraso_min": 20}}
+    fila = script.preguntar_con_espera(cliente, p, dormir=esperas.append)
+    assert fila["respuesta"]["respuesta"] == bien.respuesta and esperas == [60, 60]
+    assert not script.sin_modelo(fila)
+
+    monkeypatch.setattr(cliente, "consultar", lambda pregunta: caido)  # no vuelve: 3 esperas y se da por perdida
+    esperas.clear()
+    assert script.sin_modelo(script.preguntar_con_espera(cliente, p, dormir=esperas.append)) and len(esperas) == 3

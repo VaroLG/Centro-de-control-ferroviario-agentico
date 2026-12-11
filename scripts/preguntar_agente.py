@@ -507,6 +507,30 @@ def preguntar_una(cliente: ClienteAPI, p: Pregunta) -> dict[str, Any]:
     return fila | {"respuesta": r.model_dump(mode="json"), "comprobaciones": comprobar(p, r)}
 
 
+# Tanda 2026-12-11 13:56: el proveedor del LLM respondió 429 y cada pregunta fallaba en segundos; la tanda se gastó
+# entera en 2 min (55 consultas, que además alargan el límite). Ahora: esperar y repetir; si no vuelve, parar.
+ESPERA_SIN_MODELO_S = 60
+REPETICIONES_SIN_MODELO = 3  # por pregunta
+MAX_SEGUIDAS_SIN_MODELO = 3  # preguntas seguidas sin modelo → se para la tanda
+
+
+def sin_modelo(fila: dict[str, Any]) -> bool:
+    """¿Falló por el LLM o la API (motivo "error"), no por cómo respondió el agente?"""
+    return "error" in fila or fila["respuesta"]["motivo"] == "error"
+
+
+def preguntar_con_espera(cliente: ClienteAPI, p: Pregunta, dormir: Callable[[float], None] = time.sleep) -> dict[str, Any]:
+    """`preguntar_una`, pero si el modelo no responde espera y la repite (hasta REPETICIONES_SIN_MODELO veces)."""
+    fila = preguntar_una(cliente, p)
+    for _ in range(REPETICIONES_SIN_MODELO):
+        if not sin_modelo(fila):
+            break
+        print(f"  (el modelo no responde: espero {ESPERA_SIN_MODELO_S} s y repito la pregunta)")
+        dormir(ESPERA_SIN_MODELO_S)
+        fila = preguntar_una(cliente, p)
+    return fila
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--semilla", type=int, default=None, help="Para repetir la misma selección de trenes")
@@ -520,21 +544,30 @@ def main() -> None:
     print(f"Semilla {semilla} → {ruta}")
     fallos: Counter[str] = Counter()
     por_tipo: dict[str, list[bool]] = {}  # tipo → ¿todas las pistas bien? (para agrupar los fallos por causa)
+    seguidas_sin_modelo = 0
     for tipo, cuantas in PLAN_AMPLIO if args.amplia else PLAN:
+        if seguidas_sin_modelo >= MAX_SEGUIDAS_SIN_MODELO:
+            break
         for _ in range(cuantas):
+            if seguidas_sin_modelo >= MAX_SEGUIDAS_SIN_MODELO:
+                break
             p = GENERADORES[tipo](cliente, rng, usados)
             if p is None:
                 print(f"  {tipo}: sin candidatos ahora mismo, se salta")
                 continue
             apuntar_usados(usados, p)
             inicio = time.monotonic()
-            fila = preguntar_una(cliente, p) | {"semilla": semilla}
+            fila = preguntar_con_espera(cliente, p) | {"semilla": semilla}
+            seguidas_sin_modelo = seguidas_sin_modelo + 1 if sin_modelo(fila) else 0
             with ruta.open("a", encoding="utf-8") as f:  # una línea por pregunta, escrita al momento
                 f.write(json.dumps(fila, ensure_ascii=False) + "\n")
             malas = [k for k, ok in fila.get("comprobaciones", {}).items() if not ok] or (["error"] if "error" in fila else [])
             fallos.update(malas)
             por_tipo.setdefault(tipo, []).append(not malas)
             print(f"  [{time.monotonic() - inicio:5.0f} s] {tipo:16s} {p['pregunta']}  {'OK' if not malas else '¿' + ', '.join(malas) + '?'}")
+    if seguidas_sin_modelo >= MAX_SEGUIDAS_SIN_MODELO:
+        print(f"\n{MAX_SEGUIDAS_SIN_MODELO} preguntas seguidas sin modelo (¿límite del proveedor?): tanda parada para no "
+              "gastar el resto. Vuelve a lanzarla más tarde.")
     print("\nPor tipo (bien / hechas):")
     for tipo, oks in por_tipo.items():
         print(f"  {tipo:18s} {sum(oks)}/{len(oks)}")
