@@ -80,7 +80,7 @@ Paréntesis cerrado: auditoría ponytail 2026-12-09 subsanada (8 de 8 puntos, un
   estado_estacion admite `codigo` (nombres repetidos) y junta los complejos · api/alias_estaciones.py
 
 ## Estado
-- 847 tests rápidos (+1 que necesita torch: extra `rag-modelos`) + 10 `lento` en verde (2026-12-11), ruff limpio, 6 migraciones, CI con extra `rag` y `-m "not lento"`.
+- 850 tests rápidos (+1 que necesita torch: extra `rag-modelos`) + 10 `lento` en verde (2026-12-11), ruff limpio, 6 migraciones, CI con extra `rag` y `-m "not lento"`.
   Tests que necesiten Streamlit: `pytest.importorskip("streamlit")` (la CI no instala `ui`).
 - Panel y API probados con datos reales (2026-12-03/04). Corpus RAG en data/knowledge_base/; Renfe/Ouigo/Iryo solo en local.
 - Pendientes menores: núcleo "45" sin traducir; núcleo con dos nombres
@@ -100,10 +100,12 @@ SIGUIENTE (bucle de revisión): tanda 2 con los arreglos de la 1 (reiniciar ccf-
 arrancar; esperar 20 min y `uv run python scripts/preguntar_agente.py`); Claude revisa el JSONL nuevo, los logs y
 conversaciones.db. Mejora anotada: confirmar con trip_updates de Renfe que un congelado no es una avería real.
 T6 hecho (2026-12-11): un tren en las dos flotas de Radar (mismo código y origen) se guarda una vez, como LD con
-núcleo y línea; al desplegar, las copias de Cercanías ya guardadas dan un "desaparece" cada una (una sola vez).
+núcleo y línea (que conserva si en una vuelta falla la flota de Cercanías); la copia ya guardada se borra sin evento.
 T2 hecho (2026-12-11): un Cercanías que Radar da parado en su destino se cierra en esa vuelta (llego_a_destino,
-sin Trenalia). Pendiente de ver con datos reales tras reiniciar ccf-todo.
-SIGUIENTE: T3 (próximas 3 paradas + destino con hora estimada, solo LD) y T4 (`trenes_entre`: origen A y destino
+sin Trenalia). Comprobado en vivo (10:34): ningún Cercanías parado en su destino.
+Hallado en vivo (sin arreglar): Radar da 429 a la flota de Cercanías cada 30 s desde las 9:40 (no solo de noche);
+el Cercanías congelado 15061 alterna desaparece/aparece cada minuto (regla D + Radar intermitente).
+SIGUIENTE: investigar los 429 (elegido por Álvaro); luego el parpadeo de los congelados, T3 (próximas 3 paradas + destino con hora estimada, solo LD) y T4 (`trenes_entre`: origen A y destino
 B del tren, todas las estaciones de cada ciudad), diseño ya elegido por Álvaro; luego validar preguntas_agente.yaml y lanzar
 `uv run python scripts/evaluar_agente.py` (Tarea 10, paso 4; resumen al ADR 0012); Tarea 11. A12 de §9: falta revisarlo en el navegador (Álvaro; el chat ya responde).
 Siempre `uv sync --extra rag --extra rag-modelos --extra ui --extra agentes`.

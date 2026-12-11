@@ -87,6 +87,7 @@ def calcular_cambios(
     viajes_renfe: Mapping[Segmento, set[str]] | None = None,
     segmentos_sin_radar: Iterable[Segmento] = (),
     llegados: Iterable[Tren] = (),
+    duplicados: Iterable[str] = (),
 ) -> PlanCambios:
     """Compara lo guardado con el sondeo y devuelve el plan de cambios.
 
@@ -101,6 +102,8 @@ def calcular_cambios(
     - llegados: trenes que la fuente da parados en su destino (desaparicion.en_destino), con su dato de ahora.
       Se cierran ya (desaparece, llego_a_destino), sin regla D: Renfe podía tenerlos "en servicio" horas (T2).
       Si no estaban guardados, no dejan rastro.
+    - duplicados: ids de copias que la fusión de flotas ha absorbido (consolidacion.fusionar_segmentos). Si estaban
+      guardadas se borran SIN evento: eran el mismo tren que otra fila, no un tren que se va (T6).
     """
     viajes_renfe = viajes_renfe or {}
     descartados = set(codigos_descartados)
@@ -146,6 +149,9 @@ def calcular_cambios(
                 "visto_por_ultima_vez": visto,
                 "dato_incompleto": False,  # ha llegado bien: se quita la marca si la tenía
                 "retraso_registrado_min": registrado,
+                # Solo los da la copia de Cercanías (T6): si esta vuelta falta esa flota (429), no se pierden.
+                "nucleo": tren.nucleo or (anterior.nucleo if anterior else None),
+                "linea": tren.linea or (anterior.linea if anterior else None),
             },
         )
         plan.trenes.append(actualizado)
@@ -156,6 +162,7 @@ def calcular_cambios(
 
     # --- 2 y 3 · Guardados que no han llegado ------------------------------------------------
     llegados_por_id = {t.id: t for t in llegados}
+    ids_duplicados = set(duplicados)
     perdidos: list[Tren] = [
         copiar_validado(t, {"en_marcha": esta_en_marcha(anteriores[i], t), "visto_por_ultima_vez": ahora})
         for i, t in llegados_por_id.items()
@@ -163,6 +170,9 @@ def calcular_cambios(
     ]
     for tren_id, anterior in anteriores.items():
         if tren_id in por_id or tren_id in llegados_por_id:
+            continue
+        if tren_id in ids_duplicados:
+            plan.ids_a_borrar.append(tren_id)
             continue
         if anterior.codigo_tren in descartados:
             # Llegó mal formado: conservamos el último dato bueno y lo marcamos. Si el mismo código

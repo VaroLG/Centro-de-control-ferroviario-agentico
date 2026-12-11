@@ -330,7 +330,9 @@ def una_vuelta(motor: Engine, cliente: ClienteHTTP, memoria: Memoria, ahora: dat
         memoria.quietos = quietos
     # Un regional en las dos flotas (mismo código y origen) es UN tren: la ficha LD con núcleo y línea (T6, 2026-12-11).
     # Sus observaciones de la copia de Cercanías se descartan solas: su id no llega a `trenes`.
+    antes_de_fusionar = {t.id for t in radar_ahora}
     radar_ahora = fusionar_segmentos(radar_ahora)
+    duplicados = antes_de_fusionar - {t.id for t in radar_ahora}  # copias absorbidas: se borran sin evento
     # Un Cercanías parado en su destino ha llegado: se cierra en esta vuelta (calcular_cambios, T2, 2026-12-11).
     llegados = [t for t in radar_ahora if t.segmento == "cercanias" and en_destino(t)]
     ids_llegados = {t.id for t in llegados}
@@ -364,9 +366,9 @@ def una_vuelta(motor: Engine, cliente: ClienteHTTP, memoria: Memoria, ahora: dat
     # --- Consolidación ------------------------------------------------------------------------
     # Base de Radar = lo de ahora + el último dato de los que Radar ha dejado de dar (para el respaldo).
     ids_radar_ahora = {t.id for t in radar_ahora}
-    base_radar = radar_ahora + [
-        t for i, t in memoria.ultimo_radar.items() if i not in ids_radar_ahora and i not in ids_llegados
-    ]
+    # Los llegados y las copias absorbidas no se rescatan con su último dato: ya no son trenes en circulación.
+    fuera = ids_radar_ahora | ids_llegados | duplicados
+    base_radar = radar_ahora + [t for i, t in memoria.ultimo_radar.items() if i not in fuera]
     presentes: list[Tren] = []
     vistos: set[str] = set()
     for r, x in emparejar(base_radar, trenalia_ahora):
@@ -409,6 +411,7 @@ def una_vuelta(motor: Engine, cliente: ClienteHTTP, memoria: Memoria, ahora: dat
             viajes_renfe=viajes_renfe,
             segmentos_sin_radar=sin_radar,
             llegados=llegados,
+            duplicados=duplicados,
         )
         aplicar_plan(con, plan)
         ids_en_trenes = {t.id for t in plan.trenes}

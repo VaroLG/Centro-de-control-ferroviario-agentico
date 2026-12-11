@@ -5,7 +5,9 @@ Se lee cuando se toca el área correspondiente (ESTADO.md solo guarda las que af
 - updatedAt de Radar se renueva aunque el tren esté congelado: mirar `stale` + detector. El mismo número puede ser Cercanías y MD.
 - Radar da algunos regionales en sus DOS flotas (LD y Cercanías) con el mismo código y origen: 24 a las 09:39 del
   2026-12-11 (Rodalies, Galicia, Cantabria…). Un mismo código con otro origen sí son dos trenes. Desde T6,
-  `fusionar_segmentos` deja la ficha LD (tiene recorrido) con el núcleo y la línea de la de Cercanías.
+  `fusionar_segmentos` deja la ficha LD (tiene recorrido) con el núcleo y la línea de la de Cercanías. En vivo:
+  la flota de Cercanías falla con 429 cada 30 s, así que el LD conserva el núcleo y la línea guardados; y la copia
+  ya guardada se borra SIN evento (con la regla D acababa en un "sin señal": alerta falsa de pérdida de seguimiento).
 - Radar sigue dando Cercanías parados en su destino (última = próxima = destino): mediana 2 min, pero el 3 % más
   de 30 min y alguno 24 h (`scripts/medir_en_destino.py`), y Renfe los tenía "en servicio": la regla D no los
   cerraba. Desde T2 (2026-12-11) se cierran en la vuelta en que llegan (`llegados` de calcular_cambios).

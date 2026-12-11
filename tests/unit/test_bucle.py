@@ -272,6 +272,34 @@ def test_un_tren_en_las_dos_flotas_de_radar_se_guarda_una_vez(motor):
     assert fila.nucleo is not None  # y su núcleo
 
 
+def test_copia_guardada_antes_de_la_fusion_se_borra_y_el_ld_no_pierde_el_nucleo(motor):
+    """T6 en vivo (2026-12-11): 1) la copia de Cercanías guardada mientras no había ficha LD se borra sin evento en
+    cuanto llega la LD; 2) si en una vuelta falla la flota de Cercanías, la LD conserva su núcleo y su línea."""
+    ld = FLOTA_LD["trains"][0]
+    cercanias = fixture("radar_flota_cercanias.json")
+    copia = {**cercanias["trains"][0], "id": "c-copia", "tripId": "copia", "trainCode": ld["trainCode"],
+             "originCode": ld["originCode"], "originName": ld.get("originName")}
+    cercanias["trains"].append(copia)
+    red, memoria = Red(), Memoria()
+    c = cliente(red)
+    red.respuestas["/api/v1/fleet?type=commuter"] = cercanias
+    red.respuestas["/api/v1/fleet?type=ld"] = {**FLOTA_LD, "trains": FLOTA_LD["trains"][1:]}  # aún sin la LD
+    una_vuelta(motor, c, memoria, AHORA, reloj=0.0)
+
+    red.respuestas["/api/v1/fleet?type=ld"] = FLOTA_LD
+    una_vuelta(motor, c, memoria, AHORA + timedelta(seconds=10), reloj=10.0)
+    red.caidas = {"/api/v1/fleet?type=commuter"}  # el 429 de Radar
+    una_vuelta(motor, c, memoria, AHORA + timedelta(seconds=20), reloj=20.0)
+
+    t, e = tablas.trenes.c, tablas.eventos_retraso.c
+    with motor.connect() as con:
+        filas = con.execute(select(t.segmento, t.nucleo, t.linea).where(t.codigo_tren == ld["trainCode"])).all()
+        cierres = con.execute(select(e.tren_id).where(e.codigo_tren == ld["trainCode"], e.tipo == "desaparece")).all()
+    assert [(f.segmento, f.linea) for f in filas] == [("ld", copia["line"])]  # la copia ya no está
+    assert filas[0].nucleo is not None  # y la vuelta sin flota de Cercanías no lo ha borrado
+    assert cierres == []  # borrada sin "desaparece"
+
+
 def test_cercanias_parado_en_su_destino_se_cierra_como_llegado(motor):
     """T2 (2026-12-11): Radar dejaba Cercanías parados en su destino (última = próxima = destino) hasta 24 h, y el
     agente los contaba entre los que "llegan". En cuanto Radar lo da en su destino, se cierra: desaparece con motivo

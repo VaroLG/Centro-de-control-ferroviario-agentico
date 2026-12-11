@@ -172,6 +172,23 @@ def test_llegado_que_no_estaba_guardado_no_deja_rastro():
     assert (plan.trenes, plan.eventos, plan.ids_a_borrar) == ([], [], [])
 
 
+def test_sin_nucleo_ni_linea_esta_vuelta_se_conservan_los_guardados():
+    """T6 en vivo (2026-12-11): el LD toma núcleo y línea de su copia en la flota de Cercanías; en las vueltas en que
+    esa flota falla (429 cada 30 s) llegaba sin ellos y los perdía hasta la vuelta siguiente."""
+    anterior = tren(hace_min=0.2, nucleo="Sevilla", linea="C3")
+    plan = calcular_cambios(guardados(anterior), [tren()], ahora=AHORA)
+    assert (plan.trenes[0].nucleo, plan.trenes[0].linea) == ("Sevilla", "C3")
+
+
+def test_duplicado_fusionado_se_borra_sin_evento():
+    """T6: la copia de Cercanías guardada antes de la fusión era un duplicado del LD. Se borra sin `desaparece`: si
+    no, la regla D la cerraba más tarde como "sin señal" (alerta falsa de pérdida de seguimiento)."""
+    copia = tren(hace_min=0.2)
+    plan = calcular_cambios(guardados(copia), [], ahora=AHORA, viajes_renfe={"ld": {copia.codigo_tren}},
+                            duplicados=[copia.id, "no-guardado"])
+    assert (plan.ids_a_borrar, plan.eventos, plan.trenes) == ([copia.id], [], [])
+
+
 def test_llegando_a_destino_sin_renfe_espera():
     """Sin feed de Renfe para su segmento, nadie confirma que terminó: se espera el margen."""
     anterior = tren(hace_min=0.5, proxima_estacion_codigo="71801")
