@@ -42,7 +42,7 @@ LIMITE_TRENES_TRENALIA = (
 
 
 def flota_radar(
-    cliente: ClienteHTTP, tipo: Literal["ld", "commuter"]
+    cliente: ClienteHTTP, tipo: Literal["ld", "commuter", "all"]
 ) -> Respuesta[FlotaRadar]:
     return cliente.obtener(
         "radar",

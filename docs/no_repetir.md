@@ -6,7 +6,7 @@ Se lee cuando se toca el área correspondiente (ESTADO.md solo guarda las que af
 - Radar da algunos regionales en sus DOS flotas (LD y Cercanías) con el mismo código y origen: 24 a las 09:39 del
   2026-12-11 (Rodalies, Galicia, Cantabria…). Un mismo código con otro origen sí son dos trenes. Desde T6,
   `fusionar_segmentos` deja la ficha LD (tiene recorrido) con el núcleo y la línea de la de Cercanías. En vivo:
-  la flota de Cercanías falla con 429 cada 30 s, así que el LD conserva el núcleo y la línea guardados; y la copia
+  si falta la ficha de Cercanías en una vuelta, el LD conserva el núcleo y la línea guardados; y la copia
   ya guardada se borra SIN evento (con la regla D acababa en un "sin señal": alerta falsa de pérdida de seguimiento).
 - Radar sigue dando Cercanías parados en su destino (última = próxima = destino): mediana 2 min, pero el 3 % más
   de 30 min y alguno 24 h (`scripts/medir_en_destino.py`), y Renfe los tenía "en servicio": la regla D no los
@@ -56,6 +56,9 @@ Se lee cuando se toca el área correspondiente (ESTADO.md solo guarda las que af
   próxima y llegada prevista pasada, y Radar la empuja). Desde 2026-12-10, `congelado_por_posicion` (notebook 07) los
   marca obsoletos en Cercanías; un tren parado de verdad se ve igual (por eso no en LD). Sin respaldo de Trenalia:
   lo da "en vivo" a decenas de km pero con el mismo retraso inflado (bebe de Renfe), y reabría la alerta grave.
+- Radar limita `/fleet` a **10/min** por IP (además de 100/s). Pedir ld y commuter cada 10 s (12/min) dio un 429
+  cada 30 s, siempre a la segunda (Cercanías), del 2026-12-10 al 11 sin que nadie lo viera. Desde entonces una sola
+  petición `/fleet?type=all`. Antes de añadir peticiones a Radar, mirar sus cuotas por ruta (docs/fuentes_datos.md).
 - Dos `ccf-sondeo` a la vez (uno olvidado en otra terminal + `ccf-todo`) duplican las peticiones (Radar responde 429)
   y cada uno tiene su memoria: se pisan en la base. Se ve en los segundos de `eventos_retraso.ts` (dos fases). Desde
   2026-12-11 el segundo no arranca (puerto 47811); un test que use ese puerto chocaría con un sondeo de verdad.

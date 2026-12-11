@@ -72,6 +72,7 @@ from ccf.processing.modelos import (
     copiar_validado,
 )
 from ccf.processing.normalizacion import (
+    SEGMENTOS_RADAR,
     Quietud,
     cancelaciones_desde_feed,
     congelado_por_posicion,
@@ -109,8 +110,8 @@ INTERVALO = timedelta(seconds=10)  # ADR 0005: medio periodo de publicación de 
 # Endpoint -> (cómo pedirlo, cada cuánto). El orden es el orden de las peticiones en la vuelta.
 RITMOS: dict[str, tuple[Callable[[ClienteHTTP], Respuesta], timedelta]] = {
     "radar_estaciones": (fuentes.estaciones_radar, timedelta(hours=24)),
-    "radar_ld": (lambda c: fuentes.flota_radar(c, "ld"), INTERVALO),
-    "radar_cercanias": (lambda c: fuentes.flota_radar(c, "commuter"), INTERVALO),
+    # Las dos flotas en una petición: Radar limita /fleet a 10/min por IP; ld + commuter cada 10 s eran 12 (429).
+    "radar_flota": (lambda c: fuentes.flota_radar(c, "all"), INTERVALO),
     "trenalia_trenes": (fuentes.trenes_trenalia, INTERVALO),
     "renfe_ld": (lambda c: fuentes.trip_updates_renfe(c, "ld"), timedelta(seconds=30)),
     "renfe_cercanias": (
@@ -123,7 +124,6 @@ RITMOS: dict[str, tuple[Callable[[ClienteHTTP], Respuesta], timedelta]] = {
 REINTENTO_FALLIDO = timedelta(seconds=60)
 # 3 vueltas (~30 s) cubren un fallo pasajero; un fallo fijo deja de costar peticiones a la 3.ª.
 FALLOS_PARADAS_MAX = 3
-FLOTAS: dict[str, Segmento] = {"radar_ld": "ld", "radar_cercanias": "cercanias"}
 FEEDS_RENFE: dict[str, Segmento] = {"renfe_ld": "ld", "renfe_cercanias": "cercanias"}
 PUERTO_SONDEO = 47811  # cualquiera libre y fijo: solo sirve de "cerrojo" entre procesos
 
@@ -286,45 +286,48 @@ def una_vuelta(motor: Engine, cliente: ClienteHTTP, memoria: Memoria, ahora: dat
     quietos: dict[str, Quietud] = {}  # solo los vistos en esta vuelta: el resto se olvida
     congelados: set[str] = set()  # ids marcados por congelado_por_posicion: sin respaldo de Trenalia
     sin_radar: list[Segmento] = []
-    for nombre, segmento in FLOTAS.items():
-        if not disponible.get(nombre):
-            sin_radar.append(segmento)
+    # Una sola petición trae las dos flotas (Radar limita /fleet a 10/min, 2026-12-11): si falla, faltan las dos.
+    if not disponible.get("radar_flota"):
+        sin_radar += ["ld", "cercanias"]
+    flota = resp["radar_flota"].datos if not sin_radar else None
+    if flota is not None:
+        descartados += [d.codigo_tren for d in resp["radar_flota"].descartados if d.codigo_tren]
+    for t in flota.trains if flota is not None else []:
+        if t.type not in SEGMENTOS_RADAR:  # `type=all` podría traer un tipo nuevo: se salta, no tumba la vuelta
+            log.warning("tipo de tren desconocido en Radar: %s", t.type, extra={"evento": "tipo_desconocido"})
             continue
-        flota = resp[nombre].datos
-        descartados += [d.codigo_tren for d in resp[nombre].descartados if d.codigo_tren]
-        for t in flota.trains:
-            fecha, paradas = _fecha_radar(cliente, memoria, t, ahora)
-            if fecha is None:
-                resumen.sin_fecha += 1
-                continue
-            try:
-                tren = tren_desde_radar(
-                    t,
-                    fecha_salida=fecha,
-                    ts_fuente=flota.updated_at,
-                    ts_ingesta=ahora,
-                    nombres_estaciones=memoria.nombres,
-                )
-            except ValueError:  # incluye ValidationError: el tren no cabe en el modelo de dominio
-                descartados.append(t.train_code)
-                continue
-            if segmento == "cercanias":
-                quietos[tren.id] = seguir_quietud(memoria.quietos.get(tren.id), tren.lat, tren.lon, tren.retraso_min, ahora)
-                if not tren.obsoleto and congelado_por_posicion(quietos[tren.id], tren.retraso_min, ahora):
-                    tren = copiar_validado(tren, {"obsoleto": True})
-                    congelados.add(tren.id)
-            radar_ahora.append(tren)
-            observaciones.append(
-                observacion_desde_radar(t, tren_id=tren.id, ts_fuente=flota.updated_at, ts_ingesta=ahora)
+        fecha, paradas = _fecha_radar(cliente, memoria, t, ahora)
+        if fecha is None:
+            resumen.sin_fecha += 1
+            continue
+        try:
+            tren = tren_desde_radar(
+                t,
+                fecha_salida=fecha,
+                ts_fuente=flota.updated_at,
+                ts_ingesta=ahora,
+                nombres_estaciones=memoria.nombres,
             )
-            if paradas is not None:
-                try:
-                    recorridos += recorrido_desde_paradas(paradas, tren_id=tren.id)
-                except ValueError:  # incluye ValidationError: sin recorrido, pero el tren se queda
-                    log.warning(
-                        "recorrido descartado",
-                        extra={"evento": "recorrido_descartado", "codigo": t.train_code},
-                    )
+        except ValueError:  # incluye ValidationError: el tren no cabe en el modelo de dominio
+            descartados.append(t.train_code)
+            continue
+        if tren.segmento == "cercanias":
+            quietos[tren.id] = seguir_quietud(memoria.quietos.get(tren.id), tren.lat, tren.lon, tren.retraso_min, ahora)
+            if not tren.obsoleto and congelado_por_posicion(quietos[tren.id], tren.retraso_min, ahora):
+                tren = copiar_validado(tren, {"obsoleto": True})
+                congelados.add(tren.id)
+        radar_ahora.append(tren)
+        observaciones.append(
+            observacion_desde_radar(t, tren_id=tren.id, ts_fuente=flota.updated_at, ts_ingesta=ahora)
+        )
+        if paradas is not None:
+            try:
+                recorridos += recorrido_desde_paradas(paradas, tren_id=tren.id)
+            except ValueError:  # incluye ValidationError: sin recorrido, pero el tren se queda
+                log.warning(
+                    "recorrido descartado",
+                    extra={"evento": "recorrido_descartado", "codigo": t.train_code},
+                )
 
     if "cercanias" not in sin_radar:  # sin flota de Cercanías esta vuelta no se ha visto a nadie: no olvidar
         memoria.quietos = quietos

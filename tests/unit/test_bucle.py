@@ -8,7 +8,7 @@ consolidar -> planes -> una transacción.
 import copy
 import json
 import socket
-from datetime import timedelta
+from datetime import datetime, timedelta
 from pathlib import Path
 
 import httpx
@@ -44,8 +44,15 @@ def con_hora(datos: dict, hora) -> dict:
     return d
 
 
+FLOTA = "/api/v1/fleet?type=all"  # una petición para las dos flotas: Radar limita /fleet a 10/min (2026-12-11)
+
+
 class Red:
-    """Sustituye a Internet: responde según la ruta. `caidas` = rutas que devuelven 503."""
+    """Sustituye a Internet: responde según la ruta. `caidas` = rutas que devuelven 503.
+
+    Las flotas se guardan por separado (claves `?type=ld` y `?type=commuter`, como los fixtures) para que cada test
+    pueda cambiar una; `FLOTA` responde con las dos juntas, como `/fleet?type=all` de Radar.
+    """
 
     def __init__(self, hora=AHORA):
         h = hora - timedelta(seconds=5)
@@ -75,6 +82,12 @@ class Red:
             "/stops"
         ):  # paradas de cualquier tren LD: el fixture (fecha 2026-12-02)
             return httpx.Response(200, json=fixture("radar_paradas_tren.json"))
+        if ruta == FLOTA:
+            ld, cercanias = self.respuestas["/api/v1/fleet?type=ld"], self.respuestas["/api/v1/fleet?type=commuter"]
+            trenes = ld["trains"] + cercanias["trains"]
+            # Una sola instantánea: su hora es la más reciente de las dos (un test puede adelantar solo una).
+            hora = max(ld["updatedAt"], cercanias["updatedAt"], key=datetime.fromisoformat)
+            return httpx.Response(200, json={**ld, "trains": trenes, "count": len(trenes), "updatedAt": hora})
         return httpx.Response(200, json=self.respuestas[ruta])
 
 
@@ -119,7 +132,7 @@ def test_primera_vuelta_llena_todas_las_tablas(motor):
         == 15 + 4
     )
     assert contar(motor, tablas.incidencias) > 0
-    assert contar(motor, tablas.estado_fuentes) == 8  # un endpoint por fila
+    assert contar(motor, tablas.estado_fuentes) == 7  # un endpoint por fila
     # Una consulta de paradas por cada tren LD de Radar (para su fecha_salida).
     assert sum(p.endswith("/stops") for p in red.pedidas) == len(FLOTA_LD["trains"])
 
@@ -130,13 +143,19 @@ def test_cada_endpoint_a_su_ritmo(motor):
     una_vuelta(motor, c, memoria, AHORA, reloj=0.0)
     red.pedidas.clear()
     r = una_vuelta(motor, c, memoria, AHORA + timedelta(seconds=10), reloj=10.0)
-    assert set(r.pedidos) == {
-        "radar_ld",
-        "radar_cercanias",
-        "trenalia_trenes",
-    }  # Renfe 30 s, incidencias 60 s
+    assert set(r.pedidos) == {"radar_flota", "trenalia_trenes"}  # Renfe 30 s, incidencias 60 s
     assert not any(p.endswith("/stops") for p in red.pedidas)  # fechas en caché
     assert r.eventos == 0  # mismos datos: ni aparece ni cambio
+
+
+def test_no_supera_el_limite_de_radar_para_fleet(motor):
+    """Radar limita /fleet a 10 peticiones por minuto e IP (docs revisadas el 2026-12-07). Pedir las dos flotas cada
+    10 s eran 12/min: un 429 cada 30 s a la de Cercanías desde el 2026-12-10. Con `type=all`, 6/min."""
+    red, memoria = Red(), Memoria()
+    c = cliente(red)
+    for i in range(7):  # 0, 10, ..., 60 s: un minuto entero
+        una_vuelta(motor, c, memoria, AHORA + timedelta(seconds=10 * i), reloj=10.0 * i)
+    assert sum(p.startswith("/api/v1/fleet") for p in red.pedidas) <= 10
 
 
 def test_estaciones_fallidas_se_reintentan_al_minuto(motor):
@@ -161,11 +180,11 @@ def test_radar_caido_no_hace_desaparecer_trenes(motor):
     red, memoria = Red(), Memoria()
     c = cliente(red)
     primera = una_vuelta(motor, c, memoria, AHORA, reloj=0.0)
-    red.caidas = {"/api/v1/fleet?type=ld", "/api/v1/fleet?type=commuter"}
+    red.caidas = {FLOTA}
     r = una_vuelta(
         motor, c, memoria, AHORA + timedelta(minutes=10), reloj=600.0
     )  # > 5 min sin Radar
-    assert "radar_ld" in r.no_disponibles
+    assert "radar_flota" in r.no_disponibles
     assert r.borrados == 0
     assert contar(motor, tablas.trenes) == primera.trenes
 
@@ -288,7 +307,7 @@ def test_copia_guardada_antes_de_la_fusion_se_borra_y_el_ld_no_pierde_el_nucleo(
 
     red.respuestas["/api/v1/fleet?type=ld"] = FLOTA_LD
     una_vuelta(motor, c, memoria, AHORA + timedelta(seconds=10), reloj=10.0)
-    red.caidas = {"/api/v1/fleet?type=commuter"}  # el 429 de Radar
+    red.caidas = {FLOTA}  # el 429 de Radar
     una_vuelta(motor, c, memoria, AHORA + timedelta(seconds=20), reloj=20.0)
 
     t, e = tablas.trenes.c, tablas.eventos_retraso.c

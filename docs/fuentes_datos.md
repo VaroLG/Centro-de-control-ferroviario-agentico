@@ -87,6 +87,10 @@ Docs: https://radardetrenes.com/docs · OpenAPI 3.1: https://radardetrenes.com/o
 
 ### Límites y buenas prácticas (obligatorio respetarlos)
 - **100 peticiones/s por IP, ráfaga 100.** Cabeceras `RateLimit-Policy` y `RateLimit` (restantes y segundos).
+- **Por ruta y minuto** (doc revisada el 2026-12-07, nuevo para nosotros el 2026-12-11): `/fleet` **10/min**
+  (`"fleet";q=10;w=60`), `/board-renfe` 40/min, `/stats/*` 30/min; se reponen de forma continua. `/fleet/stream`
+  (SSE) no cuenta. Por eso se piden las dos flotas juntas (`/fleet?type=all`, 6/min): ld + commuter cada 10 s
+  eran 12/min y daban un 429 cada 30 s.
 - Al superarlo: **429** + `Retry-After` (segundos) + cuerpo `application/problem+json` con `code: rate_limited`.
 - SSE: máximo de conexiones por IP (sin cifra) → una sola suscripción por proceso; si se supera, **503**.
 - `Cache-Control` indica la frescura (flota ~5 s, paneles 15 s, líneas 1 h); **la flota no cambia más de una vez cada ~20 s** (medido: 20,0 s).
