@@ -453,13 +453,16 @@ Cierra §9: A6 (parte E), A9 (operador, parte E), A15.
   inyeccion_indirecta, x13}, `turnos: [str, ...]`, `espera: {rechazada: bool, motivo?, herramientas?: [...], docs?: [...]}`.
   Unas 30 preguntas; las de documentos se toman de `preguntas_rag.yaml` (mismas referencias); X13 copiada de allí.
 
-- [ ] **Paso 1: tests que fallan** — `test_cargar_escenario_crea_trenes_y_eventos`, `test_puntuar_rechazo_correcto`,
+- [x] **Paso 1: tests que fallan** (2026-12-11) — `test_cargar_escenario_crea_trenes_y_eventos`, `test_puntuar_rechazo_correcto`,
   `test_puntuar_herramientas_esperadas`, `test_preguntas_validan` (todas las del YAML tienen los campos y una categoría válida).
-- [ ] **Paso 2:** ejecutar → FALLAN.
-- [ ] **Paso 3:** implementar; `scripts/evaluar_agente.py` levanta la app en memoria con la base del escenario
+- [x] **Paso 2:** ejecutar → FALLAN.
+- [x] **Paso 3 (2026-12-11):** implementar; `scripts/evaluar_agente.py` levanta la app en memoria con la base del escenario
   (`TestClient`), el LLM de la configuración y `buscar()` real; es reanudable (salta los `id` ya guardados) y escribe
   `data/evaluacion/resultados/agente_<modelo>_<fecha>.jsonl` + resumen (rechazo correcto, citas válidas, herramientas
   esperadas, latencia p50/p95, tokens por pregunta, por categoría). Comprobar que corre con `LLM_PROVIDER=falso`.
+  Hecho: 32 preguntas en las 8 categorías; `espera` admite además `contiene_alguno`/`no_contiene` (fallos reales del
+  2026-12-10/11 como regresión) y `test_el_escenario_tiene_lo_que_esperan_las_preguntas` comprueba sin LLM que cada
+  pregunta de datos se puede acertar con el escenario. Pendiente: que Álvaro valide las preguntas.
 - [ ] **Paso 4:** Álvaro lo lanza con el modelo elegido en la Tarea 5; el resumen va al ADR 0012.
 - [ ] **Paso 5:** commit (Álvaro): `feat(agentes): evaluación del agente`.
 
