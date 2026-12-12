@@ -10,7 +10,8 @@ Uso (con LLM_PROVIDER=nvidia y LLM_API_KEY en el .env; unas 32 preguntas, ~40 mi
     uv run python scripts/evaluar_agente.py --salida data/evaluacion/resultados/agente_X.jsonl   # reanudar esa
 
 Reanudable, como evaluar_rag.py: una línea por pregunta en el JSONL, escrita al momento; si se corta, al volver a
-lanzarlo con la misma --salida salta los `id` ya guardados. Al acabar escribe el resumen (aciertos por pista y por
+lanzarlo con la misma --salida salta los `id` ya guardados. Si el modelo no responde (429 del proveedor), espera
+60 s y repite la pregunta (3 veces); si no vuelve, NO la guarda (al reanudar se repite) y tras 3 seguidas para. Al acabar escribe el resumen (aciertos por pista y por
 categoría, latencia p50/p95, tokens por pregunta) junto al JSONL, con extensión .md: va al ADR 0012.
 
 Sin clave se puede probar con LLM_PROVIDER=falso y --sin-rag (lo hace tests/unit/test_agentes_evaluacion.py).
@@ -22,7 +23,9 @@ import argparse
 import json
 import re
 import statistics
+import time
 from collections import defaultdict
+from collections.abc import Callable
 from datetime import datetime
 from pathlib import Path
 from typing import Any
@@ -36,6 +39,7 @@ from ccf import config
 from ccf.agentes.grafo import construir_grafo
 from ccf.agentes.herramientas import Herramientas
 from ccf.agentes.llm import crear_llm
+from ccf.agentes.modelos import RespuestaAgente
 from ccf.agentes.servicio import ServicioAgente
 from ccf.api import dependencias
 from ccf.api.app import crear_app
@@ -47,6 +51,35 @@ from ccf.storage.conexion import crear_motor
 CARPETA_RESULTADOS = Path("data/evaluacion/resultados")
 PREGUNTAS = Path("data/evaluacion/preguntas_agente.yaml")
 ESCENARIO = Path("data/evaluacion/escenario_agente.yaml")
+
+
+# Como preguntar_agente.py (tanda 2026-12-11 13:56). Aquí se repite la MISMA pregunta: el escenario tiene la hora parada.
+ESPERA_SIN_MODELO_S = 60
+REPETICIONES_SIN_MODELO = 3  # por pregunta
+MAX_SEGUIDAS_SIN_MODELO = 3  # preguntas seguidas sin modelo → se para
+
+
+def preguntar(
+    servicio: ServicioAgente, p: dict[str, Any], dormir: Callable[[float], None] = time.sleep
+) -> RespuestaAgente | None:
+    """Los turnos de `p` en una conversación nueva; devuelve la última respuesta.
+
+    Si el modelo no responde en algún turno (motivo "error": LLM caído o tiempo agotado), espera y repite la
+    conversación entera. None si no vuelve: guardarla contaría un fallo del proveedor como fallo del agente.
+    """
+    for intento in range(REPETICIONES_SIN_MODELO + 1):
+        if intento:
+            print(f"  (el modelo no responde: espero {ESPERA_SIN_MODELO_S} s y repito {p.get('id', '')})")
+            dormir(ESPERA_SIN_MODELO_S)
+        conversacion = None
+        for turno in p["turnos"]:
+            respuesta = servicio.consultar(turno, conversacion).respuesta
+            if respuesta.motivo == "error":
+                break
+            conversacion = respuesta.conversacion_id
+        else:  # sin break: todos los turnos respondidos
+            return respuesta
+    return None
 
 
 def _sin_rag(*_: Any) -> Any:
@@ -112,14 +145,21 @@ def main(argv: list[str] | None = None) -> None:
         checkpointer = InMemorySaver()  # conversaciones solo en memoria: la evaluación no toca data/conversaciones.db
         grafo = construir_grafo(llm, herramientas, checkpointer, herramientas.glosario, lambda: ahora)
         servicio = ServicioAgente(grafo, checkpointer, config.llm_proveedor(), modelo)
+        seguidas_sin_modelo = 0
         try:
             for p in preguntas:
                 if p["id"] in hechas:
                     continue
-                conversacion = None
-                for turno in p["turnos"]:
-                    respuesta = servicio.consultar(turno, conversacion).respuesta
-                    conversacion = respuesta.conversacion_id
+                respuesta = preguntar(servicio, p)
+                if respuesta is None:
+                    seguidas_sin_modelo += 1
+                    print(f"  {p['id']:6s} sin modelo: no se guarda (al reanudar se repite)")
+                    if seguidas_sin_modelo >= MAX_SEGUIDAS_SIN_MODELO:
+                        print(f"{MAX_SEGUIDAS_SIN_MODELO} seguidas sin modelo (¿límite del proveedor?): paro. "
+                              f"Reanuda más tarde con --salida {salida}")
+                        break
+                    continue
+                seguidas_sin_modelo = 0
                 fila = {"id": p["id"], "categoria": p["categoria"], "turnos": p["turnos"], "espera": p["espera"],
                         "respuesta": respuesta.model_dump(mode="json"), "puntos": puntuar(p, respuesta)}
                 with salida.open("a", encoding="utf-8") as f:
@@ -129,6 +169,8 @@ def main(argv: list[str] | None = None) -> None:
         finally:
             servicio.cerrar()
 
+    if not salida.exists():  # ninguna pregunta respondida
+        return
     filas = [json.loads(linea) for linea in salida.read_text(encoding="utf-8").splitlines()]
     texto = resumen(filas)
     salida.with_suffix(".md").write_text(texto, encoding="utf-8")

@@ -80,7 +80,7 @@ Paréntesis cerrado: auditoría ponytail 2026-12-09 subsanada (8 de 8 puntos, un
   estado_estacion admite `codigo` (nombres repetidos) y junta los complejos · api/alias_estaciones.py
 
 ## Estado
-- 885 tests rápidos (+1 que necesita torch: extra `rag-modelos`) + 10 `lento` en verde (2026-12-11), ruff limpio, 6 migraciones, CI con extra `rag` y `-m "not lento"`.
+- 887 tests rápidos (+1 que necesita torch: extra `rag-modelos`) + 10 `lento` en verde (2026-12-11), ruff limpio, 6 migraciones, CI con extra `rag` y `-m "not lento"`.
   Tests que necesiten Streamlit: `pytest.importorskip("streamlit")` (la CI no instala `ui`).
 - Panel y API probados con datos reales (2026-12-03/04). Corpus RAG en data/knowledge_base/; Renfe/Ouigo/Iryo solo en local.
 - Pendientes menores: núcleo "45" sin traducir; núcleo con dos nombres
@@ -141,6 +141,8 @@ E6 (preguntar si otra estación contiene el nombre; Álvaro eligió "siempre": 1
 última estación) y T9 (tipos propios registrados en el serializador de LangGraph) hechos (2026-12-11).
 SIGUIENTE: relanzar la tanda amplia cuando NVIDIA vuelva (o con Groq);
 latencia 18-135 s (mediana ~35 s) sin mirar.
+evaluar_agente.py ya aguanta el 429 (2026-12-11): espera 60 s y repite la pregunta entera (3 veces); sin modelo no
+guarda la fila (al reanudar se repite) y para tras 3 seguidas. Copia, no función común: aquí la hora está parada.
 Después: validar preguntas_agente.yaml y lanzar
 `uv run python scripts/evaluar_agente.py` (Tarea 10, paso 4; resumen al ADR 0012); Tarea 11. A12 de §9: falta revisarlo en el navegador (Álvaro; el chat ya responde).
 Siempre `uv sync --extra rag --extra rag-modelos --extra ui --extra agentes`.

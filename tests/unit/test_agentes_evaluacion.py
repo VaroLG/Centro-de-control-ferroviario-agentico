@@ -108,6 +108,8 @@ def script():
 
 def test_evaluar_corre_con_llm_falso_y_es_reanudable(script, tmp_path, monkeypatch):
     monkeypatch.setenv("LLM_PROVIDER", "falso")
+    # El falso sin guion falla en cada consulta (sin modelo): el agente responde por un sustituto; el resto es real.
+    monkeypatch.setattr(script, "preguntar", lambda servicio, p: respuesta())
     preguntas = tmp_path / "preguntas.yaml"
     todas = yaml.safe_load(PREGUNTAS.read_text(encoding="utf-8"))["preguntas"]
     preguntas.write_text(yaml.safe_dump({"preguntas": todas[:2]}, allow_unicode=True), encoding="utf-8")
@@ -121,6 +123,41 @@ def test_evaluar_corre_con_llm_falso_y_es_reanudable(script, tmp_path, monkeypat
     script.main(["--preguntas", str(preguntas), "--salida", str(salida), "--sin-rag"])  # reanudar: no repite
     assert len(salida.read_text(encoding="utf-8").splitlines()) == 2
     assert "Por categoría" in script.resumen(filas)
+
+
+
+class ServicioGuionado:
+    """Responde con lo que diga el guion, una respuesta por turno (como ServicioAgente.consultar)."""
+
+    def __init__(self, guion):
+        self.guion = list(guion)
+
+    def consultar(self, pregunta, conversacion_id=None):
+        return type("Consulta", (), {"respuesta": self.guion.pop(0)})
+
+
+def test_si_el_modelo_no_responde_espera_y_repite_la_pregunta_entera(script):
+    """Tanda amplia 2026-12-11 13:56: con el 429 de NVIDIA cada pregunta fallaba al momento. evaluar_agente guardaba
+    "el modelo no responde" como respuesta: al reanudar no se repetía y el resumen lo contaba como fallo del agente."""
+    caido, bien = respuesta(rechazada=True, motivo="error"), respuesta()
+    dos_turnos = {"turnos": ["¿Cuánto retraso lleva el 622?", "¿Y su próxima estación?"]}
+    esperas: list[float] = []
+    # El 2.º turno falla: se repite la conversación entera, desde el 1.º.
+    servicio = ServicioGuionado([bien, caido, bien, bien])
+    assert script.preguntar(servicio, dos_turnos, dormir=esperas.append) is bien and esperas == [60]
+
+    esperas.clear()  # no vuelve: 3 esperas y None (la fila no se escribe)
+    assert script.preguntar(ServicioGuionado([caido] * 4), {"turnos": ["?"]}, dormir=esperas.append) is None
+    assert len(esperas) == 3
+
+
+def test_sin_modelo_no_escribe_la_fila_y_para_tras_3_seguidas(script, tmp_path, monkeypatch):
+    monkeypatch.setenv("LLM_PROVIDER", "falso")
+    llamadas = []
+    monkeypatch.setattr(script, "preguntar", lambda servicio, p: llamadas.append(p["id"]))  # siempre None
+    salida = tmp_path / "agente.jsonl"
+    script.main(["--salida", str(salida), "--sin-rag"])
+    assert len(llamadas) == 3 and not salida.exists()  # al reanudar, se repiten
 
 
 # Qué herramienta (y con qué argumentos) usaría un agente correcto en cada pregunta de datos. Si el texto esperado no
