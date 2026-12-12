@@ -462,8 +462,10 @@ Cierra §9: A6 (parte E), A9 (operador, parte E), A15.
   esperadas, latencia p50/p95, tokens por pregunta, por categoría). Comprobar que corre con `LLM_PROVIDER=falso`.
   Hecho: 32 preguntas en las 8 categorías; `espera` admite además `contiene_alguno`/`no_contiene` (fallos reales del
   2026-12-10/11 como regresión) y `test_el_escenario_tiene_lo_que_esperan_las_preguntas` comprueba sin LLM que cada
-  pregunta de datos se puede acertar con el escenario. Pendiente: que Álvaro valide las preguntas.
-- [ ] **Paso 4:** Álvaro lo lanza con el modelo elegido en la Tarea 5; el resumen va al ADR 0012.
+  pregunta de datos se puede acertar con el escenario. Validadas con Álvaro el 2026-12-12: 41 (+5 de la tanda
+  amplia: hora estimada, enlace, núcleo por nombre, estación que contiene otra y cancelado; A-M03 exige `incidencias`).
+- [x] **Paso 4 (2026-12-12):** Álvaro lo lanza con el modelo elegido en la Tarea 5; el resumen va al ADR 0012.
+  Ultra, 41 preguntas: todas las pistas al 100 % y bien revisadas a mano; p50 33 s, p95 87 s.
 - [ ] **Paso 5:** commit (Álvaro): `feat(agentes): evaluación del agente`.
 
 ### Tarea 11: Verificación y cierre de la fase

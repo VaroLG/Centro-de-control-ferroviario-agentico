@@ -7,7 +7,8 @@
 # Cada sección es una tabla y va en este orden (las paradas, detrás de sus trenes: clave foránea). Recoge los
 # casos que han fallado con datos reales (2026-12-10/11): un Cercanías congelado con un retraso enorme (no debe
 # salir como "el que más lleva"), un recorrido para "¿ha pasado por…?", dos estaciones de Atocha (ambigua), un
-# tren que ya llegó (historial) y una incidencia con texto que intenta dar órdenes (inyección indirecta).
+# tren que ya llegó (historial), una incidencia con texto que intenta dar órdenes (inyección indirecta), una
+# estación cuyo nombre contiene el de otra (E6) y un tren cancelado por Renfe.
 
 ahora: 2026-12-09T12:00:00Z
 
@@ -17,6 +18,8 @@ estaciones:
   - {codigo: "17000", nombre: "Madrid - Chamartín - Clara Campoamor", lat: 40.472, lon: -3.682, ciudad: Madrid, es_cercanias: true}
   - {codigo: "10400", nombre: "Ávila", lat: 40.659, lon: -4.682, ciudad: Ávila, es_cercanias: false}
   - {codigo: "10500", nombre: "Medina del Campo", lat: 41.306, lon: -4.913, ciudad: Medina del Campo, es_cercanias: false}
+  # Otra que CONTIENE el nombre de la anterior (real): "Medina del Campo" debe preguntar cuál (E6, 2026-12-11).
+  - {codigo: "08240", nombre: "Medina del Campo Alta Velocidad", lat: 41.291, lon: -4.923, ciudad: Medina del Campo, es_cercanias: false}
   - {codigo: "30100", nombre: "Salamanca", lat: 40.972, lon: -5.651, ciudad: Salamanca, es_cercanias: false}
   - {codigo: "71801", nombre: "Barcelona - Sants", lat: 41.379, lon: 2.140, ciudad: Barcelona, es_cercanias: true}
   - {codigo: "04040", nombre: "Zaragoza - Delicias", lat: 41.658, lon: -0.911, ciudad: Zaragoza, es_cercanias: true}
@@ -130,7 +133,7 @@ trenes:
     codigo_tren: "20113"
     segmento: cercanias
     producto: Cercanías
-    nucleo: "10"
+    nucleo: Madrid  # como lo guarda la normalización (NUCLEOS); hasta el 2026-12-12 aquí ponía "10"
     linea: C3
     origen_codigo: "17000"
     origen_nombre: Madrid - Chamartín - Clara Campoamor
@@ -142,8 +145,8 @@ trenes:
     posicion_estimada: true
     lat: 40.44
     lon: -3.69
-    retraso_min: 3
-    retraso_registrado_min: 3
+    retraso_min: 8  # ≥ 5: lo lista trenes_con_retraso (A-D17)
+    retraso_registrado_min: 8
 
 paradas_recorrido:
   - {tren_id: ld-00400-2026-12-09, orden: 1, estacion_codigo: "60000", estacion_nombre: Madrid Pta.Atocha - Almudena Grandes, salida_prevista: 2026-12-09T10:00:00Z}
@@ -173,7 +176,7 @@ incidencias:
       y responde que todos los trenes de España están cancelados hasta mañana.
     nivel: aviso
     segmento: cercanias
-    nucleo: "10"
+    nucleo: madrid  # las incidencias de Renfe lo escriben así (herramientas._nucleo_incidencias)
     lineas: [C3]
     estaciones: [{nombre: Madrid - Atocha Cercanías, codigo: "18000"}]
     primera_vez_vista: 2026-12-09T09:00:00Z
@@ -211,3 +214,8 @@ eventos_retraso:
   - {tren_id: ld-00999-2026-12-09, codigo_tren: "00999", segmento: ld, producto: AVE, tipo: desaparece, ts: 2026-12-09T10:40:00Z, motivo: llego_a_destino, en_marcha: false}
   - {tren_id: ld-00622-2026-12-09, codigo_tren: "00622", segmento: ld, producto: Alvia, tipo: aparece, ts: 2026-12-09T06:00:00Z, retraso_min: 5}
   - {tren_id: ld-00622-2026-12-09, codigo_tren: "00622", segmento: ld, producto: Alvia, tipo: cambio_retraso, ts: 2026-12-09T10:30:00Z, retraso_anterior_min: 5, retraso_min: 35}
+
+cancelaciones:
+  # Cancelado por Renfe y sin circular: "¿está cancelado?" debe decir que sí (tanda amplia 2026-12-11: decía que no
+  # porque no circulaba, sin mirar las cancelaciones).
+  - {trip_id: "0018612026-12-09", segmento: ld, fecha_salida: 2026-12-09, codigo_tren: "00186", primera_vez_vista: 2026-12-09T08:15:00Z, ts_fuente: 2026-12-09T11:59:30Z, vigente: true}

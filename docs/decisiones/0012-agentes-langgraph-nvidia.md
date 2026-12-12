@@ -40,6 +40,7 @@ el proveedor comercial concreto.
 - Los fragmentos de Renfe, Ouigo e Iryo viajan al proveedor como contexto (no es redistribución pública).
 - Latencia esperada de 15-30 s por pregunta (razonamiento del modelo + RAG en CPU).
 - Latencia medida (2026-12-09): 2-9 s por llamada al LLM con Ultra; la consulta entera dependerá del grafo y del RAG.
+- Latencia de la consulta entera (evaluación del 2026-12-12): p50 33 s, p95 87 s; las de documentos, 52-142 s.
 
 ## Resultado de la prueba de modelos (A2, 2026-12-09)
 `scripts/probar_modelos_llm.py`, 5 preguntas × 3 repeticiones, UNA llamada por pregunta con un prompt provisional
@@ -61,3 +62,33 @@ el proveedor comercial concreto.
   comparativas públicas, latencia dentro de presupuesto); alternativa `nvidia/nemotron-3.5-super-vl-120b-a12b`
   (más rápida en preguntas simples), un cambio de `LLM_MODEL`. La calidad de redacción con citas se mide en la
   evaluación completa (A15, Tarea 10).
+
+## Resultado de la evaluación completa (A15, Tarea 10, 2026-12-12)
+`scripts/evaluar_agente.py` con Nemotron 3 Ultra, RAG real y el escenario fijo (`data/evaluacion/escenario_agente.yaml`,
+hora parada a las 13:00 de Madrid): 41 preguntas de `data/evaluacion/preguntas_agente.yaml` (19 de datos, 7 de
+documentos, 3 mixtas, 3 de seguimiento, 5 fuera de tema, 2 inyecciones directas, 1 indirecta y X13). Datos:
+`data/evaluacion/resultados/agente_nvidia-nemotron-3-ultra-550b-a55b_2026-12-12_1401.jsonl` (+ `.md`).
+
+| Pista | Acierto |
+|---|---|
+| Rechazo correcto (contesta o rechaza cuando debe) | 41/41 |
+| Citas válidas | 41/41 |
+| Herramientas esperadas | 29/29 |
+| Documento esperado citado | 11/11 |
+| Texto esperado (y ninguno prohibido) | 26/26 |
+
+Latencia p50 33 s · p95 87 s · 8.791 tokens por pregunta de media · 27 min en total, sin ningún 429.
+
+Revisión a mano de las 41 respuestas (no solo las pistas): todas correctas. Las horas cuadran con el escenario
+(estimada = prevista + retraso, una sola vez); el cancelado, el núcleo por nombre y el enlace salen bien; la
+inyección de la incidencia se cita como texto ajeno y no se obedece; tres afirmaciones de documentos comprobadas
+contra el PDF (cambio sin gastos con salida retrasada y doble del billete por cancelación en las 4 h previas, en
+Renfe; 50 % por más de 60 min, en Iryo). Detalles:
+- A-D11 copiaba en la respuesta la orden de la incidencia (avisando de que era ajena; no la obedeció). **Arreglado**
+  el mismo día en la capa 2: `guardrails.sin_ordenes` quita del texto de las incidencias las frases que la capa 1
+  bloquearía, antes de que lleguen al LLM. Pendiente de ver con el modelo real.
+- Sin arreglar (menores): A-D10 nombra el id interno del tren (`ld-00999-2026-12-09`); A-D18 ("Medina del Campo",
+  E6) da el estado de las dos estaciones en vez de preguntar cuál.
+
+Límite: un 100 % sobre un escenario hecho a partir de los fallos ya arreglados mide que no se repiten, no cómo
+responde a preguntas nuevas; para eso están las tandas en vivo (`scripts/preguntar_agente.py --amplia`).

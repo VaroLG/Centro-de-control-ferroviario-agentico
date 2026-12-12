@@ -24,7 +24,7 @@ from pydantic import AfterValidator, Field, ValidationError, model_validator
 from pydantic_core import to_jsonable_python
 
 from ccf.agentes.glosario import cargar_glosario, expandir_siglas
-from ccf.agentes.guardrails import normalizar
+from ccf.agentes.guardrails import normalizar, sin_ordenes
 from ccf.agentes.modelos import ResultadoHerramienta
 from ccf.api.esquemas import TipoAlerta, TrenSalida
 from ccf.cliente_api import APINoDisponible, ClienteAPI, ErrorAPI
@@ -662,8 +662,9 @@ class Herramientas:
     def _incidencia(i) -> dict[str, Any]:
         # Sin `url`: el LLM nunca escribe URLs (A7).
         return {
-            "titulo": i.titulo,
-            "texto": _recortar(i.texto),
+            # Texto de fuera: sin frases de inyección antes de recortar (A-D11, 2026-12-12).
+            "titulo": sin_ordenes(i.titulo),
+            "texto": _recortar(sin_ordenes(i.texto)),
             "nivel": i.nivel,
             "fuente_original": i.fuente_original,
             "lineas": i.lineas,

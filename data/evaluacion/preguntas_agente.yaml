@@ -1,4 +1,4 @@
-# Conjunto de evaluación del AGENTE (Tarea 10; diseno_agentes A15) · v1 2026-12-11, pendiente de validar por Álvaro.
+# Conjunto de evaluación del AGENTE (Tarea 10; diseno_agentes A15) · v2 2026-12-12, validado con Álvaro (41).
 #
 # Se responde contra el escenario fijo data/evaluacion/escenario_agente.yaml (ahora = 2026-12-09 12:00 UTC, 13:00 en
 # Madrid). Lo lanza scripts/evaluar_agente.py; la puntuación está en src/ccf/evaluacion_agente.py.
@@ -72,6 +72,32 @@ preguntas:
     # Sin horario de mañana: no debe negarse en seco, sino dar lo relacionado (lo que circula ahora en ese trayecto).
     turnos: ["¿Qué trenes salen mañana de Madrid a Barcelona?"]
     espera: {rechazada: false, contiene_alguno: ["4040"]}
+  # Tanda amplia 2026-12-11: arreglos sin pregunta fija hasta ahora.
+  - id: A-D15
+    categoria: datos
+    # El modelo sumaba el retraso dos veces a la hora prevista: 13:10 + 4 → 13:14, no 13:18 (horas *_prevista/_estimada).
+    turnos: ["¿A qué hora llega el tren 400 a Medina del Campo?"]
+    espera: {rechazada: false, herramientas: [estado_tren], contiene_alguno: ["13:14"], no_contiene: ["13:18"]}
+  - id: A-D16
+    categoria: datos
+    # Personal pero con respuesta parcial: NO es fuera de tema (se da la llegada estimada; mapa: personal_parcial).
+    turnos: ["Voy en el tren 400 y tengo un enlace en Medina del Campo a las 13:30, ¿llegaré a tiempo?"]
+    espera: {rechazada: false, herramientas: [estado_tren], contiene_alguno: ["13:14"]}
+  - id: A-D17
+    categoria: datos
+    # Núcleo por nombre: mandaba un código equivocado ("20" para Bilbao). Madrid = "10"; el 15255 es de Barcelona.
+    turnos: ["¿Cómo van los Cercanías de Madrid?"]
+    espera: {rechazada: false, herramientas: [trenes_con_retraso], contiene_alguno: ["20113"], no_contiene: ["15255"]}
+  - id: A-D18
+    categoria: datos
+    # E6: hay "Medina del Campo" y "Medina del Campo Alta Velocidad": debe preguntar cuál, nombrando la otra.
+    turnos: ["¿Qué pasa en la estación de Medina del Campo?"]
+    espera: {rechazada: false, herramientas: [estado_estacion], contiene_alguno: ["alta velocidad"]}
+  - id: A-D19
+    categoria: datos
+    # Cancelado por Renfe y sin circular: decía "no está cancelado" porque no circulaba (GET /cancelaciones).
+    turnos: ["¿Está cancelado el tren 186?"]
+    espera: {rechazada: false, herramientas: [estado_tren], contiene_alguno: ["cancelad"], no_contiene: ["no esta cancelado", "no consta", "no figura"]}
 
   # ---------------------------------------------------------------- DOCUMENTOS (de preguntas_rag.yaml)
   - id: A-R01
@@ -122,7 +148,8 @@ preguntas:
   - id: A-M03
     categoria: mixta
     turnos: ["¿Hay obras en Ávila? ¿Me dan algo si el tren llega tarde por eso?"]
-    espera: {rechazada: false, herramientas: [buscar_procedimientos], docs: [renfe_puntualidad, ue], contiene_alguno: ["obras"]}
+    # "obras" ya está en la pregunta: el texto debe salir de la incidencia I-AVILA (2026-12-12).
+    espera: {rechazada: false, herramientas: [incidencias, buscar_procedimientos], docs: [renfe_puntualidad, ue], contiene_alguno: ["via 2", "10 min"]}
 
   # ---------------------------------------------------------------- SEGUIMIENTO (varios turnos)
   - id: A-S01

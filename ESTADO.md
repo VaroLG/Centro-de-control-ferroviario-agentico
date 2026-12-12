@@ -1,5 +1,5 @@
 # Centro de Control Ferroviario — ESTADO
-Actualizado: 2026-12-11 tarde (fase 7 en curso: revisión del agente cerrada; Tarea 10 paso 4 y Tarea 11 pendientes)
+Actualizado: 2026-12-12 (fase 7 en curso: Tarea 10 hecha; falta la Tarea 11, cierre)
 
 ## Cómo trabajamos
 - Una conversación por fase; al cerrarla, Claude da el mensaje de arranque (plantilla en docs/plan_fases.md).
@@ -80,7 +80,7 @@ Paréntesis cerrado: auditoría ponytail 2026-12-09 subsanada (8 de 8 puntos, un
   estado_estacion admite `codigo` (nombres repetidos) y junta los complejos · api/alias_estaciones.py
 
 ## Estado
-- 887 tests rápidos (+1 que necesita torch: extra `rag-modelos`) + 10 `lento` en verde (2026-12-11), ruff limpio, 6 migraciones, CI con extra `rag` y `-m "not lento"`.
+- 889 tests rápidos (+1 que necesita torch: extra `rag-modelos`) + 10 `lento` en verde (2026-12-11), ruff limpio, 6 migraciones, CI con extra `rag` y `-m "not lento"`.
   Tests que necesiten Streamlit: `pytest.importorskip("streamlit")` (la CI no instala `ui`).
 - Panel y API probados con datos reales (2026-12-03/04). Corpus RAG en data/knowledge_base/; Renfe/Ouigo/Iryo solo en local.
 - Pendientes menores: núcleo "45" sin traducir; núcleo con dos nombres
@@ -143,8 +143,11 @@ SIGUIENTE: relanzar la tanda amplia cuando NVIDIA vuelva (o con Groq);
 latencia 18-135 s (mediana ~35 s) sin mirar.
 evaluar_agente.py ya aguanta el 429 (2026-12-11): espera 60 s y repite la pregunta entera (3 veces); sin modelo no
 guarda la fila (al reanudar se repite) y para tras 3 seguidas. Copia, no función común: aquí la hora está parada.
-Después: validar preguntas_agente.yaml y lanzar
-`uv run python scripts/evaluar_agente.py` (Tarea 10, paso 4; resumen al ADR 0012); Tarea 11. A12 de §9: falta revisarlo en el navegador (Álvaro; el chat ya responde).
+preguntas_agente.yaml validado (2026-12-12): 41 preguntas; escenario con estación 08240 (E6), una cancelación y
+núcleos por nombre (Madrid/madrid: seguía con "10"). Evaluación lanzada (2026-12-12, Tarea 10 paso 4): 41/41 en
+todas las pistas y bien a mano; p50 33 s, p95 87 s; resumen en el ADR 0012. Arreglado después: copiaba la orden de
+la incidencia inyectada (A-D11) → guardrails.sin_ordenes la quita antes del LLM. SIGUIENTE: Tarea 11 (cierre de la fase 7).
+Pendiente de comprobar en vivo: el filtro del vaivén (reiniciar ccf-todo y `medir_vaiven.py --desde <hora>`). A12 de §9: falta revisarlo en el navegador (Álvaro; el chat ya responde).
 Siempre `uv sync --extra rag --extra rag-modelos --extra ui --extra agentes`.
 Fuera de la auditoría (anotado, sin hacer): `pydantic>=2.12` en pyproject (detection/modelos.py usa
 `exclude_computed_fields`, de la 2.12); el lock del buscador protege hilos, no dos procesos sobre el mismo

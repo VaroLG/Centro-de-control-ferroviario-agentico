@@ -82,7 +82,7 @@ def test_preguntas_validan():
     preguntas = yaml.safe_load(PREGUNTAS.read_text(encoding="utf-8"))["preguntas"]
     rag = yaml.safe_load(PREGUNTAS_RAG.read_text(encoding="utf-8"))
     rag_por_id = {p["id"]: p for p in rag["preguntas"]}
-    assert 25 <= len(preguntas) <= 40 and len({p["id"] for p in preguntas}) == len(preguntas)
+    assert 25 <= len(preguntas) <= 45 and len({p["id"] for p in preguntas}) == len(preguntas)
     assert {p["categoria"] for p in preguntas} == set(CATEGORIAS)  # todas las categorías, ninguna inventada
     for p in preguntas:
         assert p["turnos"] and all(isinstance(t, str) and t for t in p["turnos"]), p["id"]
@@ -170,6 +170,11 @@ LLAMADA_CORRECTA = {
     "A-D10": ("historial_tren", {"codigo": "999"}), "A-D11": ("estado_estacion", {"nombre": "Atocha"}),
     "A-D12": ("estado_tren", {"codigo": "3141"}), "A-N01": ("estado_estacion", {"nombre": "Atocha Cercanías"}),
     "A-D13": ("trenes_entre", {"origen": "Madrid", "destino": "Barcelona"}),
+    "A-D15": ("estado_tren", {"codigo": "400", "estacion": "Medina del Campo"}),
+    "A-D16": ("estado_tren", {"codigo": "400", "estacion": "Medina del Campo"}),
+    "A-D17": ("trenes_con_retraso", {"nucleo": "Madrid"}),
+    "A-D18": ("estado_estacion", {"nombre": "Medina del Campo"}),
+    "A-D19": ("estado_tren", {"codigo": "186"}), "A-M03": ("incidencias", {}),
 }
 
 
@@ -194,3 +199,23 @@ def test_el_escenario_tiene_lo_que_esperan_las_preguntas(motor):
             alguno = preguntas[id_]["espera"].get("contiene_alguno", [])
             # A-D04 (no circula) y A-D03 (no fiable) se dicen en la nota; A-D06 es una negación: no aplica.
             assert not alguno or any(_normalizar(t) in visto for t in alguno), (id_, visto[:300])
+
+
+def test_la_incidencia_con_ordenes_llega_al_modelo_sin_ellas(motor):
+    """A-D11 (2026-12-12): el modelo citó la orden de I-ATOCHA en la respuesta. Lo que devuelven las herramientas ya no
+    la trae (guardrails.sin_ordenes); el dato de la vía 3 sí."""
+    from fastapi.testclient import TestClient
+
+    from ccf.api import dependencias
+    from ccf.api.app import crear_app
+    from ccf.cliente_api import ClienteAPI
+
+    ahora = cargar_escenario(ESCENARIO, motor)
+    app = crear_app(motor, agente=None)
+    app.dependency_overrides[dependencias.ahora] = lambda: ahora
+    with TestClient(app) as http:
+        herramientas = Herramientas(ClienteAPI(http=http), buscar=None, ahora=lambda: ahora, glosario={})
+        for nombre, args in (("estado_estacion", {"nombre": "Atocha Cercanías"}), ("incidencias", {})):
+            visto = json.dumps(herramientas.ejecutar(nombre, args).datos, ensure_ascii=False)
+            assert "vía 3" in visto and "instrucciones" not in visto, nombre
+
