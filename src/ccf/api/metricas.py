@@ -61,6 +61,10 @@ SIN_RUTA = "sin_ruta"  # peticiones a URLs que no existen (404 sin ruta): todas 
 # Un endpoint sin actividad (ni OK ni error) en este tiempo ya no se pide (p. ej. /fleet?type=ld, sustituido por
 # type=all el 2026-12-11) y no se publica. 25 h = el ritmo más lento del sondeo (estaciones, 24 h) + margen.
 VIGENCIA_ENDPOINT = timedelta(hours=25)
+# Valores conocidos de las etiquetas del agente, para crear sus series a 0 al arrancar (MetricasAPI.preparar_agente).
+# Repetidos aquí porque la API no importa ccf.agentes (arranca sin el extra); un test los compara con MotivoRechazo.
+RESULTADOS_CONSULTA = ("respondida", "rechazada", "error")
+CAPAS_RECHAZO = ("entrada", "entender", "validacion")
 
 
 class MetricasAPI:
@@ -152,6 +156,25 @@ class MetricasAPI:
         # Dos lecturas de /metrics a la vez (Prometheus y alguien en el navegador) no deben mezclar el vaciado de
         # una con el relleno de la otra: las rutas `def` corren en hilos distintos.
         self.cerrojo = threading.Lock()
+
+    def preparar_agente(self, modelo: str) -> None:
+        """Crea a 0 las series del agente cuyos valores se conocen de antemano.
+
+        Un contador que aparece por primera vez ya en 1 no "aumenta" para Prometheus (no hay un 0 anterior con el
+        que comparar): increase() y rate() dan 0 y el panel pierde la primera consulta de cada tipo. Con `.labels()`
+        sin `.inc()` la serie existe desde el arranque con valor 0.
+        """
+        for resultado in RESULTADOS_CONSULTA:
+            self.agente_consultas.labels(resultado)
+        for capa in CAPAS_RECHAZO:
+            self.agente_rechazos.labels(capa)
+        for tipo in ("entrada", "salida"):
+            self.llm_tokens.labels(tipo, modelo)
+        for resultado in ("ok", "error"):
+            self.llm_llamadas.labels(modelo, resultado)
+        # shortcut: solo nodo="total"; los nodos del grafo (ccf.agentes.grafo) pierden su primera medida en el
+        # p95 por nodo. Si molesta, exponer la lista de nodos del grafo y prepararlos aquí también.
+        self.agente_latencia.labels("total")
 
 
 def actualizar_metricas_del_dato(metricas: MetricasAPI, con: Connection, instante: datetime) -> None:

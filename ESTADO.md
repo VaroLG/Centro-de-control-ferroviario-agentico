@@ -1,5 +1,5 @@
 # Centro de Control Ferroviario — ESTADO
-Actualizado: 2026-12-13 (fase 8 en curso: pasos 1 y 2 hechos; el 3, panel, escrito y sin ver en Grafana)
+Actualizado: 2026-12-13 (fase 8 cerrada; la siguiente es la fase 9, contenedores, opcional)
 
 ## Cómo trabajamos
 - Una conversación por fase; al cerrarla, Claude da el mensaje de arranque (plantilla en docs/plan_fases.md).
@@ -12,8 +12,8 @@ Práctica del Máster IA (Programación avanzada y entornos de IA): centro de co
 (datos en tiempo real + detección de anomalías + agentes con RAG + UI + monitorización).
 
 ## Objetivo actual
-Fases 0-7 ✅. Fase 8 🔄 (monitorización, ADR 0013). Pasos: 1) métricas del dato en /metrics ✅ · 2) monitoring/
-(docker compose: Prometheus + Grafana) ✅ · 3) panel de Grafana aprovisionado en JSON · 4) prueba en vivo y cierre.
+Fases 0-8 ✅. Siguiente: fase 9, contenedores (opcional; docs/plan_fases.md §9): Dockerfiles de api, ui y
+sondeo + un docker compose que incluya la monitorización de monitoring/.
 
 ## Decisiones (una línea; el detalle está en el ADR o documento citado)
 - 2026-12-01 · Python, src layout, paquete `ccf`; detección determinista separada de agentes (solo lectura) · ADR 0001-0004
@@ -43,11 +43,14 @@ Fases 0-7 ✅. Fase 8 🔄 (monitorización, ADR 0013). Pasos: 1) métricas del 
   de solo lectura; Prometheus con 7 d en volumen; arranque aparte de ccf-todo · ADR 0013
 
 ## Estado
-- 895 tests rápidos (+1 que necesita torch: extra `rag-modelos`) + 10 `lento` en verde (2026-12-13), ruff limpio,
+- 898 tests rápidos (+1 que necesita torch: extra `rag-modelos`) + 10 `lento` en verde (2026-12-13), ruff limpio,
   6 migraciones, CI con extra `rag` y `-m "not lento"`. Tests con Streamlit: `pytest.importorskip("streamlit")`.
 - Clon limpio probado (2026-12-13): `uv sync` con todos los extras, ccf-todo y el chat responden; conversaciones.db
   se crea sola. Corpus RAG en data/knowledge_base/; Renfe/Ouigo/Iryo solo en local (en un clon, el RAG no tiene
   índice completo).
+- Monitorización: con ccf-todo en marcha y Docker Desktop abierto, `docker compose --env-file .env -f
+  monitoring/docker-compose.yml up -d` → Grafana http://localhost:3000 (panel "Centro de control:
+  monitorización"), Prometheus http://localhost:9090. Captura: docs/img/panel_grafana_2026-12-13.png.
 - Revisión en vivo del agente: `scripts/preguntar_agente.py [--amplia]` con ccf-todo en marcha; Claude revisa el
   JSONL, data/logs y data/conversaciones.db. Evaluación fija: `scripts/evaluar_agente.py` (ccf-todo PARADO: Qdrant).
 
@@ -59,13 +62,13 @@ Fases 0-7 ✅. Fase 8 🔄 (monitorización, ADR 0013). Pasos: 1) métricas del 
 - Datos: núcleo "45" sin traducir; 5 LD con /stops fallido 3 veces sin 429 (causa sin mirar); confirmar con
   trip_updates de Renfe que un congelado no es avería real; /stops trae la hora REAL (`actualDeparture`), sin usar.
 - UI: menores en diseno_ui §7b; corredor RFIG si hace falta; Iryo/Ouigo con horario GTFS (¿NAP?).
+- Monitorización: los nodos del grafo pierden su primera medida en el p95 por nodo (solo `total` nace a 0;
+  shortcut en metricas.preparar_agente). Retoques del panel: en el JSON, nunca en la UI de Grafana.
 - Repo: `pydantic>=2.12` en pyproject (usa `exclude_computed_fields`); el lock del buscador no protege dos procesos
   sobre el mismo Qdrant embebido; avisos LF/CRLF (`git config core.autocrlf input`).
 
 ## Próximo paso concreto
-Álvaro comprueba el paso 3: `docker compose --env-file .env -f monitoring/docker-compose.yml restart grafana`
-→ Dashboards → Centro de control → "Centro de control: monitorización": las dos filas con datos (para tener
-datos del agente, hacer alguna consulta en el chat). Si hay que retocar el panel, se edita el JSON (no la UI).
+Fase 9 (contenedores) en una conversación nueva, con el mensaje de arranque del cierre de la fase 8.
 Después, paso 4: cierre de la fase (plan_fases, diseno/ADR, ESTADO, mensaje de arranque de la fase 9).
 Siempre `uv sync --extra rag --extra rag-modelos --extra ui --extra agentes`.
 

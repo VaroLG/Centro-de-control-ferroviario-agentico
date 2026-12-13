@@ -17,11 +17,11 @@ Plan de desarrollo por fases: [docs/plan_fases.md](docs/plan_fases.md)
 |---|---|---|
 | Datos (ingesta + limpieza) | `src/ccf/ingestion`, `src/ccf/processing`, `src/ccf/storage` | ✅ fase 2 (`ccf-sondeo`; base con `alembic upgrade head`) |
 | Detección de anomalías | `src/ccf/detection` | ✅ fase 3 (`ccf-referencia`; alertas en `ccf-sondeo`) |
-| Agentes + guardrails | `src/ccf/agents` | 🔄 fase 7 (diseño en `docs/diseno_agentes.md`; sin código aún) |
+| Agentes + guardrails | `src/ccf/agentes` | ✅ fase 7 (`POST /consulta`; chat en la UI; ADR 0012) |
 | RAG | `src/ccf/rag`, `data/knowledge_base` | ✅ fase 6 (`ccf-indexar`; búsqueda en `src/ccf/rag/busqueda.py`) |
 | API (FastAPI) | `src/ccf/api` | ✅ fase 4 (`ccf-api`; documentación en `/docs`, métricas en `/metrics`) |
 | UI Streamlit (panel + consulta) | `src/ccf/ui` | ✅ fase 5: panel (`ccf-ui`, http://localhost:8501) |
-| Monitorización | `src/ccf/observability`, `monitoring/` | ⏳ pendiente |
+| Monitorización | `src/ccf/api/metricas.py`, `monitoring/` | ✅ fase 8 (Prometheus + Grafana, http://localhost:3000; ADR 0013) |
 | Contenedores (opcional) | `docker/` | ⏳ pendiente |
 | CI/CD e IaC (opcional) | `.github/workflows`, `infra/terraform` | ⏳ pendiente |
 
@@ -44,7 +44,7 @@ Plan de desarrollo por fases: [docs/plan_fases.md](docs/plan_fases.md)
 ├── tests/                # unit/ e integration/
 ├── notebooks/            # Exploración de las APIs y del dato
 ├── scripts/              # Tareas puntuales (ingesta, indexado RAG...)
-├── monitoring/           # Configuración de Prometheus / Grafana (o alternativa)
+├── monitoring/           # docker compose con Prometheus + Grafana y su panel aprovisionado
 ├── docker/               # Dockerfiles (opcional)
 ├── infra/terraform/      # Infraestructura como código (opcional)
 ├── .github/workflows/    # CI/CD (opcional)

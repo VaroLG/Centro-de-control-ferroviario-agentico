@@ -39,6 +39,9 @@ Se lee cuando se toca el área correspondiente (ESTADO.md solo guarda las que af
   abierto (el CLI sí está instalado). Abrirlo y esperar a "Engine running" antes del `docker compose`.
 - `docker compose -f monitoring/...` lee el `.env` de monitoring/, no el de la raíz: siempre `--env-file .env`.
 - En Grafana, el acceso anónimo (Viewer) no ve Connections, Explore ni la configuración: para eso, Sign in como admin.
+- Un contador con etiquetas que nace ya en 1 no "aumenta" para Prometheus: increase()/rate() dan 0 y se pierde el
+  primer evento de cada serie (2026-12-13: dos rechazos, uno por capa, y "Rechazos por capa" en 0). Las series de
+  valores conocidos se crean a 0 al arrancar (`MetricasAPI.preparar_agente`). Una etiqueta nueva del agente → ahí.
 
 ## UI (Streamlit)
 - Un `uv sync` sin `--extra ui` desinstala Streamlit.

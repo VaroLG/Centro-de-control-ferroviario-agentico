@@ -5,6 +5,8 @@ import math
 import re
 from datetime import timedelta
 from pathlib import Path
+from types import SimpleNamespace
+from typing import get_args
 
 import pytest
 from fastapi import HTTPException
@@ -216,3 +218,46 @@ def test_el_panel_de_grafana_solo_usa_metricas_que_existen(app):
     # Todas las consultas van a la fuente de datos aprovisionada (uid fijo en datasources/prometheus.yml).
     uids = {g["datasource"]["uid"] for f in panel["panels"] for g in [f, *f.get("panels", [])] if "targets" in g}
     assert uids == {"prometheus"}
+
+
+# -------------------------------------------------------------------------------------
+# Series del agente creadas a 0 al arrancar (fase 8, revisión del panel en vivo 2026-12-13)
+# -------------------------------------------------------------------------------------
+
+
+def base_vacia():
+    motor = crear_motor("sqlite://", poolclass=StaticPool, connect_args={"check_same_thread": False})
+    tablas.metadata.create_all(motor)
+    return motor
+
+
+def test_con_agente_las_series_conocidas_nacen_a_cero():
+    """Un contador que aparece por primera vez ya en 1 no "aumenta" para Prometheus: no hay un 0 anterior con el
+    que comparar, e increase()/rate() dan 0. Con pocas consultas por hora, el panel perdía la primera de cada tipo
+    (2026-12-13: dos rechazos, uno por capa, y "Rechazos por capa" en 0). Por eso nacen a 0 al arrancar."""
+    # Un agente mínimo: para preparar las series solo hace falta saber su modelo.
+    with TestClient(crear_app(base_vacia(), agente=SimpleNamespace(modelo="m1"))) as c:
+        consultas = muestras(c, "ccf_agente_consultas_total")
+        rechazos = muestras(c, "ccf_agente_rechazos_total")
+        tokens = muestras(c, "ccf_llm_tokens_total")
+        llamadas = muestras(c, "ccf_llm_llamadas_total")
+        latencia_total = muestras(c, "ccf_agente_latencia_segundos_count")
+    assert consultas == {(("resultado", r),): 0 for r in ("respondida", "rechazada", "error")}
+    assert rechazos == {(("capa", capa),): 0 for capa in ("entrada", "entender", "validacion")}
+    assert tokens == {(("modelo", "m1"), ("tipo", t)): 0 for t in ("entrada", "salida")}
+    assert llamadas == {(("modelo", "m1"), ("resultado", r)): 0 for r in ("ok", "error")}
+    assert latencia_total == {(("nodo", "total"),): 0}
+
+
+def test_sin_agente_no_se_inventan_series():
+    with TestClient(crear_app(base_vacia(), agente=None)) as c:
+        assert muestras(c, "ccf_agente_consultas_total") == {}
+
+
+def test_las_capas_coinciden_con_los_motivos_de_rechazo():
+    """La API no importa ccf.agentes (arranca sin el extra): la lista de capas se repite en metricas.py y aquí se
+    comprueba que no se desincroniza si aparece un motivo nuevo."""
+    from ccf.agentes.modelos import MotivoRechazo
+    from ccf.api.metricas import CAPAS_RECHAZO
+
+    assert set(CAPAS_RECHAZO) == set(get_args(MotivoRechazo)) - {"error"}  # "error" no es una capa: es un fallo

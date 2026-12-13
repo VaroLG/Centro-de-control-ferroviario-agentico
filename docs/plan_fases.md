@@ -14,7 +14,7 @@ Estado: ✅ hecha · 🔄 en curso · ⏳ pendiente
 | 5 | UI v1: panel de estado | ✅ |
 | 6 | RAG | ✅ |
 | 7 | Agentes (LangGraph) + chat | ✅ |
-| 8 | Monitorización | 🔄 |
+| 8 | Monitorización | ✅ |
 | 9 | Contenedores (opcional) | ⏳ |
 | 10 | CI/CD completo + IaC (opcional) | ⏳ |
 | 11 | Entrega | ⏳ |
@@ -111,7 +111,8 @@ docs/plan_agentes.md; verificación: diseno_agentes §9; evaluación: 41/41, ADR
 - Grafo: entender la pregunta → herramientas → validar → responder. Endpoint `/consulta` + chat en la UI.
 - Hecho cuando: el agente responde con datos y citas, rechaza lo que está fuera de ámbito, y hay tests de los guardrails.
 
-## 8 · Monitorización 🔄 (diseño: ADR 0013)
+## 8 · Monitorización ✅ (cerrada 2026-12-13; diseño y verificación: ADR 0013; captura:
+docs/img/panel_grafana_2026-12-13.png)
 - Sistema: peticiones, latencias, errores, tokens y coste del LLM.
 - Dato: frescura, nº de trenes, fuentes caídas, alertas generadas.
 - Panel de seguimiento (Prometheus + Grafana u otra opción).

@@ -62,5 +62,19 @@ Herramienta decidida el 2026-12-03 (ADR 0008): Prometheus + Grafana.
 - Cada lectura hace 4 consultas pequeñas con GROUP BY, una vez cada 15 s.
 - `estado_fuentes` solo guarda el ÚLTIMO estado. Un 429 que empieza y termina entre dos lecturas de
   Prometheus no se ve, y tampoco hay duración de cada vuelta del sondeo. Si hiciera falta, se añadiría la opción 1-C.
+- Las series del agente con valores conocidos (resultado, capa, tokens y llamadas del modelo configurado,
+  latencia total) se crean a 0 al arrancar la API. Si no, Prometheus no vería subir la primera consulta de cada
+  tipo, y con pocas consultas por hora se nota (revisión en vivo, 2026-12-13).
 - Que el sondeo esté parado no aparece en `ccf_fuente_caida` (se congela el último estado): se ve en
   `ccf_dato_antiguedad_segundos` > 120 s.
+
+## Verificación (2026-12-13, en vivo con `ccf-todo` y la base real; Álvaro)
+- Prometheus: el objetivo `ccf-api` sale UP y `ccf_trenes` devuelve los trenes por segmento y obsoleto.
+- Grafana: la fuente de datos aprovisionada responde al Test ("Successfully queried the Prometheus API") y el
+  panel muestra las dos familias en vivo: la fila Dato con datos desde el arranque y la fila Sistema con las
+  consultas al chat (respondidas, rechazos por capa, latencia por nodo y llamadas al LLM).
+- Al revisarlo apareció que el primer rechazo de cada capa no salía (contador que nace en 1). Se corrigió
+  creando las series a 0 al arrancar. Tras reiniciar, `ccf_agente_rechazos_total` sale con sus 3 capas a 0 y el
+  primer rechazo ya cuenta.
+- Captura del panel: [docs/img/panel_grafana_2026-12-13.png](../img/panel_grafana_2026-12-13.png).
+- Tests: 898 rápidos en verde y ruff limpio. Un test comprueba que el panel solo cita métricas que existen.

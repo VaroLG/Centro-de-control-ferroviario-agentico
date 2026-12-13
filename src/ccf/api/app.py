@@ -86,6 +86,8 @@ def crear_app(motor: Engine | None = None, agente: Any = POR_DEFECTO) -> FastAPI
         app.state.motor = crear_motor() if propio else motor
         agente_propio = agente is POR_DEFECTO
         app.state.agente = _agente_por_defecto() if agente_propio else agente
+        if app.state.agente is not None:  # sin agente, sus series no existen: no se inventan a 0
+            app.state.metricas.preparar_agente(app.state.agente.modelo)
         try:
             yield
         finally:
