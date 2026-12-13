@@ -22,18 +22,45 @@ Decisiones:
   y con el global la segunda fallaría ("métrica duplicada") y se mezclarían los recuentos.
 - /metrics no se mide a sí misma: Prometheus la pide cada pocos segundos y solo añadiría ruido.
 - Las del agente (ccf_agente_*, ccf_llm_*; diseno_agentes A14) se declaran aquí y las registra la ruta /consulta.
+
+Métricas del DATO (fase 8, ADR 0013): frescura, fuentes caídas, trenes y alertas.
+- No las mide nadie al pasar: las CALCULA /metrics leyendo la base cada vez que Prometheus la pide. El sondeo ya
+  guarda en `estado_fuentes` cómo le fue con cada endpoint; así no hace falta otro proceso ni otro puerto, y
+  sobreviven a un reinicio de la API o del sondeo.
+- Son indicadores (Gauge) que se vacían (`clear()`) y se rellenan en cada lectura: si un grupo deja de existir
+  (ya no hay trenes obsoletos), su serie desaparece en vez de quedarse con el último valor.
+- Caída = la ÚLTIMA petición a ese endpoint falló. No se mira cuánto hace del último OK porque cada endpoint
+  tiene su ritmo (la flota cada 10 s, las estaciones cada 24 h). Que el sondeo esté PARADO lo dice
+  `ccf_dato_antiguedad_segundos`, la misma antigüedad que /health (umbral de 120 s).
+- Si la base falla, /metrics sigue respondiendo con las del sistema: un 500 las perdería justo cuando más falta
+  hacen. Las del dato quedan vacías y la antigüedad, infinita.
 """
 
 from __future__ import annotations
 
+import logging
+import math
+import threading
 import time
 from collections.abc import Awaitable, Callable
+from datetime import datetime, timedelta
 
 from fastapi import FastAPI, Request, Response
 from prometheus_client import CONTENT_TYPE_LATEST, CollectorRegistry, Counter, Gauge, Histogram, generate_latest
+from sqlalchemy import Connection
+from sqlalchemy.exc import SQLAlchemyError
+
+from ccf.api.dependencias import Ahora
+from ccf.storage import tablas
+from ccf.storage.repositorio import contar_por, leer_estado_fuentes, ultima_actualizacion
+
+log = logging.getLogger(__name__)
 
 RUTA_METRICAS = "/metrics"
 SIN_RUTA = "sin_ruta"  # peticiones a URLs que no existen (404 sin ruta): todas en una sola serie
+# Un endpoint sin actividad (ni OK ni error) en este tiempo ya no se pide (p. ej. /fleet?type=ld, sustituido por
+# type=all el 2026-12-11) y no se publica. 25 h = el ritmo más lento del sondeo (estaciones, 24 h) + margen.
+VIGENCIA_ENDPOINT = timedelta(hours=25)
 
 
 class MetricasAPI:
@@ -84,6 +111,77 @@ class MetricasAPI:
             "ccf_llm_llamadas", "Llamadas al modelo de lenguaje (error: falló tras sus reintentos, 429 incluido)",
             ["modelo", "resultado"], registry=self.registro,
         )
+        # --- Dato (fase 8, ADR 0013): se rellenan en cada lectura de /metrics (actualizar_metricas_del_dato) ---
+        por_endpoint = ["fuente", "endpoint"]
+        self.dato_antiguedad = Gauge(
+            "ccf_dato_antiguedad_segundos", "Segundos desde el último dato bueno de cualquier fuente (como /health)",
+            registry=self.registro,
+        )
+        self.fuente_antiguedad = Gauge(
+            "ccf_fuente_antiguedad_segundos", "Segundos desde la última respuesta correcta de cada endpoint",
+            por_endpoint, registry=self.registro,
+        )
+        self.fuente_caida = Gauge(
+            "ccf_fuente_caida", "1 si la última petición a ese endpoint falló", por_endpoint, registry=self.registro,
+        )
+        self.fuente_latencia = Gauge(
+            "ccf_fuente_latencia_segundos", "Duración de la última petición a cada endpoint", por_endpoint,
+            registry=self.registro,
+        )
+        self.fuente_http_status = Gauge(
+            "ccf_fuente_http_status", "Código HTTP de la última respuesta de cada endpoint (429 = cuota)",
+            por_endpoint, registry=self.registro,
+        )
+        self.trenes = Gauge(
+            "ccf_trenes", "Trenes en circulación (obsoleto: sin dato fiable reciente)", ["segmento", "obsoleto"],
+            registry=self.registro,
+        )
+        self.alertas_activas = Gauge(
+            "ccf_alertas_activas", "Alertas activas ahora", ["tipo", "severidad"], registry=self.registro,
+        )
+        # Gauge y no Counter: el valor lo dicta la base, no se suma aquí. Como la tabla nunca se borra, solo sube;
+        # "alertas nuevas en la última hora" = delta(ccf_alertas_registradas[1h]) en Grafana.
+        self.alertas_registradas = Gauge(
+            "ccf_alertas_registradas", "Alertas registradas en total (activas y cerradas)", ["tipo"],
+            registry=self.registro,
+        )
+        self.del_dato = (
+            self.fuente_antiguedad, self.fuente_caida, self.fuente_latencia, self.fuente_http_status,
+            self.trenes, self.alertas_activas, self.alertas_registradas,
+        )
+        # Dos lecturas de /metrics a la vez (Prometheus y alguien en el navegador) no deben mezclar el vaciado de
+        # una con el relleno de la otra: las rutas `def` corren en hilos distintos.
+        self.cerrojo = threading.Lock()
+
+
+def actualizar_metricas_del_dato(metricas: MetricasAPI, con: Connection, instante: datetime) -> None:
+    """Rellena las métricas del dato con lo que hay ahora en la base."""
+    ultima = ultima_actualizacion(con)
+    # Sin ningún dato bueno, la antigüedad es infinita: un 0 se pintaría como "recién llegado".
+    metricas.dato_antiguedad.set((instante - ultima).total_seconds() if ultima else math.inf)
+
+    for e in leer_estado_fuentes(con):
+        fechas = [f for f in (e.ultimo_ok, e.ultimo_error) if f is not None]
+        if not fechas or instante - max(fechas) > VIGENCIA_ENDPOINT:
+            continue  # endpoint retirado: no se pinta como fuente viva ni como caída
+        etiquetas = (e.fuente, e.endpoint)
+        ok = e.ultimo_ok
+        metricas.fuente_antiguedad.labels(*etiquetas).set((instante - ok).total_seconds() if ok else math.inf)
+        fallo_despues = e.ultimo_error is not None and (ok is None or e.ultimo_error > ok)
+        metricas.fuente_caida.labels(*etiquetas).set(int(fallo_despues))
+        if e.latencia_ms is not None:
+            metricas.fuente_latencia.labels(*etiquetas).set(e.latencia_ms / 1000)
+        if e.http_status is not None:
+            metricas.fuente_http_status.labels(*etiquetas).set(e.http_status)
+
+    for (segmento, obsoleto), n in contar_por(con, tablas.trenes, "segmento", "obsoleto").items():
+        # SQLite devuelve el booleano como 0/1: bool() lo normaliza antes de escribirlo como etiqueta.
+        metricas.trenes.labels(segmento, str(bool(obsoleto)).lower()).set(n)
+    activas = contar_por(con, tablas.alertas, "tipo", "severidad", donde=tablas.alertas.c.activa)
+    for (tipo, severidad), n in activas.items():
+        metricas.alertas_activas.labels(tipo, severidad).set(n)
+    for (tipo,), n in contar_por(con, tablas.alertas, "tipo").items():
+        metricas.alertas_registradas.labels(tipo).set(n)
 
 
 def _plantilla_de_ruta(request: Request) -> str:
@@ -125,8 +223,21 @@ def instalar_metricas(app: FastAPI) -> MetricasAPI:
         response_class=Response,
         responses={200: {"content": {CONTENT_TYPE_LATEST: {}}, "description": "Métricas en texto plano"}},
     )
-    def exponer_metricas() -> Response:
-        # generate_latest: vuelca todas las métricas del registro en el formato de texto de Prometheus.
-        return Response(generate_latest(metricas.registro), media_type=CONTENT_TYPE_LATEST)
+    def exponer_metricas(request: Request, instante: Ahora) -> Response:
+        # La conexión se abre aquí (no con la dependencia `Conexion`): si la base falla al conectar, se captura
+        # igual y se responden las métricas del sistema.
+        with metricas.cerrojo:
+            for metrica in metricas.del_dato:
+                metrica.clear()
+            try:
+                with request.app.state.motor.connect() as con:
+                    actualizar_metricas_del_dato(metricas, con, instante)
+            except SQLAlchemyError:
+                log.warning("métricas del dato no disponibles: la base no responde", exc_info=True)
+                for metrica in metricas.del_dato:  # nada a medias de la lectura fallida
+                    metrica.clear()
+                metricas.dato_antiguedad.set(math.inf)
+            # generate_latest: vuelca todas las métricas del registro en el formato de texto de Prometheus.
+            return Response(generate_latest(metricas.registro), media_type=CONTENT_TYPE_LATEST)
 
     return metricas

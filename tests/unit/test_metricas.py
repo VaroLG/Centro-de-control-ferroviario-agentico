@@ -1,12 +1,18 @@
 """Tests de las métricas Prometheus de la API (ccf/api/metricas.py)."""
 
+import math
+from datetime import timedelta
+
 import pytest
 from fastapi import HTTPException
 from fastapi.testclient import TestClient
 from prometheus_client.parser import text_string_to_metric_families
 from sqlalchemy.pool import StaticPool
+from test_api import T0, alerta_retraso, guardar, tren
 
 from ccf.api.app import crear_app
+from ccf.api.dependencias import ahora
+from ccf.processing.modelos import EstadoFuente
 from ccf.storage import tablas
 from ccf.storage.conexion import crear_motor
 
@@ -81,3 +87,102 @@ def test_cada_app_tiene_sus_propias_metricas(app):
     """Con el registro global de prometheus_client, crear una segunda app fallaría (métrica duplicada)."""
     otra = crear_app(app.state.motor if hasattr(app.state, "motor") else None)
     assert otra.state.metricas.registro is not app.state.metricas.registro
+
+
+
+# -------------------------------------------------------------------------------------
+# Métricas del dato (fase 8, ADR 0013): /metrics las calcula leyendo la base en cada lectura
+# -------------------------------------------------------------------------------------
+
+
+@pytest.fixture
+def app_con_reloj(app):
+    """La app con el reloj fijo en T0: la antigüedad de cada dato se calcula con `ahora`, igual que /health."""
+    app.dependency_overrides[ahora] = lambda: T0
+    return app
+
+
+def por_endpoint(cliente: TestClient, nombre: str) -> dict[str, float]:
+    """{endpoint: valor} de una métrica de fuente (el endpoint ya distingue la fuente: no hace falta la etiqueta)."""
+    return {dict(etiquetas)["endpoint"]: valor for etiquetas, valor in muestras(cliente, nombre).items()}
+
+
+def test_frescura_y_estado_de_cada_fuente(app_con_reloj):
+    with TestClient(app_con_reloj) as c:
+        # app.state.motor existe desde que arranca el lifespan (dentro del `with`).
+        guardar(app_con_reloj.state.motor, tablas.estado_fuentes, [
+            # Bien hace 30 s: fresca y no caída.
+            EstadoFuente(fuente="radar", endpoint="/fleet?type=all", ultimo_ok=T0 - timedelta(seconds=30),
+                         http_status=200, latencia_ms=250),
+            # Su ÚLTIMA petición falló (429 después del último OK): caída.
+            EstadoFuente(fuente="renfe", endpoint="/trip_updates.json", ultimo_ok=T0 - timedelta(seconds=60),
+                         ultimo_error=T0 - timedelta(seconds=5), http_status=429, latencia_ms=80),
+            # Se pide cada 24 h: 20 h sin pedirla es lo normal, NO está caída (por eso no se mira la antigüedad).
+            EstadoFuente(fuente="radar", endpoint="/stations", ultimo_ok=T0 - timedelta(hours=20)),
+            # Retirado (2026-12-11 se pasó a type=all): sin actividad en 25 h, no debe salir en ninguna métrica.
+            EstadoFuente(fuente="radar", endpoint="/fleet?type=ld", ultimo_ok=T0 - timedelta(days=2),
+                         ultimo_error=T0 - timedelta(days=3)),
+        ])
+        global_ = muestras(c, "ccf_dato_antiguedad_segundos")
+        antiguedad = por_endpoint(c, "ccf_fuente_antiguedad_segundos")
+        caida = por_endpoint(c, "ccf_fuente_caida")
+        latencia = por_endpoint(c, "ccf_fuente_latencia_segundos")
+        status = por_endpoint(c, "ccf_fuente_http_status")
+
+    assert global_ == {(): 30}  # la del último dato bueno de cualquier fuente, como /health
+    assert antiguedad == {"/fleet?type=all": 30, "/trip_updates.json": 60, "/stations": 20 * 3600}
+    assert caida == {"/fleet?type=all": 0, "/trip_updates.json": 1, "/stations": 0}
+    assert latencia == {"/fleet?type=all": 0.25, "/trip_updates.json": 0.08}  # /stations no la tiene: no sale
+    assert status == {"/fleet?type=all": 200, "/trip_updates.json": 429}
+
+
+def test_sin_datos_la_antiguedad_es_infinita(app_con_reloj):
+    """Base recién creada (o sondeo que nunca arrancó): ningún dato es fresco. +Inf queda por encima de cualquier
+    umbral del panel; un 0 lo pintaría como "recién llegado"."""
+    with TestClient(app_con_reloj) as c:
+        assert muestras(c, "ccf_dato_antiguedad_segundos") == {(): math.inf}
+        assert muestras(c, "ccf_fuente_caida") == {}
+
+
+def test_trenes_y_alertas(app_con_reloj):
+    with TestClient(app_con_reloj) as c:
+        motor = app_con_reloj.state.motor
+        guardar(motor, tablas.trenes, [
+            tren("00001"), tren("00002"), tren("00003", obsoleto=True),
+            tren("20001", segmento="cercanias", nucleo="Madrid"),
+        ])
+        guardar(motor, tablas.alertas, [
+            alerta_retraso("ld-00001-2026-12-03", T0),  # activa, aviso
+            alerta_retraso("ld-00002-2026-12-03", T0 - timedelta(hours=1), cerrada_en=T0),  # cerrada
+        ])
+        trenes = muestras(c, "ccf_trenes")
+        activas = muestras(c, "ccf_alertas_activas")
+        registradas = muestras(c, "ccf_alertas_registradas")
+        # Un tren deja de estar obsoleto: su serie (ld, true) debe DESAPARECER, no quedarse con el último valor.
+        guardar(motor, tablas.trenes, [tren("00003", obsoleto=False)])
+        trenes_despues = muestras(c, "ccf_trenes")
+
+    assert trenes == {
+        (("obsoleto", "false"), ("segmento", "ld")): 2,
+        (("obsoleto", "true"), ("segmento", "ld")): 1,
+        (("obsoleto", "false"), ("segmento", "cercanias")): 1,
+    }
+    assert activas == {(("severidad", "aviso"), ("tipo", "retraso")): 1}
+    # Todas las filas, también las cerradas: la tabla nunca se borra, así que solo sube (en Grafana, delta()).
+    assert registradas == {(("tipo", "retraso"),): 2}
+    assert trenes_despues == {
+        (("obsoleto", "false"), ("segmento", "ld")): 3,
+        (("obsoleto", "false"), ("segmento", "cercanias")): 1,
+    }
+
+
+def test_si_la_base_falla_siguen_las_metricas_del_sistema():
+    """Si /metrics diera 500, Prometheus perdería TAMBIÉN las del sistema justo cuando más falta hacen."""
+    motor_vacio = crear_motor("sqlite://", poolclass=StaticPool, connect_args={"check_same_thread": False})
+    with TestClient(crear_app(motor_vacio, agente=None)) as c:  # base sin tablas: las consultas fallan
+        c.get("/no-existe")  # una petición que no toca la base, para que haya métricas del sistema
+        respuesta = c.get("/metrics")
+        assert respuesta.status_code == 200
+        assert muestras(c, "ccf_api_peticiones_total")  # las del sistema siguen ahí
+        assert muestras(c, "ccf_dato_antiguedad_segundos") == {(): math.inf}
+        assert muestras(c, "ccf_trenes") == {}

@@ -1,5 +1,5 @@
 # Centro de Control Ferroviario — ESTADO
-Actualizado: 2026-12-13 (fase 7 cerrada; la siguiente es la fase 8, monitorización)
+Actualizado: 2026-12-13 (fase 8 en curso: paso 1 de 4 hecho, métricas del dato en /metrics)
 
 ## Cómo trabajamos
 - Una conversación por fase; al cerrarla, Claude da el mensaje de arranque (plantilla en docs/plan_fases.md).
@@ -12,7 +12,8 @@ Práctica del Máster IA (Programación avanzada y entornos de IA): centro de co
 (datos en tiempo real + detección de anomalías + agentes con RAG + UI + monitorización).
 
 ## Objetivo actual
-Fases 0-7 ✅. Siguiente: fase 8, monitorización (docs/plan_fases.md §8; Prometheus + Grafana, decidido).
+Fases 0-7 ✅. Fase 8 🔄 (monitorización, ADR 0013). Pasos: 1) métricas del dato en /metrics ✅ · 2) monitoring/
+(docker compose: Prometheus + Grafana) · 3) panel de Grafana aprovisionado en JSON · 4) prueba en vivo y cierre.
 
 ## Decisiones (una línea; el detalle está en el ADR o documento citado)
 - 2026-12-01 · Python, src layout, paquete `ccf`; detección determinista separada de agentes (solo lectura) · ADR 0001-0004
@@ -36,9 +37,12 @@ Fases 0-7 ✅. Siguiente: fase 8, monitorización (docs/plan_fases.md §8; Prome
   normalizacion.sin_vaiven, scripts/medir_vaiven.py
 - 2026-12-12 · Evaluación del agente (41 preguntas, escenario fijo): 41/41, p50 33 s, p95 87 s · ADR 0012.
   Incidencias sin frases de inyección antes del LLM (guardrails.sin_ordenes). Scripts de evaluación aguantan el 429.
+- 2026-12-13 · Monitorización: métricas del dato las calcula /metrics leyendo la base (estado_fuentes, trenes,
+  alertas); caída = la última petición falló; endpoints sin actividad en 25 h no se publican; docker compose;
+  panel aprovisionado en el repo; coste del LLM estimado en Grafana (tokens × precio de variable) · ADR 0013
 
 ## Estado
-- 890 tests rápidos (+1 que necesita torch: extra `rag-modelos`) + 10 `lento` en verde (2026-12-13), ruff limpio,
+- 894 tests rápidos (+1 que necesita torch: extra `rag-modelos`) + 10 `lento` en verde (2026-12-13), ruff limpio,
   6 migraciones, CI con extra `rag` y `-m "not lento"`. Tests con Streamlit: `pytest.importorskip("streamlit")`.
 - Clon limpio probado (2026-12-13): `uv sync` con todos los extras, ccf-todo y el chat responden; conversaciones.db
   se crea sola. Corpus RAG en data/knowledge_base/; Renfe/Ouigo/Iryo solo en local (en un clon, el RAG no tiene
@@ -58,7 +62,8 @@ Fases 0-7 ✅. Siguiente: fase 8, monitorización (docs/plan_fases.md §8; Prome
   sobre el mismo Qdrant embebido; avisos LF/CRLF (`git config core.autocrlf input`).
 
 ## Próximo paso concreto
-Fase 8 (monitorización) en una conversación nueva, con el mensaje de arranque del cierre de la fase 7.
+Fase 8, paso 2: monitoring/docker-compose.yml (Prometheus + Grafana; Docker 29.6 en el Windows de Álvaro),
+prometheus.yml (host.docker.internal:8000/metrics cada 15 s) y la fuente de datos de Grafana aprovisionada.
 Siempre `uv sync --extra rag --extra rag-modelos --extra ui --extra agentes`.
 
 ## Mapa de archivos

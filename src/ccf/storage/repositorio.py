@@ -28,7 +28,7 @@ from datetime import datetime
 from typing import Any, Literal, TypeVar
 
 from pydantic import BaseModel
-from sqlalchemy import Connection, Table, delete, func, insert, or_, select
+from sqlalchemy import ColumnElement, Connection, Table, delete, func, insert, or_, select
 from sqlalchemy.dialects import postgresql, sqlite
 
 from ccf.detection.modelos import (
@@ -44,6 +44,7 @@ from ccf.processing.eventos import PlanCambios
 from ccf.processing.modelos import (
     Cancelacion,
     Estacion,
+    EstadoFuente,
     EventoRetraso,
     Incidencia,
     ObservacionFuente,
@@ -460,3 +461,25 @@ def ultima_actualizacion(con: Connection) -> datetime | None:
     None si nunca ha respondido ninguna (base recién creada o `ccf-sondeo` sin arrancar).
     """
     return con.execute(select(func.max(tablas.estado_fuentes.c.ultimo_ok))).scalar_one()
+
+
+# --- Lecturas para las métricas del dato (fase 8, ADR 0013) -------------------------------------
+
+
+def leer_estado_fuentes(con: Connection) -> list[EstadoFuente]:
+    """Una fila por endpoint: su último OK, su último error, el código HTTP y la latencia."""
+    return [de_fila(EstadoFuente, f) for f in con.execute(select(tablas.estado_fuentes))]
+
+
+def contar_por(
+    con: Connection, tabla: Table, *columnas: str, donde: ColumnElement[bool] | None = None
+) -> dict[tuple[Any, ...], int]:
+    """Filas de `tabla` por cada combinación de `columnas` (un GROUP BY): {(valor, ...): nº de filas}.
+
+    El recuento lo hace la base: se trae una fila por grupo, no una por tren o por alerta.
+    """
+    grupos = [tabla.c[nombre] for nombre in columnas]
+    consulta = select(*grupos, func.count()).group_by(*grupos)
+    if donde is not None:
+        consulta = consulta.where(donde)
+    return {tuple(fila[:-1]): fila[-1] for fila in con.execute(consulta)}

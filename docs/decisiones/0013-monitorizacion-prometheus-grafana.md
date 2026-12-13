@@ -1,0 +1,48 @@
+# 0013 — Monitorización: Prometheus + Grafana con métricas del sistema y del dato
+Fecha: 2026-12-13 · Estado: aceptada
+
+## Contexto
+La fase 8 pide un panel en vivo con dos familias de métricas (plan_fases §8):
+- **Sistema**: peticiones, latencias, errores y tokens y coste del LLM. Ya estaban en `/metrics`
+  (`ccf_api_*` desde el ADR 0008 y `ccf_agente_*`/`ccf_llm_*` desde diseno_agentes A14).
+- **Dato**: frescura, nº de trenes, fuentes caídas y alertas. No había nada en `/metrics`. El sondeo
+  (`ccf-sondeo`) ya guarda en la base cómo le fue con cada endpoint (`estado_fuentes`), y las alertas no se
+  borran nunca (las cerradas quedan como histórico).
+Herramienta decidida el 2026-12-03 (ADR 0008): Prometheus + Grafana.
+
+## Opciones consideradas
+1. **De dónde salen las del dato**: A) la API las calcula leyendo la base en cada lectura de `/metrics` ·
+   B) el sondeo expone su propio `/metrics` en otro puerto (daría contadores reales de 429 y la duración de
+   cada vuelta, pero es un segundo objetivo y vuelve a 0 al reiniciar) · C) las dos.
+2. **Fuente caída**: A) la última petición a ese endpoint falló · B) sin OK en 2× su ritmo (habría que
+   llevar a la API los ritmos del sondeo; con un umbral único de 120 s, `/stations`, que va cada 24 h,
+   saldría siempre caída).
+3. **Endpoints retirados** (`/fleet?type=ld` y `type=commuter` siguen en la tabla desde el paso a `type=all`):
+   A) se filtran en la métrica · B) se borran a mano · C) una migración que los borra.
+4. **Arranque**: A) `docker compose` (lo reutiliza la fase 9) · B) binarios nativos de Windows.
+5. **Panel**: A) aprovisionado como código en el repo · B) montado a mano y exportado.
+6. **Coste del LLM** (NVIDIA es gratuito): A) estimado en Grafana: tokens × precio de referencia en una
+   variable del panel · B) métrica `ccf_llm_coste_euros_total` · C) sin coste.
+
+## Decisión
+1-A, 2-A, 3-A, 4-A, 5-A y 6-A (Álvaro, 2026-12-13).
+- Métricas nuevas en `ccf/api/metricas.py`. Son Gauge que `/metrics` vacía y rellena en cada lectura
+  (`actualizar_metricas_del_dato`; las consultas están en `storage/repositorio.py`):
+  - `ccf_dato_antiguedad_segundos`: desde el último OK de cualquier fuente, como `/health`. Vale +Inf sin datos.
+  - `ccf_fuente_antiguedad_segundos`, `ccf_fuente_caida` (0/1), `ccf_fuente_latencia_segundos` y
+    `ccf_fuente_http_status`, con etiquetas {fuente, endpoint}.
+  - `ccf_trenes{segmento, obsoleto}`, `ccf_alertas_activas{tipo, severidad}` y `ccf_alertas_registradas{tipo}`
+    (todas las filas; solo sube, así que las alertas nuevas por hora son `delta(...[1h])`).
+- Un endpoint sin actividad (ni OK ni error) en 25 h no se publica: es el ritmo más lento del sondeo
+  (estaciones, 24 h) más margen.
+- Si la base falla, `/metrics` sigue respondiendo con las del sistema; las del dato quedan vacías y la
+  antigüedad pasa a +Inf.
+- Prometheus lee la API cada 15 s. Infraestructura en `monitoring/` (pasos 2 y 3 de la fase 8).
+
+## Consecuencias
+- No hay proceso ni puerto nuevos y las métricas sobreviven a los reinicios: las da la base.
+- Cada lectura hace 4 consultas pequeñas con GROUP BY, una vez cada 15 s.
+- `estado_fuentes` solo guarda el ÚLTIMO estado. Un 429 que empieza y termina entre dos lecturas de
+  Prometheus no se ve, y tampoco hay duración de cada vuelta del sondeo. Si hiciera falta, se añadiría la opción 1-C.
+- Que el sondeo esté parado no aparece en `ccf_fuente_caida` (se congela el último estado): se ve en
+  `ccf_dato_antiguedad_segundos` > 120 s.
