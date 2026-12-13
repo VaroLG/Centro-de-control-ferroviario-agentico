@@ -21,6 +21,9 @@ Decisiones:
 - Un registro (CollectorRegistry) POR APP, no el global de prometheus_client: los tests crean varias apps
   y con el global la segunda fallaría ("métrica duplicada") y se mezclarían los recuentos.
 - /metrics no se mide a sí misma: Prometheus la pide cada pocos segundos y solo añadiría ruido.
+- /consulta (el agente, 30-90 s) cuenta en peticiones y errores, pero NO en ccf_api_latencia_segundos: con
+  cubos hasta 10 s, el p95 de la API marcaba 10 s en cuanto se usaba el chat y escondía una lectura lenta de
+  verdad. Su tiempo lo mide ccf_agente_latencia_segundos, con cubos de LLM (revisión del panel, 2026-12-13).
 - Las del agente (ccf_agente_*, ccf_llm_*; diseno_agentes A14) se declaran aquí y las registra la ruta /consulta.
 
 Métricas del DATO (fase 8, ADR 0013): frescura, fuentes caídas, trenes y alertas.
@@ -58,6 +61,7 @@ log = logging.getLogger(__name__)
 
 RUTA_METRICAS = "/metrics"
 SIN_RUTA = "sin_ruta"  # peticiones a URLs que no existen (404 sin ruta): todas en una sola serie
+RUTAS_SIN_LATENCIA = {"/consulta"}  # su tiempo va en ccf_agente_latencia_segundos (ver arriba)
 # Un endpoint sin actividad (ni OK ni error) en este tiempo ya no se pide (p. ej. /fleet?type=ld, sustituido por
 # type=all el 2026-12-11) y no se publica. 25 h = el ritmo más lento del sondeo (estaciones, 24 h) + margen.
 VIGENCIA_ENDPOINT = timedelta(hours=25)
@@ -235,7 +239,8 @@ def instalar_metricas(app: FastAPI) -> MetricasAPI:
             # `finally`: se ejecuta tanto si todo fue bien como si hubo excepción. La plantilla se lee
             # aquí, DESPUÉS de atender la petición, porque es entonces cuando FastAPI ya ha elegido la ruta.
             ruta = _plantilla_de_ruta(request)
-            metricas.latencia.labels(request.method, ruta).observe(time.perf_counter() - inicio)
+            if ruta not in RUTAS_SIN_LATENCIA:
+                metricas.latencia.labels(request.method, ruta).observe(time.perf_counter() - inicio)
             metricas.peticiones.labels(request.method, ruta, str(codigo)).inc()
             metricas.en_curso.dec()
 

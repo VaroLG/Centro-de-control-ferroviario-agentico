@@ -42,6 +42,8 @@ Se lee cuando se toca el área correspondiente (ESTADO.md solo guarda las que af
 - Un contador con etiquetas que nace ya en 1 no "aumenta" para Prometheus: increase()/rate() dan 0 y se pierde el
   primer evento de cada serie (2026-12-13: dos rechazos, uno por capa, y "Rechazos por capa" en 0). Las series de
   valores conocidos se crean a 0 al arrancar (`MetricasAPI.preparar_agente`). Una etiqueta nueva del agente → ahí.
+- No mezclar en un histograma duraciones de escalas distintas: `/consulta` (30-90 s) en el de la API (cubos hasta
+  10 s) dejaba su p95 clavado en 10 s. Una ruta nueva que llame al LLM → `RUTAS_SIN_LATENCIA` en metricas.py.
 
 ## UI (Streamlit)
 - Un `uv sync` sin `--extra ui` desinstala Streamlit.

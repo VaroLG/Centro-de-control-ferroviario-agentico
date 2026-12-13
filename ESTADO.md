@@ -43,7 +43,7 @@ sondeo + un docker compose que incluya la monitorización de monitoring/.
   de solo lectura; Prometheus con 7 d en volumen; arranque aparte de ccf-todo · ADR 0013
 
 ## Estado
-- 898 tests rápidos (+1 que necesita torch: extra `rag-modelos`) + 10 `lento` en verde (2026-12-13), ruff limpio,
+- 899 tests rápidos (+1 que necesita torch: extra `rag-modelos`) + 10 `lento` en verde (2026-12-13), ruff limpio,
   6 migraciones, CI con extra `rag` y `-m "not lento"`. Tests con Streamlit: `pytest.importorskip("streamlit")`.
 - Clon limpio probado (2026-12-13): `uv sync` con todos los extras, ccf-todo y el chat responden; conversaciones.db
   se crea sola. Corpus RAG en data/knowledge_base/; Renfe/Ouigo/Iryo solo en local (en un clon, el RAG no tiene
@@ -68,7 +68,11 @@ sondeo + un docker compose que incluya la monitorización de monitoring/.
   sobre el mismo Qdrant embebido; avisos LF/CRLF (`git config core.autocrlf input`).
 
 ## Próximo paso concreto
-Fase 9 (contenedores) en una conversación nueva, con el mensaje de arranque del cierre de la fase 8.
+Entrega antes del 2026-12-20. Recogida de métricas 4 días seguidos (desde el 2026-12-13 noche): ccf-todo +
+monitoring/ en marcha, PC sin suspender, nunca `down -v`; ~250 MB en total. Mientras tanto, fase 9 reducida
+(opcional: SQLite en volumen, sin PostgreSQL) o pendientes del agente; NUNCA un sondeo en contenedor a la vez que
+ccf-todo (el cerrojo 47811 no cruza Docker: dos sondeos → 429 de Radar). Hacia el 17: notebook 08 con las métricas
+(Prometheus /api/v1/query_range: día/noche, picos, caídas, latencias), en una conversación nueva. 18-20: entrega.
 Después, paso 4: cierre de la fase (plan_fases, diseno/ADR, ESTADO, mensaje de arranque de la fase 9).
 Siempre `uv sync --extra rag --extra rag-modelos --extra ui --extra agentes`.
 

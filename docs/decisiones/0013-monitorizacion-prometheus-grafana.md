@@ -76,5 +76,8 @@ Herramienta decidida el 2026-12-03 (ADR 0008): Prometheus + Grafana.
 - Al revisarlo apareció que el primer rechazo de cada capa no salía (contador que nace en 1). Se corrigió
   creando las series a 0 al arrancar. Tras reiniciar, `ccf_agente_rechazos_total` sale con sus 3 capas a 0 y el
   primer rechazo ya cuenta.
+- La captura enseñó el p95 de la API en 10 s en rojo: `/consulta` (el agente, 30-90 s) entraba en el histograma
+  de la API, cuyos cubos llegan a 10 s. Desde entonces `/consulta` cuenta en peticiones y errores, pero no en
+  `ccf_api_latencia_segundos`. Su tiempo está en `ccf_agente_latencia_segundos` (la captura es de antes del arreglo).
 - Captura del panel: [docs/img/panel_grafana_2026-12-13.png](../img/panel_grafana_2026-12-13.png).
-- Tests: 898 rápidos en verde y ruff limpio. Un test comprueba que el panel solo cita métricas que existen.
+- Tests: 899 rápidos en verde y ruff limpio. Un test comprueba que el panel solo cita métricas que existen.

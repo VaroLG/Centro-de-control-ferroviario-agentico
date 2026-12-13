@@ -68,6 +68,19 @@ def test_mide_la_latencia_y_no_se_mide_a_si_misma(app):
     assert latencias == {(("metodo", "GET"), ("ruta", "/umbrales")): 1}
 
 
+def test_la_consulta_al_agente_no_entra_en_la_latencia_de_la_api():
+    """/consulta tarda 30-90 s (el LLM) y la API, milisegundos. En el mismo histograma (cubos hasta 10 s) el p95 de
+    la API marcaba 10 s en cuanto se usaba el chat (panel, 2026-12-13). Su tiempo ya lo mide
+    ccf_agente_latencia_segundos; en peticiones y errores sí cuenta."""
+    with TestClient(crear_app(base_vacia(), agente=None)) as c:
+        assert c.post("/consulta", json={"pregunta": "hola"}).status_code == 503  # sin agente: rápido y sin LLM
+        c.get("/umbrales")
+        latencias = muestras(c, "ccf_api_latencia_segundos_count")
+        peticiones = muestras(c, "ccf_api_peticiones_total")
+    assert latencias == {(("metodo", "GET"), ("ruta", "/umbrales")): 1}
+    assert peticiones[(("codigo", "503"), ("metodo", "POST"), ("ruta", "/consulta"))] == 1
+
+
 def test_una_excepcion_no_capturada_cuenta_como_500(app):
     def romper():
         raise RuntimeError("fallo simulado")
