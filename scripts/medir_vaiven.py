@@ -2,6 +2,7 @@
 
     uv run python scripts/medir_vaiven.py                                   # data/ccf.db (eventos de hoy)
     uv run python scripts/medir_vaiven.py --db otra.db --desde 2026-12-10
+    uv run python scripts/medir_vaiven.py --desde "2026-12-11 16:12" --hasta "2026-12-12 15:40"   # un periodo (UTC)
     uv run python scripts/medir_vaiven.py --capturas data/raw/2026-12-02_1408_comparacion
 
 Un salto atrás es volver a un par (última, próxima) que el tren ya había dejado atrás; se mide cuánto dura (segundos
@@ -13,6 +14,15 @@ Resultado del 2026-12-11. Capturas del 02-12 (20 min, cada 30 s): Renfe 37 de 55
 mediana 60 s; Radar 35 de 413 (8 %), 59, mediana 90 s → el vaivén ya viene de Renfe. Base, 11-12 (día entero):
 Cercanías 326 de 1957 trenes (17 %), 526 saltos, mediana 40 s (63 % ≤ 60 s), ~1.050 de 27.443 cambio_retraso;
 LD 18 de 805 (2 %). Casi siempre con la misma lat/lon y otro retraso (+2-3 min).
+
+Con el filtro (normalizacion.sin_vaiven: se ignora el salto salvo que dure 5 min), 2026-12-13. OJO: el filtro entró
+en el repo el 11 a las 16:11 UTC, pero el sondeo de entonces llevaba en marcha desde las 12:50 y no se reinició hasta
+el 13 a las 16:20 (líneas "sondeo iniciado" de data/logs): hasta entonces NO se aplicó. Por tramos (UTC), Cercanías:
+11 00:00-16:12 17 % (558 saltos, mediana 40 s) · 11 16:12-12 24:00 17-18 % (mediana 40 s, sondeo sin filtro) ·
+13 desde 16:20 2 % (18 de 1.136 trenes), mediana 280 s. Los que quedan: unos 6 justo tras un reinicio (el filtro
+recuerda en memoria y el primer dato vale) y el resto, correcciones de >= 5 min, que se aceptan a propósito. Algunas
+parecen cortas (60-120 s) porque el evento se escribe al ACEPTARLAS, a los 5 min: la duración real es 5 min + lo
+medido. LD sin cambios (2 %): el filtro es solo de Cercanías.
 """
 
 from __future__ import annotations
@@ -49,11 +59,13 @@ def saltos_atras(serie: Serie) -> list[float | None]:
     return saltos
 
 
-def series_base(con: sqlite3.Connection, segmento: str, desde: str) -> dict[str, Serie]:
+def series_base(con: sqlite3.Connection, segmento: str, desde: str, hasta: str | None = None) -> dict[str, Serie]:
+    """Eventos de `segmento` con desde <= ts < hasta (UTC, como se guardan). Sin `hasta`, hasta el final."""
     series: dict[str, Serie] = defaultdict(list)
     for tren, ts, ultima, proxima in con.execute(
         "select tren_id, ts, ultima_estacion_codigo, proxima_estacion_codigo from eventos_retraso "
-        "where segmento = ? and ts >= ? order by tren_id, ts", (segmento, desde),
+        # ts es texto ISO: comparar cadenas ordena igual que las fechas. "9999" = sin límite.
+        "where segmento = ? and ts >= ? and ts < ? order by tren_id, ts", (segmento, desde, hasta or "9999"),
     ):
         series[tren].append((datetime.fromisoformat(ts), (ultima, proxima)))
     return series
@@ -93,6 +105,7 @@ def main(argv: list[str] | None = None) -> None:
     p = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     p.add_argument("--db", default="data/ccf.db")
     p.add_argument("--desde", default=f"{datetime.now():%Y-%m-%d}")
+    p.add_argument("--hasta", help="Final del periodo (sin incluir), en UTC como --desde. Por defecto, hasta el final")
     p.add_argument("--capturas", type=Path, help="Carpeta de capturar_comparacion.py (Radar y Renfe cada 30 s)")
     args = p.parse_args(argv)
     if args.capturas:
@@ -101,10 +114,11 @@ def main(argv: list[str] | None = None) -> None:
         return
     con = sqlite3.connect(f"file:{args.db}?mode=ro", uri=True)  # solo lectura
     for segmento in ("cercanias", "ld"):
-        informe(f"Base {segmento} desde {args.desde}", series_base(con, segmento, args.desde))
+        periodo = f"desde {args.desde}" + (f" hasta {args.hasta}" if args.hasta else "")
+        informe(f"Base {segmento} {periodo}", series_base(con, segmento, args.desde, args.hasta))
     total = con.execute(
-        "select count(*) from eventos_retraso where segmento = 'cercanias' and tipo = 'cambio_retraso' and ts >= ?",
-        (args.desde,),
+        "select count(*) from eventos_retraso where segmento = 'cercanias' and tipo = 'cambio_retraso' "
+        "and ts >= ? and ts < ?", (args.desde, args.hasta or "9999"),
     ).fetchone()[0]
     print(f"  (cambio_retraso de Cercanías en el periodo: {total}; cada salto deja ~2: ida y vuelta)")
 

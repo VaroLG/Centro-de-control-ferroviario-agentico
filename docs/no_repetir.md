@@ -2,6 +2,10 @@
 Se lee cuando se toca el área correspondiente (ESTADO.md solo guarda las que afectan a todo el trabajo).
 
 ## Fuentes de datos (ingesta)
+- Un arreglo de la ingesta no actúa hasta REINICIAR el sondeo (Python carga el código al arrancar). El filtro del
+  vaivén entró el 2026-12-11 16:11 UTC, pero el sondeo iba desde las 12:50 y no se reinició hasta el 13: dos días
+  sin filtro que parecían "con filtro". Antes de medir un cambio, buscar en data/logs el "sondeo iniciado" posterior
+  al commit y medir desde ahí (`medir_vaiven.py --desde/--hasta`).
 - updatedAt de Radar se renueva aunque el tren esté congelado: mirar `stale` + detector. El mismo número puede ser Cercanías y MD.
 - Radar da algunos regionales en sus DOS flotas (LD y Cercanías) con el mismo código y origen: 24 a las 09:39 del
   2026-12-11 (Rodalies, Galicia, Cantabria…). Un mismo código con otro origen sí son dos trenes. Desde T6,

@@ -28,3 +28,24 @@ def test_avanzar_repetir_o_faltar_el_par_no_es_salto():
 
 def test_salto_sin_regreso_queda_sin_duracion():
     assert medir.saltos_atras(serie(("A", "B"), ("B", "C"), ("A", "B"))) == [None]
+
+
+def test_series_de_la_base_entre_desde_y_hasta():
+    """--hasta (2026-12-13): para comparar periodos. El filtro entró en el repo el 11 a las 16:11 UTC, pero el sondeo
+    de entonces llevaba en marcha desde las 12:50 y no lo cargó hasta reiniciarse el 13: sin poner un final al
+    periodo, "desde el 11" mezclaba días sin filtro y días con filtro."""
+    import sqlite3
+
+    con = sqlite3.connect(":memory:")
+    con.execute("create table eventos_retraso (tren_id, ts, segmento, ultima_estacion_codigo, proxima_estacion_codigo)")
+    con.executemany("insert into eventos_retraso values (?, ?, ?, 'A', 'B')", [
+        ("c1", "2026-12-12 10:00:00", "cercanias"),
+        ("c1", "2026-12-13 10:00:00", "cercanias"),  # == hasta: fuera (intervalo [desde, hasta), como los días)
+        ("c2", "2026-12-12 11:00:00", "cercanias"),
+        ("l1", "2026-12-12 10:00:00", "ld"),  # otro segmento: fuera
+    ])
+    series = medir.series_base(con, "cercanias", "2026-12-12", "2026-12-13")
+    assert {tren: [str(ts) for ts, _ in s] for tren, s in series.items()} == {
+        "c1": ["2026-12-12 10:00:00"], "c2": ["2026-12-12 11:00:00"],
+    }
+    assert len(medir.series_base(con, "cercanias", "2026-12-12")["c1"]) == 2  # sin hasta: hasta el final

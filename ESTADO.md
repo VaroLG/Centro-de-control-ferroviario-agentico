@@ -34,7 +34,8 @@ sondeo + un docker compose que incluya la monitorización de monitoring/.
   sabe; `fuera` solo lo no ferroviario, otras redes y lo personal imposible; 8 herramientas (trenes_entre nueva) ·
   plan_agentes Tareas 1-11, docs/revision_agente_2026-12-11.md
 - 2026-12-11 · Vaivén de Renfe (Cercanías vuelve a la estación anterior ~40 s): se ignora salvo que dure 5 min ·
-  normalizacion.sin_vaiven, scripts/medir_vaiven.py
+  normalizacion.sin_vaiven, scripts/medir_vaiven.py. Comprobado en vivo el 2026-12-13: Cercanías con saltos atrás
+  17 % → 2 %, mediana 40 s → 280 s (los que quedan: reinicios y correcciones >= 5 min; docstring del script)
 - 2026-12-12 · Evaluación del agente (41 preguntas, escenario fijo): 41/41, p50 33 s, p95 87 s · ADR 0012.
   Incidencias sin frases de inyección antes del LLM (guardrails.sin_ordenes). Scripts de evaluación aguantan el 429.
 - 2026-12-13 · Monitorización: métricas del dato las calcula /metrics leyendo la base (estado_fuentes, trenes,
@@ -43,7 +44,7 @@ sondeo + un docker compose que incluya la monitorización de monitoring/.
   de solo lectura; Prometheus con 7 d en volumen; arranque aparte de ccf-todo · ADR 0013
 
 ## Estado
-- 899 tests rápidos (+1 que necesita torch: extra `rag-modelos`) + 10 `lento` en verde (2026-12-13), ruff limpio,
+- 900 tests rápidos (+1 que necesita torch: extra `rag-modelos`) + 10 `lento` en verde (2026-12-13), ruff limpio,
   6 migraciones, CI con extra `rag` y `-m "not lento"`. Tests con Streamlit: `pytest.importorskip("streamlit")`.
 - Clon limpio probado (2026-12-13): `uv sync` con todos los extras, ccf-todo y el chat responden; conversaciones.db
   se crea sola. Corpus RAG en data/knowledge_base/; Renfe/Ouigo/Iryo solo en local (en un clon, el RAG no tiene
@@ -55,7 +56,7 @@ sondeo + un docker compose que incluya la monitorización de monitoring/.
   JSONL, data/logs y data/conversaciones.db. Evaluación fija: `scripts/evaluar_agente.py` (ccf-todo PARADO: Qdrant).
 
 ## Pendientes (anotados, sin hacer)
-- Comprobar en vivo el filtro del vaivén: `uv run python scripts/medir_vaiven.py --desde <arranque de ccf-todo, UTC>`.
+- Al acabar la recogida de 4 días: `medir_vaiven.py --desde "2026-12-13 20:00"` → cifra definitiva del vaivén.
 - NVIDIA gratuito: a ratos 429 o llamadas colgadas 60 s (Atocha, 2026-12-13: se pasó de 180 s por 3 s).
 - Agente: "el AVE de las 10" sin respuesta (no hay horario cargado); id interno en historial_tren (A-D10); con
   "Medina del Campo" da las dos estaciones en vez de preguntar (A-D18). Latencia 18-142 s.
