@@ -37,7 +37,25 @@ Herramienta decidida el 2026-12-03 (ADR 0008): Prometheus + Grafana.
   (estaciones, 24 h) más margen.
 - Si la base falla, `/metrics` sigue respondiendo con las del sistema; las del dato quedan vacías y la
   antigüedad pasa a +Inf.
-- Prometheus lee la API cada 15 s. Infraestructura en `monitoring/` (pasos 2 y 3 de la fase 8).
+- Infraestructura en `monitoring/` (decidido el 2026-12-13, paso 2):
+  - Prometheus v3.16.0 y Grafana 13.3.0, con versiones fijas.
+  - Prometheus lee `host.docker.internal:8000/metrics` cada 15 s y guarda 7 días en un volumen con nombre
+    (sobrevive a `down`).
+  - Grafana entra sin login y en solo lectura (Viewer); para editar se usa admin con `GRAFANA_ADMIN_PASSWORD`
+    (obligatoria). No tiene volumen: su fuente de datos y el panel se cargan desde el repo.
+  - Los puertos solo escuchan en 127.0.0.1.
+  - Se arranca con un comando aparte (`docker compose --env-file .env -f monitoring/docker-compose.yml up -d`):
+    `ccf-todo` no cambia y no depende de Docker.
+- Panel (decidido el 2026-12-13, paso 3): un único panel, "Centro de control: monitorización", en
+  `monitoring/grafana/provisioning/dashboards/` (no se puede guardar desde la interfaz), con dos filas:
+  - **Dato** arriba, que es lo que mira un operador: antigüedad (umbral de 120 s), fuentes caídas, trenes,
+    alertas activas y graves, estado de cada fuente en el tiempo, alertas nuevas por hora y tipo, y latencia de
+    cada fuente.
+  - **Sistema** debajo: peticiones/s, % de 5xx, p50/p95 de la API, errores por ruta, consultas y rechazos del
+    agente, p95 por nodo (con la línea de 180 s), tokens y llamadas al LLM.
+  - Coste estimado = tokens del intervalo × las variables `precio_entrada` y `precio_salida` ($ por millón;
+    por defecto 2 y 10, la gama media comercial: Claude Sonnet 5.5 y GPT-6.2 Sol, precios del 2026-12-13).
+  - Un test comprueba que cada métrica que cita el JSON existe en `/metrics` (una errata dejaría un gráfico vacío).
 
 ## Consecuencias
 - No hay proceso ni puerto nuevos y las métricas sobreviven a los reinicios: las da la base.

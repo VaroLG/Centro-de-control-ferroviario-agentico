@@ -34,6 +34,12 @@ Se lee cuando se toca el área correspondiente (ESTADO.md solo guarda las que af
 - El TestClient de Starlette trae su propia copia de httpx (`httpx2`): no reconoce `httpx.USE_CLIENT_DEFAULT`.
   En `ClienteAPI._pedir` el timeout por petición solo se pasa cuando se da uno.
 
+## Monitorización (Prometheus + Grafana)
+- `failed to connect to the docker API at npipe:////./pipe/dockerDesktopLinuxEngine` = Docker Desktop no está
+  abierto (el CLI sí está instalado). Abrirlo y esperar a "Engine running" antes del `docker compose`.
+- `docker compose -f monitoring/...` lee el `.env` de monitoring/, no el de la raíz: siempre `--env-file .env`.
+- En Grafana, el acceso anónimo (Viewer) no ve Connections, Explore ni la configuración: para eso, Sign in como admin.
+
 ## UI (Streamlit)
 - Un `uv sync` sin `--extra ui` desinstala Streamlit.
 - Mapa pydeck SIN key o con vista inicial que cambia = el zoom salta en cada refresco.

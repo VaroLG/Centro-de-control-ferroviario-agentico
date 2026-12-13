@@ -1,0 +1,10 @@
+# Fuente de datos de Grafana, creada al arrancar (aprovisionamiento; fase 8, ADR 0013).
+apiVersion: 1
+datasources:
+  - name: Prometheus
+    uid: prometheus  # uid fijo: el panel (paso 3) la cita por este nombre, no por un id aleatorio
+    type: prometheus
+    access: proxy  # las consultas las hace el servidor de Grafana, no el navegador
+    url: http://prometheus:9090  # dentro de la red de Compose, cada servicio se llama por su nombre
+    isDefault: true
+    editable: false

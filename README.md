@@ -117,6 +117,15 @@ Nunca se cambia de proveedor ni de modelo automáticamente: si NVIDIA falla, pas
 conversaciones se guardan en `data/conversaciones.db` (no se sube) y se borran tras 7 días sin uso
 (`CONVERSACIONES_RETENCION_DIAS`).
 
+Monitorización (fase 8, ADR 0013). Necesita Docker Desktop, `GRAFANA_ADMIN_PASSWORD` en `.env` y la API en
+marcha (`ccf-todo` o `ccf-api`). Prometheus lee `/metrics` de la API cada 15 s y guarda 7 días de histórico:
+
+```bash
+docker compose --env-file .env -f monitoring/docker-compose.yml up -d   # `down` para pararlo
+```
+
+Grafana en http://localhost:3000 (sin login, solo lectura) y Prometheus en http://localhost:9090.
+
 ## Atribución de datos
 
 - Datos originales: **Renfe** y **Adif**.

@@ -1,5 +1,5 @@
 # Centro de Control Ferroviario — ESTADO
-Actualizado: 2026-12-13 (fase 8 en curso: paso 1 de 4 hecho, métricas del dato en /metrics)
+Actualizado: 2026-12-13 (fase 8 en curso: pasos 1 y 2 hechos; el 3, panel, escrito y sin ver en Grafana)
 
 ## Cómo trabajamos
 - Una conversación por fase; al cerrarla, Claude da el mensaje de arranque (plantilla en docs/plan_fases.md).
@@ -13,7 +13,7 @@ Práctica del Máster IA (Programación avanzada y entornos de IA): centro de co
 
 ## Objetivo actual
 Fases 0-7 ✅. Fase 8 🔄 (monitorización, ADR 0013). Pasos: 1) métricas del dato en /metrics ✅ · 2) monitoring/
-(docker compose: Prometheus + Grafana) · 3) panel de Grafana aprovisionado en JSON · 4) prueba en vivo y cierre.
+(docker compose: Prometheus + Grafana) ✅ · 3) panel de Grafana aprovisionado en JSON · 4) prueba en vivo y cierre.
 
 ## Decisiones (una línea; el detalle está en el ADR o documento citado)
 - 2026-12-01 · Python, src layout, paquete `ccf`; detección determinista separada de agentes (solo lectura) · ADR 0001-0004
@@ -39,10 +39,11 @@ Fases 0-7 ✅. Fase 8 🔄 (monitorización, ADR 0013). Pasos: 1) métricas del 
   Incidencias sin frases de inyección antes del LLM (guardrails.sin_ordenes). Scripts de evaluación aguantan el 429.
 - 2026-12-13 · Monitorización: métricas del dato las calcula /metrics leyendo la base (estado_fuentes, trenes,
   alertas); caída = la última petición falló; endpoints sin actividad en 25 h no se publican; docker compose;
-  panel aprovisionado en el repo; coste del LLM estimado en Grafana (tokens × precio de variable) · ADR 0013
+  panel aprovisionado en el repo; coste del LLM estimado en Grafana (tokens × precio de variable); Grafana anónimo
+  de solo lectura; Prometheus con 7 d en volumen; arranque aparte de ccf-todo · ADR 0013
 
 ## Estado
-- 894 tests rápidos (+1 que necesita torch: extra `rag-modelos`) + 10 `lento` en verde (2026-12-13), ruff limpio,
+- 895 tests rápidos (+1 que necesita torch: extra `rag-modelos`) + 10 `lento` en verde (2026-12-13), ruff limpio,
   6 migraciones, CI con extra `rag` y `-m "not lento"`. Tests con Streamlit: `pytest.importorskip("streamlit")`.
 - Clon limpio probado (2026-12-13): `uv sync` con todos los extras, ccf-todo y el chat responden; conversaciones.db
   se crea sola. Corpus RAG en data/knowledge_base/; Renfe/Ouigo/Iryo solo en local (en un clon, el RAG no tiene
@@ -62,14 +63,17 @@ Fases 0-7 ✅. Fase 8 🔄 (monitorización, ADR 0013). Pasos: 1) métricas del 
   sobre el mismo Qdrant embebido; avisos LF/CRLF (`git config core.autocrlf input`).
 
 ## Próximo paso concreto
-Fase 8, paso 2: monitoring/docker-compose.yml (Prometheus + Grafana; Docker 29.6 en el Windows de Álvaro),
-prometheus.yml (host.docker.internal:8000/metrics cada 15 s) y la fuente de datos de Grafana aprovisionada.
+Álvaro comprueba el paso 3: `docker compose --env-file .env -f monitoring/docker-compose.yml restart grafana`
+→ Dashboards → Centro de control → "Centro de control: monitorización": las dos filas con datos (para tener
+datos del agente, hacer alguna consulta en el chat). Si hay que retocar el panel, se edita el JSON (no la UI).
+Después, paso 4: cierre de la fase (plan_fases, diseno/ADR, ESTADO, mensaje de arranque de la fase 9).
 Siempre `uv sync --extra rag --extra rag-modelos --extra ui --extra agentes`.
 
 ## Mapa de archivos
 - Repo: https://github.com/VaroLG/Centro-de-control-ferroviario-agentico · README.md → visión general y puesta en marcha
 - docs/plan_agentes.md (fase 7, tareas 1-11) · docs/mapa_preguntas_agente.md · docs/plan_fases.md · docs/decisiones/ (ADR) · docs/fuentes_datos.md · docs/esquema_datos.md · docs/diseno_ui.md · docs/diseno_rag.md · docs/diseno_agentes.md (§9 = verificación)
 - docs/no_repetir.md → trampas ya resueltas por área (leer la del área que se toque)
+- monitoring/ → docker-compose.yml (Prometheus + Grafana), prometheus/prometheus.yml, grafana/provisioning/
 - docs/auditoria_ponytail_2026-12-09.md → auditoría del repo (8 puntos, subsanada el 2026-12-09)
 - src/ccf/: ingestion/ · processing/ · detection/ · storage/ (+ migraciones/) · api/ · cliente_api.py · ui/ · rag/ (busqueda.buscar() es la entrada) · agentes/ (servicio.ServicioAgente es la entrada)
 - data/knowledge_base/ (README: origen y licencia) · data/evaluacion/ (preguntas_rag.yaml, preguntas_agente.yaml, escenario_agente.yaml, resultados/) · notebooks/02, 03, 06, 07 · scripts/ (evaluar_*, preguntar_agente, medir_*) · tests/fixtures/

@@ -1,0 +1,11 @@
+# Proveedor de paneles (aprovisionamiento; fase 8, ADR 0013): al arrancar, Grafana carga los .json de esta carpeta.
+apiVersion: 1
+providers:
+  - name: ccf
+    folder: Centro de control  # carpeta en Grafana → Dashboards
+    type: file
+    # false: el panel solo se cambia editando el JSON del repo. Un cambio hecho en la interfaz se perdería al
+    # reiniciar (Grafana no tiene volumen), así que mejor que ni deje guardarlo.
+    allowUiUpdates: false
+    options:
+      path: /etc/grafana/provisioning/dashboards  # donde docker-compose.yml monta monitoring/grafana/provisioning

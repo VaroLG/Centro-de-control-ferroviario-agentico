@@ -1,0 +1,48 @@
+# Monitorización (fase 8, ADR 0013): Prometheus lee GET /metrics de la API cada 15 s y Grafana lo dibuja.
+#
+# Arranque, desde la raíz del repo y con la API en marcha (`uv run ccf-todo` o `uv run ccf-api`):
+#   docker compose --env-file .env -f monitoring/docker-compose.yml up -d
+#     --env-file .env: el proyecto de Compose es esta carpeta (monitoring/), así que sin esa opción no leería el
+#     .env de la raíz. Solo se usa para sustituir ${...} de abajo: las demás claves (LLM, API) no entran en ningún
+#     contenedor.
+# Parada: el mismo comando con `down` (el histórico de Prometheus se conserva en su volumen; `down -v` lo borra).
+#
+# Grafana:    http://localhost:3000  (sin login, solo lectura; para editar: usuario admin + GRAFANA_ADMIN_PASSWORD)
+# Prometheus: http://localhost:9090  (Status → Targets: ccf-api debe salir UP)
+name: ccf-monitorizacion
+
+services:
+  prometheus:
+    image: prom/prometheus:v3.16.0  # versión fija: una imagen `latest` puede cambiar entre dos arranques
+    command:
+      # Al dar `command` se sustituyen los argumentos por defecto de la imagen: hay que repetir los dos primeros.
+      - --config.file=/etc/prometheus/prometheus.yml
+      - --storage.tsdb.path=/prometheus
+      - --storage.tsdb.retention.time=7d  # cuánto histórico guarda (decisión 2026-12-13)
+    volumes:
+      - ./prometheus/prometheus.yml:/etc/prometheus/prometheus.yml:ro  # :ro = el contenedor solo puede leerlo
+      - prometheus-datos:/prometheus  # volumen con nombre: sobrevive a `down` y a borrar el contenedor
+    ports:
+      - "127.0.0.1:9090:9090"  # solo desde este ordenador, no desde la red local
+    restart: unless-stopped
+
+  grafana:
+    image: grafana/grafana:13.3.0
+    environment:
+      # ":?" hace fallar el arranque con ese mensaje si falta la variable: nunca un admin con la contraseña de serie.
+      GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_ADMIN_PASSWORD:?Falta GRAFANA_ADMIN_PASSWORD en .env}
+      # Cualquiera que abra la página ve los paneles sin login, con el rol más bajo (Viewer: no edita nada).
+      GF_AUTH_ANONYMOUS_ENABLED: "true"
+      GF_AUTH_ANONYMOUS_ORG_ROLE: Viewer
+    volumes:
+      # Aprovisionamiento: al arrancar, Grafana crea la fuente de datos (y en el paso 3, el panel) a partir de
+      # estos archivos. Sin volumen de datos: todo lo que importa viene del repo.
+      - ./grafana/provisioning:/etc/grafana/provisioning:ro
+    ports:
+      - "127.0.0.1:3000:3000"
+    depends_on:
+      - prometheus
+    restart: unless-stopped
+
+volumes:
+  prometheus-datos:

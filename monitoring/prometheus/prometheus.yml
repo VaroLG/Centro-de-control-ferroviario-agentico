@@ -1,0 +1,12 @@
+# Qué lee Prometheus y cada cuánto (fase 8, ADR 0013).
+global:
+  # Cada 15 s pide /metrics. El sondeo escribe cada 10 s: se ve casi cada vuelta sin cargar la API.
+  scrape_interval: 15s
+
+scrape_configs:
+  - job_name: ccf-api
+    # metrics_path por defecto: /metrics.
+    static_configs:
+      # host.docker.internal = el Windows donde corre la API (lo resuelve Docker Desktop). "localhost" aquí
+      # sería el propio contenedor de Prometheus. La API escucha en 127.0.0.1:8000 (CCF_API_PUERTO).
+      - targets: ["host.docker.internal:8000"]

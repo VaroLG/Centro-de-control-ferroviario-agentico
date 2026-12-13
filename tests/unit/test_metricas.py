@@ -1,7 +1,10 @@
 """Tests de las métricas Prometheus de la API (ccf/api/metricas.py)."""
 
+import json
 import math
+import re
 from datetime import timedelta
+from pathlib import Path
 
 import pytest
 from fastapi import HTTPException
@@ -186,3 +189,30 @@ def test_si_la_base_falla_siguen_las_metricas_del_sistema():
         assert muestras(c, "ccf_api_peticiones_total")  # las del sistema siguen ahí
         assert muestras(c, "ccf_dato_antiguedad_segundos") == {(): math.inf}
         assert muestras(c, "ccf_trenes") == {}
+
+
+# -------------------------------------------------------------------------------------
+# Panel de Grafana (fase 8, paso 3): monitoring/grafana/provisioning/dashboards/
+# -------------------------------------------------------------------------------------
+PANEL = Path(__file__).parents[2] / "monitoring/grafana/provisioning/dashboards/ccf-monitorizacion.json"
+
+
+def test_el_panel_de_grafana_solo_usa_metricas_que_existen(app):
+    """Una errata en el nombre de una métrica no da error en Grafana: el gráfico sale vacío ("No data") sin más.
+    Se comprueba aquí contra las métricas que declara la API."""
+    panel = json.loads(PANEL.read_text(encoding="utf-8"))
+    consultas = [
+        objetivo["expr"]
+        for fila_o_grafico in panel["panels"]
+        for grafico in [fila_o_grafico, *fila_o_grafico.get("panels", [])]  # los de una fila plegada van dentro
+        for objetivo in grafico.get("targets", [])
+    ]
+    assert consultas, "el panel no tiene ninguna consulta"
+    # Prometheus añade sufijos a algunas familias: el contador ccf_x se lee como ccf_x_total, el histograma como
+    # ccf_x_bucket / _count / _sum. Se quitan para comparar con el nombre de la familia.
+    citadas = {re.sub(r"_(total|bucket|count|sum)$", "", m) for c in consultas for m in re.findall(r"\bccf_\w+", c)}
+    declaradas = {familia.name for familia in app.state.metricas.registro.collect()}
+    assert citadas - declaradas == set()
+    # Todas las consultas van a la fuente de datos aprovisionada (uid fijo en datasources/prometheus.yml).
+    uids = {g["datasource"]["uid"] for f in panel["panels"] for g in [f, *f.get("panels", [])] if "targets" in g}
+    assert uids == {"prometheus"}
