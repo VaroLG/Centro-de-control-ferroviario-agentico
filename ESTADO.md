@@ -1,5 +1,5 @@
 # Centro de Control Ferroviario — ESTADO
-Actualizado: 2026-12-13 (fase 8 cerrada; la siguiente es la fase 9, contenedores, opcional)
+Actualizado: 2026-12-14 (fase 9 en curso, reducida: paso 1 Dockerfile hecho)
 
 ## Cómo trabajamos
 - Una conversación por fase; al cerrarla, Claude da el mensaje de arranque (plantilla en docs/plan_fases.md).
@@ -12,8 +12,8 @@ Práctica del Máster IA (Programación avanzada y entornos de IA): centro de co
 (datos en tiempo real + detección de anomalías + agentes con RAG + UI + monitorización).
 
 ## Objetivo actual
-Fases 0-8 ✅. Siguiente: fase 9, contenedores (opcional; docs/plan_fases.md §9): Dockerfiles de api, ui y
-sondeo + un docker compose que incluya la monitorización de monitoring/.
+Fases 0-8 ✅. En curso: fase 9 reducida (plan_fases §9). Pasos: 1 Dockerfile ✅ · 2 docker-compose.yml raíz ·
+3 prueba en vivo (tras la recogida: puertos 8000/8501/9090/3000 ocupados y nunca dos sondeos) · 4 cierre (ADR 0014).
 
 ## Decisiones (una línea; el detalle está en el ADR o documento citado)
 - 2026-12-01 · Python, src layout, paquete `ccf`; detección determinista separada de agentes (solo lectura) · ADR 0001-0004
@@ -42,9 +42,14 @@ sondeo + un docker compose que incluya la monitorización de monitoring/.
   alertas); caída = la última petición falló; endpoints sin actividad en 25 h no se publican; docker compose;
   panel aprovisionado en el repo; coste del LLM estimado en Grafana (tokens × precio de variable); Grafana anónimo
   de solo lectura; Prometheus con 7 d en volumen; arranque aparte de ccf-todo · ADR 0013
+- 2026-12-13/14 · Fase 9 reducida: SQLite en volumen con nombre, SIN PostgreSQL (no hace falta en una VM con disco;
+  sí en plataformas sin disco persistente o con varias réplicas: queda para entonces). Un Dockerfile con 3 etapas
+  (base/ui/api), torch de CPU por [tool.uv.sources] (solo Linux), caché HF de Windows montada en solo lectura,
+  servicio `migraciones` de un uso, conversaciones SQLite en volumen, `include:` de monitoring/ sin tocarlo,
+  .dockerignore como lista de permitidos (fuera .env, bases y Renfe/Ouigo/Iryo), usuario sin privilegios · ADR 0014
 
 ## Estado
-- 900 tests rápidos (+1 que necesita torch: extra `rag-modelos`) + 10 `lento` en verde (2026-12-13), ruff limpio,
+- 923 tests rápidos (+1 que necesita torch: extra `rag-modelos`) + 10 `lento` en verde (2026-12-14), ruff limpio,
   6 migraciones, CI con extra `rag` y `-m "not lento"`. Tests con Streamlit: `pytest.importorskip("streamlit")`.
 - Clon limpio probado (2026-12-13): `uv sync` con todos los extras, ccf-todo y el chat responden; conversaciones.db
   se crea sola. Corpus RAG en data/knowledge_base/; Renfe/Ouigo/Iryo solo en local (en un clon, el RAG no tiene
@@ -74,7 +79,9 @@ monitoring/ en marcha, PC sin suspender, nunca `down -v`; ~250 MB en total. Mien
 (opcional: SQLite en volumen, sin PostgreSQL) o pendientes del agente; NUNCA un sondeo en contenedor a la vez que
 ccf-todo (el cerrojo 47811 no cruza Docker: dos sondeos → 429 de Radar). Hacia el 17: notebook 08 con las métricas
 (Prometheus /api/v1/query_range: día/noche, picos, caídas, latencias), en una conversación nueva. 18-20: entrega.
-Después, paso 4: cierre de la fase (plan_fases, diseno/ADR, ESTADO, mensaje de arranque de la fase 9).
+Fase 9: tras el `uv lock` de Álvaro (índice pytorch-cpu nuevo; la VM no llega a download.pytorch.org), comprobar
+`docker build -f docker/Dockerfile --target <base|ui|api> .` (construir no choca con la recogida). Después, paso 2:
+docker-compose.yml raíz; decisión pendiente: base del volumen vacía (+ migraciones) o copia de ccf.db tras la recogida.
 Siempre `uv sync --extra rag --extra rag-modelos --extra ui --extra agentes`.
 
 ## Mapa de archivos
@@ -82,6 +89,7 @@ Siempre `uv sync --extra rag --extra rag-modelos --extra ui --extra agentes`.
 - docs/plan_agentes.md (fase 7, tareas 1-11) · docs/mapa_preguntas_agente.md · docs/plan_fases.md · docs/decisiones/ (ADR) · docs/fuentes_datos.md · docs/esquema_datos.md · docs/diseno_ui.md · docs/diseno_rag.md · docs/diseno_agentes.md (§9 = verificación)
 - docs/no_repetir.md → trampas ya resueltas por área (leer la del área que se toque)
 - monitoring/ → docker-compose.yml (Prometheus + Grafana), prometheus/prometheus.yml, grafana/provisioning/
+- docker/Dockerfile (etapas base/ui/api) · .dockerignore (lista de permitidos) · tests/unit/test_docker.py
 - docs/auditoria_ponytail_2026-12-09.md → auditoría del repo (8 puntos, subsanada el 2026-12-09)
 - src/ccf/: ingestion/ · processing/ · detection/ · storage/ (+ migraciones/) · api/ · cliente_api.py · ui/ · rag/ (busqueda.buscar() es la entrada) · agentes/ (servicio.ServicioAgente es la entrada)
 - data/knowledge_base/ (README: origen y licencia) · data/evaluacion/ (preguntas_rag.yaml, preguntas_agente.yaml, escenario_agente.yaml, resultados/) · notebooks/02, 03, 06, 07 · scripts/ (evaluar_*, preguntar_agente, medir_*) · tests/fixtures/
@@ -96,6 +104,8 @@ Siempre `uv sync --extra rag --extra rag-modelos --extra ui --extra agentes`.
 - Claude usa UV_PROJECT_ENVIRONMENT fuera del repo; desde la VM, leer data/ccf.db da 'disk I/O error': copiarla y leer la copia.
 - No editar un notebook que Álvaro tenga abierto en VS Code (su Ctrl+S lo pisa): avisar y esperar.
 - `uv sync` sin un extra lo desinstala: pasar siempre todos los que se usen.
+- Con ccf-todo en marcha, `uv sync`/`uv run` fallan en Windows (ccf-todo.exe bloqueado, 'Acceso denegado'): no
+  parar la recogida; `uv run --no-sync ...` y el sync cuando se pare (2026-12-14).
 - Git en la VM ve como modificados archivos con CRLF (no tiene autocrlf); no son cambios reales.
 - En la VM, el disco de /sessions está lleno: entorno y caché de uv en /tmp (UV_PROJECT_ENVIRONMENT=/tmp/venv-ccf,
   UV_CACHE_DIR=/tmp/uv-cache, UV_LINK_MODE=copy); sin `rag-modelos` (torch+CUDA no cabe). Si /tmp/venv-ccf es de

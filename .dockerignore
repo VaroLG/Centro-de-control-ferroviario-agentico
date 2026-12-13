@@ -1,0 +1,27 @@
+# Qué archivos del repo puede ver `docker build` (el "contexto"). Fase 9; tests/unit/test_docker.py lo comprueba.
+#
+# Es una LISTA DE PERMITIDOS: la primera regla lo excluye todo y las de "!" vuelven a incluir lo necesario.
+# Así, lo que se añada al repo en el futuro (otro .env, una base, un CSV grande) no entra por despiste.
+# Docker aplica las reglas en orden y, si casan varias, manda la ÚLTIMA.
+*
+
+# El paquete y lo que hace falta para instalarlo con uv (README.md: lo exige `readme` en pyproject.toml).
+!pyproject.toml
+!uv.lock
+!README.md
+!src/
+# Migraciones de Alembic: las aplica el servicio `migraciones` del compose.
+!alembic.ini
+!migraciones/
+
+# Datos que lee la API en marcha (están en git): siglas del glosario y alias de estaciones.
+!data/estaciones_alias.json
+!data/knowledge_base/
+# ...pero NO los textos de Renfe, Ouigo e Iryo: no permiten redistribución (data/knowledge_base/README.md) y
+# una imagen se puede subir a un registro. `ccf-indexar` los monta en solo lectura cuando hace falta.
+data/knowledge_base/renfe/
+data/knowledge_base/ouigo/
+data/knowledge_base/iryo/
+
+# Restos de Python que vienen con src/ (no hacen falta: uv compila al instalar).
+**/__pycache__/
