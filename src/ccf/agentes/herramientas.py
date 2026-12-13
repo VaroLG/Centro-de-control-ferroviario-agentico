@@ -476,6 +476,9 @@ class Herramientas:
         # "¿Cómo van los Cercanías de X?": sin el total, "ninguno con retraso" no dice si circula alguno (2026-12-11).
         circulan = len(self.cliente.trenes(segmento=args.segmento, nucleo=args.nucleo))
         nota += f". Circulan ahora {circulan} trenes{de}; {len(trenes)} con al menos {args.minimo} min de retraso"
+        if args.minimo <= 0:  # "≥ 0 min" incluye los que van en hora: el modelo dijo "68 registran algún retraso"
+            con_retraso = sum((t.retraso_min or 0) > 0 for t in trenes)
+            nota += f"; de ellos, {con_retraso} con retraso y {len(trenes) - con_retraso} en hora"
         resultado.nota = nota + "."
         return resultado
 

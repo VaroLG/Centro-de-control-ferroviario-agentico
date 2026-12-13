@@ -128,6 +128,15 @@ def test_trenes_con_retraso_dice_cuantos_circulan(herr):
     assert "Circulan ahora 2 trenes de Cercanías" in r.nota  # 15255 (obsoleto) y 20113
 
 
+def test_trenes_con_retraso_con_minimo_0_distingue_los_que_van_en_hora(herr):
+    # 2026-12-13 (chat, Cercanías de Madrid): con minimo=0 la nota decía "68 con al menos 0 min de retraso" y el
+    # modelo contestó "68 registran algún retraso", contando los que van en hora.
+    r = herr.ejecutar("trenes_con_retraso", {"segmento": "ld", "minimo": 0})
+    con_retraso = herr.ejecutar("trenes_con_retraso", {"segmento": "ld", "minimo": 1}).total
+    assert 0 < con_retraso < r.total
+    assert f"de ellos, {con_retraso} con retraso y {r.total - con_retraso} en hora" in r.nota
+
+
 def test_trenes_con_retraso_deja_fuera_los_de_dato_no_fiable(herr):
     # El 15255 (obsoleto: posición congelada, 379 min) salió como "el que más retraso lleva" (2026-12-10).
     r = herr.ejecutar("trenes_con_retraso", {})

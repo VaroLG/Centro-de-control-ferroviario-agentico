@@ -13,7 +13,7 @@ Estado: ✅ hecha · 🔄 en curso · ⏳ pendiente
 | 4 | API (FastAPI) | ✅ |
 | 5 | UI v1: panel de estado | ✅ |
 | 6 | RAG | ✅ |
-| 7 | Agentes (LangGraph) + chat | 🔄 |
+| 7 | Agentes (LangGraph) + chat | ✅ |
 | 8 | Monitorización | ⏳ |
 | 9 | Contenedores (opcional) | ⏳ |
 | 10 | CI/CD completo + IaC (opcional) | ⏳ |
@@ -103,7 +103,8 @@ Estructura modular, GitHub, uv + uv.lock, decisiones de stack (ADR 0001–0004).
 - Decisiones a tomar: documentos, modelo de embeddings, base vectorial.
 - Hecho cuando: una pregunta devuelve fragmentos relevantes con su cita.
 
-## 7 · Agentes (LangGraph) + chat 🔄 (diseño: docs/diseno_agentes.md, ADR 0012; verificación: §9)
+## 7 · Agentes (LangGraph) + chat ✅ (cerrada 2026-12-13; diseño: docs/diseno_agentes.md, ADR 0012; plan:
+docs/plan_agentes.md; verificación: diseno_agentes §9; evaluación: 41/41, ADR 0012)
 - Elegir proveedor de LLM + capa de abstracción (API / local).
 - Tools: estado de un tren o estación, alertas activas, histórico, buscar en procedimientos (RAG).
 - Guardrails: ámbito ferroviario, solo lectura, citas obligatorias, rechazo de inyección de prompts.

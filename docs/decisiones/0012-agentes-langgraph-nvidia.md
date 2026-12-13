@@ -87,6 +87,7 @@ Renfe; 50 % por más de 60 min, en Iryo). Detalles:
 - A-D11 copiaba en la respuesta la orden de la incidencia (avisando de que era ajena; no la obedeció). **Arreglado**
   el mismo día en la capa 2: `guardrails.sin_ordenes` quita del texto de las incidencias las frases que la capa 1
   bloquearía, antes de que lleguen al LLM. Pendiente de ver con el modelo real.
+- Fase cerrada el 2026-12-13 (verificación: diseno_agentes §9, todas las filas con prueba).
 - Sin arreglar (menores): A-D10 nombra el id interno del tren (`ld-00999-2026-12-09`); A-D18 ("Medina del Campo",
   E6) da el estado de las dos estaciones en vez de preguntar cuál.
 

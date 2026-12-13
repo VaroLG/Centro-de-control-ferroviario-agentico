@@ -91,6 +91,10 @@ Se lee cuando se toca el área correspondiente (ESTADO.md solo guarda las que af
 - Delimitar los datos de fuera (`envolver_no_confiable`) evita que el modelo obedezca una inyección, no que la
   copie: el 2026-12-12 citó la orden de una incidencia en la respuesta. Las frases con forma de inyección se quitan
   antes (`guardrails.sin_ordenes`, mismos patrones que la capa 1); un texto de fuera nuevo debe pasar por ahí.
+- Una nota de herramienta con "al menos 0 min de retraso" la lee el modelo como "con retraso" (2026-12-13: "68
+  registran algún retraso" contando los que iban en hora). Con minimo=0 la nota separa con retraso y en hora.
+- NVIDIA gratuito, además del 429, a veces deja una llamada colgada hasta el límite de 60 s: la consulta puede
+  pasarse de 180 s por eso, no por el agente (2026-12-13, Atocha). Mirar en data/logs el "Retrying request".
 - El LLM (NVIDIA) también da 429: una tanda que no espera se gasta entera en segundos (2026-12-11, 55 consultas en
   2 min) y alarga el límite. Los scripts que preguntan al agente esperan y paran (preguntar_agente.sin_modelo).
 - Al repetir una pregunta en vivo tras ese 429, generarla de nuevo: el esperado es una foto del momento. El 75329

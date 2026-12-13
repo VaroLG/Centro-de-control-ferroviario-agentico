@@ -466,17 +466,17 @@ Cierra §9: A6 (parte E), A9 (operador, parte E), A15.
   amplia: hora estimada, enlace, núcleo por nombre, estación que contiene otra y cancelado; A-M03 exige `incidencias`).
 - [x] **Paso 4 (2026-12-12):** Álvaro lo lanza con el modelo elegido en la Tarea 5; el resumen va al ADR 0012.
   Ultra, 41 preguntas: todas las pistas al 100 % y bien revisadas a mano; p50 33 s, p95 87 s.
-- [ ] **Paso 5:** commit (Álvaro): `feat(agentes): evaluación del agente`.
+- [x] **Paso 5:** commit (Álvaro): `feat(agentes): evaluación del agente` (830b324, 2026-12-12).
 
 ### Tarea 11: Verificación y cierre de la fase
 Cierra §9: todas las filas R y la última fila.
 
-- [ ] **Paso 1:** recorrer la tabla de la §9 de `docs/diseno_agentes.md`: cada fila con fecha y el test o resultado que
+- [x] **Paso 1 (2026-12-13):** recorrer la tabla de la §9 de `docs/diseno_agentes.md`: cada fila con fecha y el test o resultado que
   la prueba. Una fila sin prueba = la fase no está cerrada.
-- [ ] **Paso 2 (R):** clon limpio en una carpeta nueva → `uv sync --extra rag --extra rag-modelos --extra ui --extra agentes`
+- [x] **Paso 2 (R, 2026-12-13):** clon limpio en una carpeta nueva → `uv sync --extra rag --extra rag-modelos --extra ui --extra agentes`
   → `ccf-api` + `ccf-ui` → una pregunta por el chat; `data/conversaciones.db` se crea sola y `git status` no la muestra.
-- [ ] **Paso 3 (R):** chat: recargar con `?conversacion=` repinta; enlaces de citas; desplegable técnico.
-- [ ] **Paso 4:** `uv run pytest -q -m "not lento"` en verde, `uv run ruff check .` limpio, CI en verde.
-- [ ] **Paso 5:** actualizar `docs/plan_fases.md` (fase 7 ✅), ADR 0012 completo, `ESTADO.md` (protocolo de cierre) y
+- [x] **Paso 3 (R, 2026-12-13):** chat: recargar con `?conversacion=` repinta; enlaces de citas; desplegable técnico.
+- [x] **Paso 4 (2026-12-13):** `uv run pytest -q -m "not lento"` en verde, `uv run ruff check .` limpio, CI en verde.
+- [x] **Paso 5 (2026-12-13):** actualizar `docs/plan_fases.md` (fase 7 ✅), ADR 0012 completo, `ESTADO.md` (protocolo de cierre) y
   `docs/no_repetir.md` con las trampas encontradas.
 - [ ] **Paso 6:** commit (Álvaro): `docs: cierre de la fase 7`.
