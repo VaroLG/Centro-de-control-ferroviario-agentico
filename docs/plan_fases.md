@@ -15,7 +15,7 @@ Estado: ✅ hecha · 🔄 en curso · ⏳ pendiente
 | 6 | RAG | ✅ |
 | 7 | Agentes (LangGraph) + chat | ✅ |
 | 8 | Monitorización | ✅ |
-| 9 | Contenedores (opcional) | ⏳ |
+| 9 | Contenedores (opcional) | ✅ |
 | 10 | CI/CD completo + IaC (opcional) | ⏳ |
 | 11 | Entrega | ⏳ |
 
@@ -118,8 +118,10 @@ docs/img/panel_grafana_2026-12-13.png)
 - Panel de seguimiento (Prometheus + Grafana u otra opción).
 - Hecho cuando: el panel muestra las dos familias de métricas en vivo.
 
-## 9 · Contenedores (opcional)
+## 9 · Contenedores (opcional) ✅ (cerrada 2026-12-14, versión reducida: SQLite en volumen, sin PostgreSQL; ADR 0014)
 Dockerfiles (api, ui, ingesta) + `docker-compose.yml` con monitorización → `docker compose up`.
+- Hecho: un Dockerfile con 3 etapas (`docker/Dockerfile`), `docker-compose.yml` en la raíz con `include:` de
+  `monitoring/`, verificado en vivo (ADR 0014 §Verificación).
 
 ## 10 · CI/CD completo + IaC (opcional)
 Pipeline: lint + tests + build de imágenes + despliegue. Infraestructura en Terraform (herramientas de la asignatura).

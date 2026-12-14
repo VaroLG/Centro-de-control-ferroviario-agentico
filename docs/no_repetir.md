@@ -138,3 +138,29 @@ Se lee cuando se toca el área correspondiente (ESTADO.md solo guarda las que af
 - Primera ejecución con bge-m3 en el portátil: ~23 min (descarga de 2,27 GB a la caché de Hugging Face); después, segundos. El aviso de symlinks en Windows es inofensivo (HF_HUB_DISABLE_SYMLINKS_WARNING=1 lo calla).
 - La copia de Ouigo de archive.org lleva el aviso de cookies impreso en cada página y la de Iryo corta títulos con "…": ver reglas en cargadores/pdf_numerado.py.
 - Qwen3-Embedding viene en bfloat16 y el portátil (Core Ultra 7 155H) no calcula en bfloat16: emulado, B3 iba a tardar ~6 h en indexar. Los embeddings locales se cargan siempre en float32 (`embeddings._cargar_sentence_transformer`).
+
+## Contenedores (Docker, fase 9)
+- No arrancar el compose de la raíz a la vez que `ccf-todo` ni que `monitoring/` suelto: mismos puertos y dos
+  sondeos (el cerrojo del puerto 47811 no cruza entre Windows y Docker) → 429 de RadarDeTrenes.
+- Nunca `docker compose down -v` sin querer: borra base, conversaciones, índice del RAG y métricas.
+- Dentro de la imagen no se puede escribir (es de root): todo lo que escriba un contenedor va a un volumen. La ficha
+  del índice en la imagen dio `PermissionError` tras 21 min de embeddings (2026-12-14); ahora VECTORSTORE_RUTA está
+  en `datos` (hay test).
+- La caché de Hugging Face va en solo lectura: sin `HF_HUB_OFFLINE=1`, huggingface_hub consulta la red e intenta
+  escribir en ella.
+- Para volver a `ccf-todo`: `docker compose down` y `uv sync` con todos los extras (los lanzadores .exe se borraron).
+
+## Entorno de Claude (VM)
+- Ni el entorno de Claude ni la VM llegan a las APIs de datos, a ideadif.adif.es ni a Hugging Face: lo ejecuta Álvaro.
+- Desde la VM, leer data/ccf.db da 'disk I/O error': copiarla y leer la copia.
+- Git en la VM ve como modificados archivos con CRLF (no tiene autocrlf); no son cambios reales. Los commits los
+  hace Álvaro: desde la VM git deja .lock (no hay permiso de borrado).
+- Desde la VM no se puede borrar en la carpeta: nada de archivos de sonda temporales dentro del repo.
+- El disco de /sessions está lleno: entorno y caché de uv en /tmp (UV_PROJECT_ENVIRONMENT=/tmp/venv-ccf,
+  UV_CACHE_DIR=/tmp/uv-cache, UV_LINK_MODE=copy); sin `rag-modelos` (torch+CUDA no cabe). Si /tmp/venv-ccf es de
+  otra sesión (sin permiso de escritura), usar otro nombre y borrar la caché de uv tras el sync (el disco va justo).
+- Un proceso en segundo plano muere al acabar cada llamada (y cada llamada dura ≤ 3 min): pytest en tandas por letra
+  de archivo (a-q, r-z + integration). Si los venv de /tmp son de otra sesión y su python no se puede ejecutar:
+  `UV_PYTHON_INSTALL_DIR=/tmp/py-x uv venv /tmp/venv-x --python 3.12` + el .pth de abajo.
+- Si no cabe un venv nuevo en /tmp (2026-12-09: 761 MB libres): `uv venv /tmp/venv-mio --python 3.12` y un .pth con
+  la ruta de src/ + `import site; site.addsitedir("<venv ajeno>/lib/python3.12/site-packages")`; ruff: `<venv ajeno>/bin/ruff`.

@@ -22,7 +22,7 @@ Plan de desarrollo por fases: [docs/plan_fases.md](docs/plan_fases.md)
 | API (FastAPI) | `src/ccf/api` | ✅ fase 4 (`ccf-api`; documentación en `/docs`, métricas en `/metrics`) |
 | UI Streamlit (panel + consulta) | `src/ccf/ui` | ✅ fase 5: panel (`ccf-ui`, http://localhost:8501) |
 | Monitorización | `src/ccf/api/metricas.py`, `monitoring/` | ✅ fase 8 (Prometheus + Grafana, http://localhost:3000; ADR 0013) |
-| Contenedores (opcional) | `docker/` | ⏳ pendiente |
+| Contenedores (opcional) | `docker/`, `docker-compose.yml` | ✅ fase 9 (`docker compose up -d --build`; ADR 0014) |
 | CI/CD e IaC (opcional) | `.github/workflows`, `infra/terraform` | ⏳ pendiente |
 
 ## Estructura
@@ -45,7 +45,7 @@ Plan de desarrollo por fases: [docs/plan_fases.md](docs/plan_fases.md)
 ├── notebooks/            # Exploración de las APIs y del dato
 ├── scripts/              # Tareas puntuales (ingesta, indexado RAG...)
 ├── monitoring/           # docker compose con Prometheus + Grafana y su panel aprovisionado
-├── docker/               # Dockerfiles (opcional)
+├── docker/               # Dockerfile (etapas base/ui/api); docker-compose.yml en la raíz
 ├── infra/terraform/      # Infraestructura como código (opcional)
 ├── .github/workflows/    # CI/CD (opcional)
 └── docs/                 # Fuentes de datos, arquitectura, decisiones (ADR)
@@ -125,6 +125,23 @@ docker compose --env-file .env -f monitoring/docker-compose.yml up -d   # `down`
 ```
 
 Grafana en http://localhost:3000 (sin login, solo lectura) y Prometheus en http://localhost:9090.
+
+### Con Docker (fase 9, ADR 0014)
+
+Todo el centro de control (sondeo, API con agente y RAG, panel, Qdrant, Prometheus y Grafana) en contenedores. Necesita
+Docker Desktop, el `.env` relleno y los modelos de Hugging Face ya descargados en el equipo (se montan en solo lectura;
+la primera vez, `uv run ccf-indexar` en local los descarga). **No a la vez que `ccf-todo` ni que `monitoring/`
+suelto**: mismos puertos y dos sondeos.
+
+```bash
+docker compose up -d --build     # construye las imágenes y arranca todo (la base se crea sola en un volumen)
+docker compose run --rm -v ./data/knowledge_base:/app/data/knowledge_base:ro api ccf-indexar   # índice RAG, ~25 min
+docker compose logs -f api       # logs de un servicio
+docker compose down              # para; los datos quedan en los volúmenes (`down -v` los BORRA)
+```
+
+Mismas direcciones que en local: panel http://localhost:8501, API http://localhost:8000/docs, Grafana
+http://localhost:3000. La base es SQLite en un volumen con nombre (sin PostgreSQL) y Qdrant corre como servidor.
 
 ## Atribución de datos
 
