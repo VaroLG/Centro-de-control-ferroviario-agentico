@@ -1,0 +1,123 @@
+# Centro de control completo en contenedores (fase 9, versión reducida: SQLite en un volumen, sin PostgreSQL).
+#
+#   docker compose up -d --build      # construye las imágenes (docker/Dockerfile) y arranca todo
+#   docker compose logs -f api        # logs de un servicio (JSON, como en ccf-todo)
+#   docker compose down               # para y borra los contenedores; los VOLÚMENES (datos) se conservan
+#                                     # (`down -v` los borraría: base, conversaciones, índice y métricas)
+#
+# UI http://localhost:8501 · API http://localhost:8000/docs · Grafana http://localhost:3000 · Prometheus :9090
+#
+# ⚠ No arrancarlo a la vez que `ccf-todo`: usan los mismos puertos y habría DOS sondeos (el cerrojo del puerto
+#   47811 no cruza entre Windows y Docker) → 429 de RadarDeTrenes. Tampoco a la vez que monitoring/ suelto.
+#
+# Tareas de una vez (`run --rm`: contenedor de usar y tirar con la configuración del servicio):
+#   Índice del RAG (Renfe/Ouigo/Iryo no están en la imagen: se montan desde tu carpeta, en solo lectura):
+#     docker compose run --rm -v ./data/knowledge_base:/app/data/knowledge_base:ro api ccf-indexar
+#   Referencia de retrasos de un mes (los CSV de opendata tampoco están en la imagen):
+#     docker compose run --rm -v ./data/raw/opendata:/app/data/raw/opendata:ro sondeo ccf-referencia --mes AAAA-MM
+#
+# Configuración: este archivo está en la raíz, así que Compose lee el .env de la raíz para sustituir ${...}.
+# Solo la API recibe el .env entero (env_file): necesita las claves del LLM y de escritura. El resto recibe
+# únicamente las variables que usa: si alguien entrara en la UI, no encontraría ninguna clave.
+name: ccf
+
+# Prometheus + Grafana de la fase 8, sin tocarlos (ADR 0013). Prometheus sigue leyendo
+# host.docker.internal:8000, que ahora es el puerto que publica el contenedor de la API.
+include:
+  - monitoring/docker-compose.yml
+
+services:
+  # Crea o actualiza las tablas (Alembic) y termina. Sondeo y API esperan a que acabe bien: así nunca
+  # arrancan contra una base vieja (comprobar_esquema los pararía con un error).
+  migraciones:
+    build: {context: ., dockerfile: docker/Dockerfile, target: base}
+    command: ["alembic", "upgrade", "head"]
+    environment:
+      # 4 barras: "sqlite:///" + la ruta absoluta "/datos/ccf.db". Es el volumen `datos` (abajo).
+      DATABASE_URL: sqlite:////datos/ccf.db
+      LOG_FORMATO: ${LOG_FORMATO:-json}
+    volumes:
+      - datos:/datos
+
+  # Sondeo cada 10 s + detección de alertas (ccf-sondeo). Único escritor de la base (SQLite en modo WAL:
+  # un escritor y varios lectores, ADR 0006).
+  sondeo:
+    build: {context: ., dockerfile: docker/Dockerfile, target: base}
+    environment:
+      DATABASE_URL: sqlite:////datos/ccf.db
+      # Vacías = los valores por defecto del código (ccf.config), igual que en local.
+      RADARDETRENES_BASE_URL: ${RADARDETRENES_BASE_URL:-}
+      TRENALIA_BASE_URL: ${TRENALIA_BASE_URL:-}
+      RENFE_BASE_URL: ${RENFE_BASE_URL:-}
+      HTTP_USER_AGENT: ${HTTP_USER_AGENT:-}
+      LOG_FORMATO: ${LOG_FORMATO:-json}
+      LOG_NIVEL: ${LOG_NIVEL:-INFO}
+    volumes:
+      - datos:/datos
+    depends_on:
+      migraciones: {condition: service_completed_successfully}
+    restart: unless-stopped  # si se cae (o se reinicia Docker), vuelve solo; `docker compose stop` lo respeta
+
+  # Base vectorial del RAG como servidor (decisión 2026-12-14): `ccf-indexar` puede escribir con la API en
+  # marcha. Sin puertos publicados: solo la ven los demás contenedores, por su nombre (http://qdrant:6333).
+  qdrant:
+    image: qdrant/qdrant:v1.20.2  # versión fija, a juego con qdrant-client 1.20 de uv.lock
+    volumes:
+      - qdrant-datos:/qdrant/storage
+    restart: unless-stopped
+
+  # API + agente + RAG (ccf-api). La imagen pesada: torch de CPU y ~4-5 GB de RAM con los modelos cargados.
+  api:
+    build: {context: ., dockerfile: docker/Dockerfile, target: api}
+    env_file: .env  # LLM_*, CCF_API_KEY, EMBEDDINGS_*, RAG_*... (lo de `environment` manda sobre esto)
+    environment:
+      DATABASE_URL: sqlite:////datos/ccf.db
+      CONVERSACIONES_RUTA: /datos/conversaciones.db  # SQLite del chat, en el mismo volumen (decisión 2026-12-13)
+      QDRANT_URL: http://qdrant:6333
+      # Con Qdrant como servidor, esta carpeta solo guarda la ficha del índice (indice.json: modelo, léxicos y
+      # fragmentos por documento). La escribe ccf-indexar y la lee la API antes de buscar: tiene que estar en el
+      # volumen (2026-12-14: en la imagen daba PermissionError, es de root).
+      # shortcut: la ficha vive aparte de su colección (volumen datos vs qdrant-datos); si se borra solo uno, el
+      # RAG falla hasta reindexar. Guardarla en los metadatos de la colección de Qdrant lo evitaría.
+      VECTORSTORE_RUTA: /datos/vectorstore
+      # El .env dice 127.0.0.1 (correcto en Windows); dentro del contenedor solo se atendería a sí mismo.
+      CCF_API_HOST: 0.0.0.0
+      CCF_API_PUERTO: "8000"
+      # Las herramientas del agente llaman a la propia API por HTTP (ADR 0012): dentro del contenedor es localhost.
+      CCF_API_URL: http://localhost:8000
+    volumes:
+      - datos:/datos
+      # Caché de Hugging Face de Windows (bge-m3 y el reordenador gte ya descargados), en solo lectura:
+      # el contenedor no descarga nada (HF_HOME=/hf y HF_HUB_OFFLINE=1 en el Dockerfile).
+      - ~/.cache/huggingface:/hf:ro
+    ports:
+      - "127.0.0.1:8000:8000"
+    depends_on:
+      migraciones: {condition: service_completed_successfully}
+      qdrant: {condition: service_started}
+    healthcheck:
+      # La imagen no trae curl: Python pide /health (200 = la API responde y lee la base; 503 = la base falla).
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8000/health', timeout=5)"]
+      interval: 30s
+      timeout: 10s
+      start_period: 120s  # cargar los modelos tarda: los fallos de este rato no cuentan
+      retries: 3
+    restart: unless-stopped
+
+  # Panel Streamlit (ccf-ui). Solo habla con la API, por la red interna de Docker.
+  ui:
+    build: {context: ., dockerfile: docker/Dockerfile, target: ui}
+    environment:
+      CCF_API_URL: http://api:8000  # "api" = el nombre del servicio de arriba
+      CCF_UI_REFRESCO_S: ${CCF_UI_REFRESCO_S:-10}
+      LOG_FORMATO: ${LOG_FORMATO:-json}
+    ports:
+      - "127.0.0.1:8501:8501"
+    depends_on:
+      api: {condition: service_healthy}  # espera a que la API responda, no solo a que su contenedor exista
+    restart: unless-stopped
+
+# Volúmenes con nombre: viven fuera de los contenedores y sobreviven a `down` (no a `down -v`).
+volumes:
+  datos:         # ccf.db (+ WAL) y conversaciones.db
+  qdrant-datos:  # índice del RAG (se crea con ccf-indexar)

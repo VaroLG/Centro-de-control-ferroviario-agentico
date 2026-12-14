@@ -127,6 +127,8 @@ Se lee cuando se toca el área correspondiente (ESTADO.md solo guarda las que af
   (scripts/preguntar_agente.py) y Claude revisa los resultados, las conversaciones y data/logs.
 
 ## RAG
+- Docker (2026-12-14): `ccf-indexar` en contenedor tarda ~21 min (bge-m3 en CPU, 1.445 fragmentos) y escribe la ficha
+  `indice.json` en VECTORSTORE_RUTA aunque Qdrant sea servidor: tiene que apuntar al volumen (/datos/vectorstore).
 - XML del BOE: hay artículos con dos redacciones en la versión vigente (2.1.2.7) y artículos derogados (LSF art. 72); ver diseno_rag R3.
 - La web de Ouigo redirige todo a su web de venta: usar la copia de archive.org (README de knowledge_base).
 - Iryo (condiciones) y Renfe (puntualidad) esconden texto en desplegables: Ctrl+P no basta; guardar HTML o abrirlos antes.

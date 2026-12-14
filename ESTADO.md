@@ -1,5 +1,5 @@
 # Centro de Control Ferroviario — ESTADO
-Actualizado: 2026-12-14 (fase 9 en curso, reducida: paso 1 Dockerfile hecho)
+Actualizado: 2026-12-14 (fase 9 en curso, reducida: pasos 1-3 hechos; la recogida corre en Docker)
 
 ## Cómo trabajamos
 - Una conversación por fase; al cerrarla, Claude da el mensaje de arranque (plantilla en docs/plan_fases.md).
@@ -12,8 +12,8 @@ Práctica del Máster IA (Programación avanzada y entornos de IA): centro de co
 (datos en tiempo real + detección de anomalías + agentes con RAG + UI + monitorización).
 
 ## Objetivo actual
-Fases 0-8 ✅. En curso: fase 9 reducida (plan_fases §9). Pasos: 1 Dockerfile ✅ · 2 docker-compose.yml raíz ·
-3 prueba en vivo (tras la recogida: puertos 8000/8501/9090/3000 ocupados y nunca dos sondeos) · 4 cierre (ADR 0014).
+Fases 0-8 ✅. En curso: fase 9 reducida (plan_fases §9). Pasos: 1 Dockerfile ✅ · 2 docker-compose.yml raíz ✅ ·
+3 prueba en vivo ✅ (2026-12-14; la recogida sigue en Docker) · 4 cierre (ADR 0014).
 
 ## Decisiones (una línea; el detalle está en el ADR o documento citado)
 - 2026-12-01 · Python, src layout, paquete `ccf`; detección determinista separada de agentes (solo lectura) · ADR 0001-0004
@@ -47,9 +47,11 @@ Fases 0-8 ✅. En curso: fase 9 reducida (plan_fases §9). Pasos: 1 Dockerfile �
   (base/ui/api), torch de CPU por [tool.uv.sources] (solo Linux), caché HF de Windows montada en solo lectura,
   servicio `migraciones` de un uso, conversaciones SQLite en volumen, `include:` de monitoring/ sin tocarlo,
   .dockerignore como lista de permitidos (fuera .env, bases y Renfe/Ouigo/Iryo), usuario sin privilegios · ADR 0014
+- 2026-12-14 · Compose: Qdrant como servidor (qdrant/qdrant:v1.20.2, sin puertos); base del volumen = copia de
+  ccf.db tras la recogida; solo la API recibe el .env entero (los demás, sus variables); puertos en 127.0.0.1 · ADR 0014
 
 ## Estado
-- 923 tests rápidos (+1 que necesita torch: extra `rag-modelos`) + 10 `lento` en verde (2026-12-14), ruff limpio,
+- 928 tests rápidos (+1 que necesita torch: extra `rag-modelos`) + 10 `lento` en verde (2026-12-14), ruff limpio,
   6 migraciones, CI con extra `rag` y `-m "not lento"`. Tests con Streamlit: `pytest.importorskip("streamlit")`.
 - Clon limpio probado (2026-12-13): `uv sync` con todos los extras, ccf-todo y el chat responden; conversaciones.db
   se crea sola. Corpus RAG en data/knowledge_base/; Renfe/Ouigo/Iryo solo en local (en un clon, el RAG no tiene
@@ -59,6 +61,10 @@ Fases 0-8 ✅. En curso: fase 9 reducida (plan_fases §9). Pasos: 1 Dockerfile �
   monitorización"), Prometheus http://localhost:9090. Captura: docs/img/panel_grafana_2026-12-13.png.
 - Revisión en vivo del agente: `scripts/preguntar_agente.py [--amplia]` con ccf-todo en marcha; Claude revisa el
   JSONL, data/logs y data/conversaciones.db. Evaluación fija: `scripts/evaluar_agente.py` (ccf-todo PARADO: Qdrant).
+- Docker en vivo (2026-12-14): 6 servicios Up, api healthy; Prometheus lee host.docker.internal:8000; caché HF en
+  solo lectura + offline carga bge-m3 y gte; ccf-indexar en contenedor ~25 min (1.445 fragmentos); chat 200 con RAG
+  y herramientas (la API se llama a sí misma por localhost). Aviso Pydantic "Expected FragmentoEncontrado" al releer
+  un turno con fragmentos del checkpointer (dicts anidados, ya descrito en conversaciones.TIPOS_GUARDADOS): ruido.
 
 ## Pendientes (anotados, sin hacer)
 - Al acabar la recogida de 4 días: `medir_vaiven.py --desde "2026-12-13 20:00"` → cifra definitiva del vaivén.
@@ -74,14 +80,13 @@ Fases 0-8 ✅. En curso: fase 9 reducida (plan_fases §9). Pasos: 1 Dockerfile �
   sobre el mismo Qdrant embebido; avisos LF/CRLF (`git config core.autocrlf input`).
 
 ## Próximo paso concreto
-Entrega antes del 2026-12-20. Recogida de métricas 4 días seguidos (desde el 2026-12-13 noche): ccf-todo +
-monitoring/ en marcha, PC sin suspender, nunca `down -v`; ~250 MB en total. Mientras tanto, fase 9 reducida
-(opcional: SQLite en volumen, sin PostgreSQL) o pendientes del agente; NUNCA un sondeo en contenedor a la vez que
-ccf-todo (el cerrojo 47811 no cruza Docker: dos sondeos → 429 de Radar). Hacia el 17: notebook 08 con las métricas
-(Prometheus /api/v1/query_range: día/noche, picos, caídas, latencias), en una conversación nueva. 18-20: entrega.
-Fase 9: tras el `uv lock` de Álvaro (índice pytorch-cpu nuevo; la VM no llega a download.pytorch.org), comprobar
-`docker build -f docker/Dockerfile --target <base|ui|api> .` (construir no choca con la recogida). Después, paso 2:
-docker-compose.yml raíz; decisión pendiente: base del volumen vacía (+ migraciones) o copia de ccf.db tras la recogida.
+Entrega antes del 2026-12-20. Recogida de métricas hasta el ~17 **dentro de Docker** (opción B, 2026-12-14 00:46):
+`docker compose up -d` (raíz) con la base copiada de ccf.db; ccf-todo y monitoring/ PARADOS (nunca a la vez: puertos
+y dos sondeos). PC sin suspender, nunca `down -v`. Las primeras horas (13 noche → 14 00:45) están en el volumen de
+ccf-monitorizacion; el resto, en el Prometheus del compose raíz. En el notebook 08: anotar que se midió en Docker.
+Hacia el 17: notebook 08 (Prometheus /api/v1/query_range: día/noche, picos, caídas, latencias), conversación nueva.
+Fase 9: paso 3 verificado en vivo (2026-12-14) → falta paso 4 (cierre: ADR 0014, plan_fases, README, ESTADO
+resumido a ~60 líneas). Para volver a ccf-todo: `docker compose down` y `uv sync` (lanzadores .exe borrados).
 Siempre `uv sync --extra rag --extra rag-modelos --extra ui --extra agentes`.
 
 ## Mapa de archivos
@@ -89,7 +94,8 @@ Siempre `uv sync --extra rag --extra rag-modelos --extra ui --extra agentes`.
 - docs/plan_agentes.md (fase 7, tareas 1-11) · docs/mapa_preguntas_agente.md · docs/plan_fases.md · docs/decisiones/ (ADR) · docs/fuentes_datos.md · docs/esquema_datos.md · docs/diseno_ui.md · docs/diseno_rag.md · docs/diseno_agentes.md (§9 = verificación)
 - docs/no_repetir.md → trampas ya resueltas por área (leer la del área que se toque)
 - monitoring/ → docker-compose.yml (Prometheus + Grafana), prometheus/prometheus.yml, grafana/provisioning/
-- docker/Dockerfile (etapas base/ui/api) · .dockerignore (lista de permitidos) · tests/unit/test_docker.py
+- docker-compose.yml (raíz: todo + include de monitoring/) · docker/Dockerfile (etapas base/ui/api) · .dockerignore
+  (lista de permitidos) · tests/unit/test_docker.py
 - docs/auditoria_ponytail_2026-12-09.md → auditoría del repo (8 puntos, subsanada el 2026-12-09)
 - src/ccf/: ingestion/ · processing/ · detection/ · storage/ (+ migraciones/) · api/ · cliente_api.py · ui/ · rag/ (busqueda.buscar() es la entrada) · agentes/ (servicio.ServicioAgente es la entrada)
 - data/knowledge_base/ (README: origen y licencia) · data/evaluacion/ (preguntas_rag.yaml, preguntas_agente.yaml, escenario_agente.yaml, resultados/) · notebooks/02, 03, 06, 07 · scripts/ (evaluar_*, preguntar_agente, medir_*) · tests/fixtures/

@@ -69,3 +69,50 @@ def test_torch_de_cpu_en_linux():
     assert indices[fuente["index"]]["url"] == "https://download.pytorch.org/whl/cpu"
     assert indices[fuente["index"]]["explicit"] is True  # solo torch sale de ahí; el resto, de PyPI
     assert fuente["marker"] == "sys_platform == 'linux'"
+
+
+# --- docker-compose.yml de la raíz (fase 9, paso 2) ---------------------------------------------------------------
+
+def _compose(ruta: str = "docker-compose.yml") -> dict:
+    yaml = pytest.importorskip("yaml")  # PyYAML viene con el extra `rag` (la CI lo instala)
+    return yaml.safe_load((RAIZ / ruta).read_text(encoding="utf-8"))
+
+
+@pytest.mark.parametrize("ruta", ["docker-compose.yml", "monitoring/docker-compose.yml"])
+def test_los_puertos_solo_escuchan_en_este_ordenador(ruta):
+    """"127.0.0.1:8000:8000" abre el puerto solo para este equipo; "8000:8000" lo abriría a toda la red local."""
+    for nombre, servicio in _compose(ruta)["services"].items():
+        for puerto in servicio.get("ports", []):
+            assert str(puerto).startswith("127.0.0.1:"), f"{nombre}: {puerto}"
+
+
+def test_cada_servicio_construye_una_etapa_que_existe_en_el_dockerfile():
+    dockerfile = (RAIZ / "docker" / "Dockerfile").read_text(encoding="utf-8")
+    etapas = {linea.split()[-1] for linea in dockerfile.splitlines() if linea.startswith("FROM ") and " AS " in linea}
+    construidos = {n: s["build"] for n, s in _compose()["services"].items() if "build" in s}
+    assert {"migraciones", "sondeo", "api", "ui"} <= construidos.keys()
+    for nombre, build in construidos.items():
+        assert build["dockerfile"] == "docker/Dockerfile", nombre
+        assert build["target"] in etapas, nombre
+
+
+def test_sondeo_migraciones_y_api_comparten_la_misma_base():
+    """El sondeo escribe, las migraciones crean las tablas y la API lee: si apuntaran a bases distintas, la API
+    serviría una base vacía sin dar ningún error."""
+    servicios = _compose()["services"]
+    urls = {n: servicios[n]["environment"]["DATABASE_URL"] for n in ("migraciones", "sondeo", "api")}
+    assert len(set(urls.values())) == 1, urls
+    (url,) = set(urls.values())
+    carpeta = url.removeprefix("sqlite:///").rsplit("/", 1)[0]  # sqlite:////datos/ccf.db -> /datos
+    for nombre in urls:
+        assert f"datos:{carpeta}" in servicios[nombre]["volumes"], nombre  # el MISMO volumen con nombre
+
+
+def test_la_ficha_del_indice_rag_vive_en_el_volumen_de_la_api():
+    """`ccf-indexar` (un `run` del servicio api) escribe la ficha del índice (indice.json) en VECTORSTORE_RUTA y la
+    API la lee antes de cada búsqueda. Tiene que estar en el volumen: dentro de la imagen no se puede escribir (es de
+    root) y, aunque se pudiera, el contenedor de usar y tirar del indexado se lleva sus cambios al borrarse
+    (2026-12-14: PermissionError 'data/vectorstore' tras 21 min de embeddings)."""
+    api = _compose()["services"]["api"]
+    ruta = api["environment"]["VECTORSTORE_RUTA"]
+    assert any(ruta.startswith(m.split(":")[1] + "/") for m in api["volumes"] if m.startswith("datos:")), ruta
