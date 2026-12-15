@@ -1,5 +1,5 @@
 # Centro de Control Ferroviario — ESTADO
-Actualizado: 2026-12-14 (fase 9 cerrada; la recogida de métricas corre en Docker hasta el ~17)
+Actualizado: 2026-12-15 (notebook 08 escrito; la recogida corre en Docker hasta el 17 00:46)
 
 ## Cómo trabajamos
 - Una conversación por fase; al cerrarla, Claude da el mensaje de arranque (plantilla en docs/plan_fases.md).
@@ -11,7 +11,8 @@ Práctica del Máster IA (Programación avanzada y entornos de IA): centro de co
 (datos en tiempo real + detección de anomalías + agentes con RAG + UI + monitorización). Entrega antes del 2026-12-20.
 
 ## Objetivo actual
-Fases 0-9 ✅. Ahora: terminar la recogida de 4 días y analizarla (notebook 08). Fase 10 (opcional) sin decidir; fase 11: entrega.
+Fases 0-9 ✅. Notebook 08 escrito (falta la extracción definitiva del 17). Ahora: fase 10 (opcional, si da
+tiempo); el 17, extracción + vaivén; fase 11: entrega antes del 20.
 
 ## Decisiones (el detalle, en el ADR o documento citado)
 - F0-2 · Python, src layout (`ccf`), uv, sondeo 10 s, SQLAlchemy + SQLite (WAL), esquema en español · ADR 0001-0007, esquema_datos
@@ -23,16 +24,22 @@ Fases 0-9 ✅. Ahora: terminar la recogida de 4 días y analizarla (notebook 08)
 - F8 · Prometheus + Grafana; métricas del dato calculadas desde la base en /metrics; panel aprovisionado · ADR 0013
 - F9 · Reducida: SQLite en volumen, SIN PostgreSQL (una máquina con disco y un escritor); 1 Dockerfile con 3 etapas,
   Qdrant servidor, caché HF en solo lectura, solo la API recibe el .env, puertos en 127.0.0.1 · ADR 0014
+- Notebook 08 · Solo lo defendible (dato, detección, estabilidad de la API; fuera agente y tráfico); solo Docker
+  (14 00:46 → 17 00:46); noche 23-06 (< 50 % de la punta); /metrics por scrape_duration_seconds; datos
+  congelados en data/metricas/prometheus_docker.csv.gz (EXTRAER=False en el repo)
 
 ## Estado
 - 928 tests rápidos (+1 con torch) + 10 `lento` en verde, ruff limpio, 6 migraciones, CI con `-m "not lento"`.
-- En marcha desde el 2026-12-14 00:46: `docker compose up -d` (raíz), base copiada de ccf.db. Las primeras horas
-  (13 noche → 14 00:45) están en el volumen de ccf-monitorizacion; el resto, en el Prometheus del compose raíz.
+- En marcha desde el 2026-12-14 00:46: `docker compose up -d` (raíz), base copiada de ccf.db. Las horas previas
+  (volumen de ccf-monitorizacion, otro entorno) no se usan.
+- Notebook 08 probado con datos reales del 15 (12 consultas, 47 series, 0 errores 5xx); el CSV provisional NO se sube.
 - Local: `uv run ccf-todo` (con Docker PARADO). Revisión del agente: scripts/preguntar_agente.py; evaluación fija:
   scripts/evaluar_agente.py (ccf-todo parado: Qdrant embebido).
 
 ## Pendientes (anotados, sin hacer)
-- Tras la recogida: `medir_vaiven.py --desde "2026-12-13 20:00"` → cifra definitiva del vaivén.
+- 17 (aviso a las 9:00): con el compose EN MARCHA, notebook 08 con EXTRAER=True → volver a False; comprobar la
+  noche 23-06 en el perfil, redactar las "Lectura" y subir el CSV. Después `medir_vaiven.py --desde "2026-12-13
+  20:00"` contra la base del VOLUMEN `ccf_datos` (data/ccf.db acaba el 14 00:45) → cifra definitiva del vaivén.
 - NVIDIA gratuito: a ratos 429 o llamadas colgadas 60 s. Agente: "el AVE de las 10" (sin horario), id interno en
   historial_tren, "Medina del Campo" ambiguo (ADR 0012, A-D10 y A-D18).
 - Datos: núcleo "45" sin traducir; 5 LD con /stops fallido; `actualDeparture` de /stops sin usar.
@@ -40,9 +47,9 @@ Fases 0-9 ✅. Ahora: terminar la recogida de 4 días y analizarla (notebook 08)
 - Repo: `pydantic>=2.12` en pyproject; README §Estructura desactualizado (agents/, observability/ no existen).
 
 ## Próximo paso concreto
-Hasta el ~17: dejar correr el compose (PC sin suspender, nunca `down -v`, ccf-todo y monitoring/ PARADOS).
-Hacia el 17, conversación nueva: notebook 08 (Prometheus /api/v1/query_range: día/noche, picos, caídas,
-latencias), anotando que se midió en Docker. Después, entrega (fase 11).
+Hasta el 17 00:46: dejar correr el compose (PC sin suspender, nunca `down -v`, ccf-todo y monitoring/ PARADOS).
+Conversación nueva: fase 10 (CI/CD + IaC, opcional), sin parar el compose. El 17: extracción definitiva del
+notebook 08 + vaivén. Después, fase 11 (README, capturas con el compose en marcha, documento de Álvaro).
 
 ## Mapa de archivos
 - README.md (puesta en marcha local y con Docker) · docs/plan_fases.md · docs/decisiones/ (ADR 0001-0014)
@@ -50,7 +57,7 @@ latencias), anotando que se midió en Docker. Después, entrega (fase 11).
 - docs/: esquema_datos, fuentes_datos, diseno_ui, diseno_rag, diseno_agentes (§9 verificación), plan_agentes, mapa_preguntas_agente
 - docker-compose.yml (raíz) · docker/Dockerfile · .dockerignore · tests/unit/test_docker.py · monitoring/
 - src/ccf/: ingestion/ processing/ detection/ storage/ api/ ui/ rag/ (busqueda.buscar) agentes/ (servicio.ServicioAgente)
-- data/knowledge_base/ · data/evaluacion/ · notebooks/02, 03, 06, 07 · scripts/ (evaluar_*, preguntar_agente, medir_*)
+- data/knowledge_base/ · data/evaluacion/ · notebooks/02, 03, 06, 07, 08 · data/metricas/ · scripts/ (evaluar_*, preguntar_agente, medir_*)
 
 ## Datos y recursos
 - Unión entre fuentes: trainCode (Radar) = id (Trenalia) = 5 primeros dígitos del tripId LD (Renfe); Cercanías: tripId Radar = Renfe
