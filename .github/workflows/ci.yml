@@ -1,4 +1,4 @@
-# CI mínimo (fase 2): en cada push y pull request, linter + tests.
+# CI (fase 2, ampliada en la 10): en cada push y pull request, linter + tests y, si pasan, las imágenes Docker.
 # Los tests no usan la red: las fuentes se simulan con las respuestas reales de tests/fixtures/.
 name: CI
 
@@ -28,3 +28,59 @@ jobs:
 
       - name: Tests
         run: uv run pytest -q -m "not lento"
+
+  # Fase 10: construye las 3 etapas de docker/Dockerfile y, solo en los push a main, las publica en GHCR
+  # (ghcr.io/varolg/ccf-base, -ui, -api). En pull requests y otras ramas solo construye: un Dockerfile roto
+  # se ve antes de llegar a main. Desplegar no es cosa de la CI: es `pull` + `up` en la máquina (infra/README.md).
+  imagenes:
+    needs: tests  # no gastar minutos construyendo (la etapa api trae torch) si los tests ya fallan
+    runs-on: ubuntu-latest
+    # El GITHUB_TOKEN del propio workflow puede escribir paquetes de este usuario: ningún secreto que configurar.
+    permissions:
+      contents: read
+      packages: write
+    # Una ejecución en paralelo por etapa ("target" del Dockerfile).
+    strategy:
+      matrix:
+        etapa: [base, ui, api]
+    env:
+      PUBLICAR: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' }}
+    steps:
+      - uses: actions/checkout@v5
+
+      # Buildx (BuildKit): lo exige el Dockerfile (`RUN --mount=...`) y permite guardar capas en la caché de Actions.
+      # v4 de las acciones de Docker = versiones con Node.js 24.
+      - uses: docker/setup-buildx-action@v4
+
+      - name: Iniciar sesión en GHCR (solo push a main)
+        if: env.PUBLICAR == 'true'
+        uses: docker/login-action@v4
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      # Etiquetas: sha-<commit> siempre (cada imagen se puede rastrear a su commit) y latest solo en main.
+      # También añade la etiqueta OCI "source", que enlaza el paquete de GHCR con este repo.
+      - name: Etiquetas de la imagen
+        id: meta
+        uses: docker/metadata-action@v6
+        with:
+          images: ghcr.io/varolg/ccf-${{ matrix.etapa }}
+          tags: |
+            type=sha,prefix=sha-
+            type=raw,value=latest,enable={{is_default_branch}}
+
+      # context "." = la copia del checkout, filtrada por .dockerignore (sin .env, bases ni textos de Renfe...).
+      # Caché por etapa (scope): si no cambian pyproject.toml ni uv.lock, la capa de dependencias se reutiliza.
+      - name: Construir (y publicar en main)
+        uses: docker/build-push-action@v7
+        with:
+          context: .
+          file: docker/Dockerfile
+          target: ${{ matrix.etapa }}
+          push: ${{ env.PUBLICAR == 'true' }}
+          tags: ${{ steps.meta.outputs.tags }}
+          labels: ${{ steps.meta.outputs.labels }}
+          cache-from: type=gha,scope=${{ matrix.etapa }}
+          cache-to: type=gha,mode=max,scope=${{ matrix.etapa }}
