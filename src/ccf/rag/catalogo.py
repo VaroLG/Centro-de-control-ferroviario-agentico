@@ -101,3 +101,7 @@ _FICHAS = [
 
 # Acceso por clave: DOCUMENTOS["rcf"].
 DOCUMENTOS: dict[str, Documento] = {ficha.clave: ficha for ficha in _FICHAS}
+
+# Textos de operadores que no permiten redistribuirlos: no están en git ni en la imagen Docker, cada uno los
+# descarga (data/knowledge_base/README.md). El índice puede ir sin ellos; sin uno de los libres (BOE, UE), no.
+SOLO_LOCAL = frozenset({"renfe_ccgt", "renfe_puntualidad", "ouigo_cgt", "iryo_cgt"})

@@ -16,8 +16,8 @@ Estado: ✅ hecha · 🔄 en curso · ⏳ pendiente
 | 7 | Agentes (LangGraph) + chat | ✅ |
 | 8 | Monitorización | ✅ |
 | 9 | Contenedores (opcional) | ✅ |
-| 10 | CI/CD completo + IaC (opcional) | ⏳ |
-| 11 | Entrega | ⏳ |
+| 10 | CI/CD completo + IaC (opcional) | 🔄 parcial (CI; sin IaC) |
+| 11 | Entrega | 🔄 |
 
 ---
 

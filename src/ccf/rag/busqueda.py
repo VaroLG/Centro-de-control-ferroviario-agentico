@@ -34,7 +34,7 @@ from collections.abc import Callable, Sequence
 from typing import Any, Protocol
 
 from ccf import config
-from ccf.rag.catalogo import DOCUMENTOS
+from ccf.rag.catalogo import DOCUMENTOS, SOLO_LOCAL
 from ccf.rag.embeddings import Embedder, crear_embedder
 from ccf.rag.indice import IndiceIncompatible, comprobar_ficha, consultar_hibrido, crear_cliente
 from ccf.rag.lexico import CodificadorLexico, crear_codificador_lexico, normalizar_palabras
@@ -251,7 +251,8 @@ def buscador_por_defecto() -> Buscador:
             crear_reordenador(),
             umbral=config.rag_umbral_rechazo(),
         )
-        faltan = [d for d in DOCUMENTOS if not buscador.ficha.fragmentos_por_doc.get(d)]
+        sin_indexar = [d for d in DOCUMENTOS if not buscador.ficha.fragmentos_por_doc.get(d)]
+        faltan = [d for d in sin_indexar if d not in SOLO_LOCAL]  # los libres (BOE, UE) son obligatorios
         troceado = (buscador.ficha.tamano_maximo, buscador.ficha.solapamiento)
         if faltan or troceado != (TAMANO_MAXIMO, SOLAPAMIENTO):
             buscador.cliente.close()  # Qdrant embebido admite un solo cliente: si no, el siguiente intento no abre
@@ -259,6 +260,8 @@ def buscador_por_defecto() -> Buscador:
                 f"Índice incompleto (faltan: {', '.join(faltan) or 'ninguno'}; trozos {troceado}, se esperaba "
                 f"{(TAMANO_MAXIMO, SOLAPAMIENTO)}): ejecuta `uv run ccf-indexar` sin --docs ni --tamano"
             )
+        if sin_indexar:  # solo faltan textos de operadores: se busca en el resto, avisando
+            log.warning("Índice sin %s (no redistribuibles, ver data/knowledge_base/README.md)", ", ".join(sin_indexar))
         _buscador_por_defecto = buscador
     return _buscador_por_defecto
 

@@ -21,34 +21,62 @@ Plan de desarrollo por fases: [docs/plan_fases.md](docs/plan_fases.md)
 | RAG | `src/ccf/rag`, `data/knowledge_base` | ✅ fase 6 (`ccf-indexar`; búsqueda en `src/ccf/rag/busqueda.py`) |
 | API (FastAPI) | `src/ccf/api` | ✅ fase 4 (`ccf-api`; documentación en `/docs`, métricas en `/metrics`) |
 | UI Streamlit (panel + consulta) | `src/ccf/ui` | ✅ fase 5: panel (`ccf-ui`, http://localhost:8501) |
-| Monitorización | `src/ccf/api/metricas.py`, `monitoring/` | ✅ fase 8 (Prometheus + Grafana, http://localhost:3000; ADR 0013) |
+| Monitorización | `src/ccf/api/metricas.py`, `src/ccf/observability`, `monitoring/` | ✅ fase 8 (Prometheus + Grafana, http://localhost:3000; ADR 0013) |
 | Contenedores (opcional) | `docker/`, `docker-compose.yml` | ✅ fase 9 (`docker compose up -d --build`; ADR 0014) |
-| CI/CD e IaC (opcional) | `.github/workflows`, `infra/terraform` | ⏳ pendiente |
+| CI/CD e IaC (opcional) | `.github/workflows/ci.yml` | 🔄 fase 10 parcial: ruff + tests en cada push y construcción de las imágenes Docker (publicadas en GHCR desde `main`); sin IaC |
+
+## Capturas
+
+Panel en Docker (2026-12-17): la pestaña LD/MD con el detalle de un tren y lo que dice cada fuente, la tabla de alertas
+y la pestaña Cercanías filtrada por núcleo.
+
+![Panel LD/MD con el detalle de un tren](docs/img/ui_panel_ld.png)
+![Tabla de alertas del panel](docs/img/ui_panel_alertas.png)
+![Pestaña Cercanías, núcleo de Madrid](docs/img/ui_panel_cercanias.png)
+
+Grafana con los 3 días de recogida en Docker (14-17 dic, análisis en `notebooks/08_metricas_docker.ipynb`):
+
+![Panel de Grafana, 14-17 de diciembre](docs/img/grafana_3dias_docker.png)
+
+## Resultados
+
+| Qué | Cifra | Dónde |
+|---|---|---|
+| Tests | 928 rápidos (+1 con torch) y 10 `lento`, en verde; ruff limpio | `tests/`, CI |
+| RAG | Recall@5 = 0,94 sobre 7 documentos (bge-m3 + reordenador, umbral 0,5) | notebook 06, ADR 0011 |
+| Agente | 41/41 en el escenario fijo; p50 33 s, p95 87 s | `scripts/evaluar_agente.py`, ADR 0012 |
+| Vaivén de Cercanías | trenes con saltos atrás: 17 % → 3 % | `scripts/medir_vaiven.py` |
+| 72 h en Docker | 0 errores 5xx; dato con más de 120 s: 3 min (0,07 %); hasta ~580 trenes a la vez | notebook 08 |
 
 ## Estructura
 
 ```
 .
-├── src/ccf/              # Código de la aplicación (src layout)
-│   ├── config/           # Ajustes desde variables de entorno
-│   ├── ingestion/        # Clientes de RadarDeTrenes, Trenalia, Renfe Data
-│   ├── processing/       # Limpieza y esquema común
-│   ├── storage/          # Persistencia e histórico
-│   ├── detection/        # Reglas/estadística de anomalías (sin LLM)
-│   ├── agents/           # Agentes: tools/, guardrails/, prompts/
-│   ├── rag/              # Indexado y recuperación de procedimientos con citas
-│   ├── api/              # Backend que consume la UI
-│   ├── observability/    # Métricas, logs, trazas
-│   └── ui/               # Panel de estado + chat
-├── data/                 # raw/, processed/, knowledge_base/ (docs RAG), vectorstore/
-├── tests/                # unit/ e integration/
-├── notebooks/            # Exploración de las APIs y del dato
-├── scripts/              # Tareas puntuales (ingesta, indexado RAG...)
-├── monitoring/           # docker compose con Prometheus + Grafana y su panel aprovisionado
-├── docker/               # Dockerfile (etapas base/ui/api); docker-compose.yml en la raíz
-├── infra/terraform/      # Infraestructura como código (opcional)
-├── .github/workflows/    # CI/CD (opcional)
-└── docs/                 # Fuentes de datos, arquitectura, decisiones (ADR)
+├── src/ccf/                 # Código de la aplicación (src layout, paquete `ccf`)
+│   ├── config/              # Ajustes desde variables de entorno (.env)
+│   ├── ingestion/           # Clientes de RadarDeTrenes, Trenalia y Renfe; bucle de sondeo (ccf-sondeo)
+│   ├── processing/          # Normalización al esquema común (vaivén incluido), recorridos, validación
+│   ├── storage/             # SQLAlchemy: tablas, conexión y repositorio (SQLite)
+│   ├── detection/           # 6 tipos de alerta por reglas y umbrales, sin LLM; referencia de retrasos
+│   ├── rag/                 # Troceado, embeddings, índice Qdrant, búsqueda con reordenador, evaluación
+│   ├── agentes/             # Agente LangGraph: herramientas, guardrails, prompts, LLM, conversaciones
+│   ├── api/                 # FastAPI: rutas/, esquemas, métricas para Prometheus (metricas.py)
+│   ├── observability/       # Logs en JSON (logs.py)
+│   ├── ui/                  # Streamlit: paginas/ (panel y chat), vistas/ (mapa, tablas, alertas, salud)
+│   ├── cliente_api.py       # Cliente tipado de la API (lo usan el panel y el agente)
+│   ├── evaluacion_agente.py # Evaluación del agente con un escenario fijo
+│   └── todo.py              # ccf-todo: sondeo + API + panel en una terminal
+├── migraciones/             # Alembic (6 migraciones del esquema)
+├── data/                    # knowledge_base/ (corpus del RAG), evaluacion/ (preguntas y resultados),
+│                            # metricas/ (CSV de Prometheus); bases, raw/ y vectorstore/ no se suben
+├── tests/                   # unit/ e integration/, con fixtures/ de respuestas reales recortadas
+├── notebooks/               # 01-03 exploración y detección, 06 RAG, 07 trenes congelados, 08 métricas en Docker
+├── scripts/                 # Evaluaciones y mediciones puntuales (evaluar_*, medir_*, preguntar_agente)
+├── docker/                  # Dockerfile (etapas base/ui/api); docker-compose.yml en la raíz
+├── monitoring/              # Prometheus + Grafana con panel aprovisionado (para usarlo sin Docker del resto)
+├── infra/                   # IaC (opcional, sin hacer)
+├── .github/workflows/       # CI: ruff, tests e imágenes Docker
+└── docs/                    # Diseño, decisiones (ADR 0001-0014), fuentes de datos, img/ (capturas)
 ```
 
 ## Puesta en marcha
@@ -99,9 +127,27 @@ trae torch y la primera vez descarga bge-m3 y el reordenador de Hugging Face, un
 uv run ccf-indexar             # trocea data/knowledge_base e indexa en Qdrant embebido (data/vectorstore/)
 ```
 
-Los textos de Renfe, Ouigo e Iryo no se pueden redistribuir y no están en git: descárgalos antes
-siguiendo [data/knowledge_base/README.md](data/knowledge_base/README.md). Sin ellos el índice queda
-incompleto y la búsqueda se niega a arrancar (`IndiceIncompatible`).
+#### Documentación del RAG: qué trae el repo y qué no
+
+El corpus tiene 7 documentos ([data/knowledge_base/README.md](data/knowledge_base/README.md): origen, licencia y
+enlace de cada uno). Solo 3 se pueden redistribuir:
+
+| Documentos | En git y en la imagen Docker | Qué responde el agente con ellos |
+|---|---|---|
+| BOE (Ley del Sector Ferroviario, Reglamento de Circulación) y Reglamento (UE) 2021/782 | ✅ sí, libres | Normativa y derechos generales del viajero |
+| Renfe (condiciones generales y compromiso de puntualidad), Ouigo e Iryo (condiciones generales) | ❌ no: sus licencias prohíben redistribuirlos | Condiciones concretas de cada operador |
+
+Qué se puede hacer en cada caso:
+
+- **Solo con lo que trae el repo**: `ccf-indexar` avisa de los 4 que faltan e indexa los 3 libres. El agente
+  responde sobre normativa y derechos generales, pero no puede citar las condiciones de un operador porque no las
+  tiene. En el log de la API queda el aviso `Índice sin …`.
+- **Con los 7**: descarga los de Renfe, Ouigo e Iryo de los enlaces de
+  [data/knowledge_base/README.md](data/knowledge_base/README.md), guárdalos con el nombre y la carpeta que indica
+  y vuelve a lanzar `ccf-indexar`. Es la configuración con la que se evaluó el RAG (Recall@5 = 0,94).
+- **Sin índice** (no se ha lanzado `ccf-indexar`): el agente sigue respondiendo sobre el estado de la red
+  (trenes, retrasos, alertas), que va por la API; solo la búsqueda en la documentación responde que no está
+  disponible. Si falta alguno de los 3 libres, también: el índice se considera roto y hay que reindexar.
 
 Agente (fase 7, ADR 0012). Necesita el extra `agentes` y el índice del RAG. Se configura en `.env` y lo sirve la
 propia `ccf-api` (`POST /consulta`, `GET /conversaciones/{id}`); sin configurar, la API arranca igual y
@@ -135,7 +181,8 @@ suelto**: mismos puertos y dos sondeos.
 
 ```bash
 docker compose up -d --build     # construye las imágenes y arranca todo (la base se crea sola en un volumen)
-docker compose run --rm -v ./data/knowledge_base:/app/data/knowledge_base:ro api ccf-indexar   # índice RAG, ~25 min
+docker compose run --rm -v ./data/knowledge_base:/app/data/knowledge_base:ro api ccf-indexar   # índice RAG con tu carpeta, ~25 min
+docker compose run --rm api ccf-indexar   # o solo con los 3 documentos libres que trae la imagen
 docker compose logs -f api       # logs de un servicio
 docker compose down              # para; los datos quedan en los volúmenes (`down -v` los BORRA)
 ```

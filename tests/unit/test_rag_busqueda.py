@@ -20,7 +20,7 @@ from ccf.rag.busqueda import (  # noqa: E402
     crear_reordenador,
     filtro_qdrant,
 )
-from ccf.rag.catalogo import DOCUMENTOS  # noqa: E402
+from ccf.rag.catalogo import DOCUMENTOS, SOLO_LOCAL  # noqa: E402
 from ccf.rag.embeddings import EmbedderFalso  # noqa: E402
 from ccf.rag.indice import IndiceIncompatible, crear_cliente, indexar  # noqa: E402
 from ccf.rag.lexico import CodificadorBM25  # noqa: E402
@@ -213,7 +213,7 @@ def test_dos_hilos_crean_un_solo_buscador(indice, monkeypatch):
 
 @pytest.mark.parametrize(
     ("docs", "tamano", "aviso"),
-    [(["rcf"], 1500, "ouigo_cgt"), (list(DOCUMENTOS), 1000, "1000")],
+    [(["rcf"], 1500, "lsf, ue"), (list(DOCUMENTOS), 1000, "1000")],
     ids=["falta_un_documento", "otro_tamano_de_trozo"],
 )
 def test_buscar_exige_el_indice_completo(tmp_path, monkeypatch, docs, tamano, aviso):
@@ -228,6 +228,22 @@ def test_buscar_exige_el_indice_completo(tmp_path, monkeypatch, docs, tamano, av
         busqueda.buscar("señal FF7B")
     with pytest.raises(IndiceIncompatible):  # sigue fallando igual: el cliente embebido se cerró al fallar
         busqueda.buscar("señal FF7B")
+
+
+def test_buscar_sin_los_textos_de_operadores(tmp_path, monkeypatch, caplog):
+    """Un clon del repo solo trae BOE y UE (Renfe, Ouigo e Iryo no se pueden redistribuir): el agente debe
+    seguir buscando en ellos, con un aviso en el log, en vez de quedarse sin documentación."""
+    libres = [d for d in DOCUMENTOS if d not in SOLO_LOCAL]
+    fragmentos = [f for d in libres for f in trocear([Seccion(doc=d, seccion="1", texto="Texto.")], DOCUMENTOS[d])]
+    cliente = crear_cliente(ruta=tmp_path)
+    indexar(fragmentos, EmbedderFalso(), [CodificadorBM25()], cliente, 1500, 200, tmp_path)
+    cliente.close()
+    _configurar(monkeypatch, tmp_path)
+    r = busqueda.buscar("señal FF7B")
+    assert {f.fragmento.doc for f in r.fragmentos} <= set(libres)
+    assert "ouigo_cgt" in caplog.text
+    busqueda.buscador_por_defecto().cliente.close()
+    monkeypatch.setattr(busqueda, "_buscador_por_defecto", None)
 
 
 @pytest.mark.lento
