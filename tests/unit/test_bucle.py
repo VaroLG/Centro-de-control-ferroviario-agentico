@@ -18,8 +18,10 @@ from sqlalchemy import delete, func, select
 from ccf.ingestion.bucle import Memoria, SondeoEnMarcha, recuperar_memoria, reservar_sondeo, una_vuelta
 from ccf.ingestion.cliente import ClienteHTTP
 from ccf.ingestion.modelos_fuente import FlotaRadar
+from ccf.processing.modelos import EventoRetraso
 from ccf.processing.normalizacion import dia_en_madrid
 from ccf.storage import tablas
+from ccf.storage.repositorio import leer_trenes, upsert
 
 FIXTURES = Path(__file__).parents[1] / "fixtures"
 
@@ -479,6 +481,31 @@ def test_al_reiniciar_recupera_las_fechas(motor):
     red = Red()
     una_vuelta(motor, cliente(red), memoria, AHORA + timedelta(seconds=10), reloj=0.0)
     assert not any(p.endswith("/stops") for p in red.pedidas)
+
+
+def test_al_reiniciar_recupera_congelados_y_reapariciones_dudosas(motor):
+    """Fase 11: la quietud y las reapariciones dudosas viven en memoria; al reiniciar se recuperan del historial."""
+    una_vuelta(motor, cliente(Red()), Memoria(), AHORA, reloj=0.0)
+    with motor.connect() as con:
+        cercanias = [t for t in leer_trenes(con).values() if t.segmento == "cercanias"][:2]
+    quieto, vuelve = cercanias
+
+    def evento(tren, tipo, hace_min, **campos):
+        return EventoRetraso(tren_id=tren.id, codigo_tren=tren.codigo_tren, segmento="cercanias", tipo=tipo,
+                             ts=AHORA - timedelta(minutes=hace_min), lat=tren.lat, lon=tren.lon, **campos)
+
+    with motor.begin() as con:
+        upsert(con, tablas.eventos_retraso, [
+            # Quieto 2 h en su posición de ahora con el retraso subiendo al ritmo del reloj (como el 15255).
+            evento(quieto, "aparece", 120, retraso_min=0),
+            evento(quieto, "cambio_retraso", 10, retraso_anterior_min=0, retraso_min=110),
+            # Desaparece con 5 min y vuelve con 200 (como el 28470).
+            evento(vuelve, "desaparece", 100, retraso_anterior_min=5, motivo="sin_senal"),
+            evento(vuelve, "aparece", 30, retraso_min=200),
+        ])
+    memoria = recuperar_memoria(motor)
+    assert memoria.quietos[quieto.id].congelado
+    assert memoria.reapariciones_dudosas == {vuelve.id}
 
 
 def test_la_vuelta_abre_alertas_de_retraso_y_la_siguiente_las_actualiza(motor):

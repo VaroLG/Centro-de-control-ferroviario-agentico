@@ -22,8 +22,10 @@ CAPA_TRENES = "trenes"
 CAPA_SELECCIONADO = "seleccionado"
 CAPA_INCIDENCIAS = "incidencias"
 
-_COLOR_ANILLO = [0, 0, 0, 255]  # negro: destaca sobre verde, ámbar, rojo y gris
-_COLOR_INCIDENCIA = [120, 40, 160, 255]  # morado: no se confunde con la escala de retraso
+# Blanco: el tema de la UI es oscuro (lanzador.py) y Streamlit pinta entonces el mapa base oscuro; un anillo
+# negro (el color hasta la fase 11) no se veía.
+_COLOR_ANILLO = [255, 255, 255, 255]
+_COLOR_INCIDENCIA = [190, 90, 255, 255]  # morado claro: no se confunde con la escala de retraso y se ve en el mapa oscuro
 
 
 def construir_deck(

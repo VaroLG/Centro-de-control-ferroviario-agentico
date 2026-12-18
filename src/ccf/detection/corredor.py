@@ -3,7 +3,7 @@
 Decisiones (2026-12-03):
 - Corredor = línea dentro de su núcleo (Cercanías) o trayecto entre dos estaciones consecutivas, en los
   dos sentidos (LD). Se quiso la línea oficial del Catálogo RFIG, pero el WFS de ADIF no es accesible.
-- "Retrasado" = supera el aviso de su segmento (umbrales configurables desde la UI).
+- "Retrasado" = supera el aviso de su segmento (umbrales configurables: UmbralesAlerta).
 - Alerta con MIN_TRENES retrasados a la vez (LD 2, Cercanías 3); aviso, y grave con el doble.
 - Se vuelve a detectar en cada vuelta mientras se cumpla; si no, la gracia del ciclo de vida la cierra.
 """

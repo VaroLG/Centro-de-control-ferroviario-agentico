@@ -16,7 +16,7 @@ from __future__ import annotations
 import logging
 import re
 from collections.abc import Callable
-from datetime import datetime, timedelta
+from datetime import UTC, datetime, timedelta
 from typing import Annotated, Any
 
 from langchain_core.tools import BaseTool, StructuredTool
@@ -209,9 +209,11 @@ _CATALOGO: dict[str, tuple[type[ModeloDominio], str]] = {
     ),
     "trenes_entre": (
         ArgsTrenesEntre,
-        "Trenes que circulan AHORA con salida en `origen` y destino final en `destino` (ciudad = todas sus "
-        "estaciones; estación = solo esa). No es el horario: los que aún no han salido no aparecen, ni los que solo "
-        "paran en `destino` y siguen más allá.",
+        "Trenes que circulan AHORA de `origen` a `destino` (destino final; ciudad = todas sus estaciones; estación = "
+        "solo esa): los que salieron de `origen` y los que ya pasaron por `origen` camino de `destino`, del que salió "
+        "más tarde al que antes, con `salida_estimada` de `origen`. Úsala también para '¿a qué hora salió el último "
+        "tren de A a B?' (el primero). No es el horario: los que aún no han pasado por `origen` o ya llegaron no "
+        "aparecen, ni los que solo paran en `destino` y siguen más allá.",
     ),
 }
 NOMBRES: tuple[str, ...] = tuple(_CATALOGO)
@@ -273,6 +275,10 @@ NOTA_HORAS = (
 
 def _recortar(texto: str) -> str:
     return texto if len(texto) <= MAX_TEXTO_INCIDENCIA else texto[: MAX_TEXTO_INCIDENCIA - 1] + "…"
+
+
+# Clave de orden para "sin hora conocida": antes que cualquier hora real (con zona, como las de la API).
+_SIN_HORA = datetime.min.replace(tzinfo=UTC)
 
 
 def _resultado(herramienta: str, datos: list[dict[str, Any]], total: int, **extra: Any) -> ResultadoHerramienta:
@@ -584,28 +590,55 @@ class Herramientas:
 
     def trenes_entre(self, args: ArgsTrenesEntre) -> ResultadoHerramienta:
         # T4 (2026-12-11): "¿qué trenes van de Madrid a Barcelona?" no tenía herramienta. Decidido por Álvaro: solo
-        # origen y destino FINAL del tren (no los que pasan), y una ciudad cuenta con todas sus estaciones.
+        # destino FINAL del tren (no los que paran y siguen), y una ciudad cuenta con todas sus estaciones.
         codigos = {}
         for lado, texto in (("origen", args.origen), ("destino", args.destino)):
             codigos[lado] = self._codigos_de(texto)
             if not codigos[lado]:
                 return _error("trenes_entre", f"No hay ninguna ciudad ni estación que se llame {texto!r}.")
         # shortcut: filtra en la herramienta los ~500 trenes de /trenes; si crecen mucho, filtro origen/destino en la API.
-        trenes = [
-            t for t in self.cliente.trenes()
+        # Diccionario por id: un tren puede salir de A y además haber pasado por otra estación de A (no se repite).
+        trenes = {
+            t.id: t for t in self.cliente.trenes()
             if t.origen_codigo in codigos["origen"] and t.destino_codigo in codigos["destino"]
-        ]
-        # "¿A qué hora sale el próximo tren de A a B?": la salida del horario está en el recorrido (solo LD).
-        datos = [_tren(t) | self._salida_prevista(t) for t in trenes[:MAX_ELEMENTOS]]
-        resultado = self._con_lo_mas_reciente("trenes_entre", datos, len(trenes), trenes)
+        }
+        # T4b (2026-12-18, decidido por Álvaro): "¿a qué hora salió el último tren de Zaragoza a Madrid?" fallaba
+        # porque casi todos son AVE Barcelona → Madrid que solo PARAN en Zaragoza, y el origen de T4 los dejaba fuera.
+        # Se añaden los que ya pasaron por una estación de `origen` y van a `destino`, con su hora de paso (la misma
+        # que `ya_pasaron` de estado_estacion). Se ordena aquí, en código: no se deja al modelo filtrar una lista.
+        salidas: dict[str, datetime] = {}
+        for codigo in sorted(codigos["origen"]):
+            for paso in self.cliente.pasados(codigo):
+                if paso.tren.destino_codigo not in codigos["destino"]:
+                    continue
+                trenes.setdefault(paso.tren.id, paso.tren)
+                # Con dos estaciones de la ciudad (Chamartín y luego Atocha), sale de la ciudad en la ÚLTIMA: la más tardía.
+                if paso.hora_paso is not None:
+                    salidas[paso.tren.id] = max(paso.hora_paso, salidas.get(paso.tren.id, paso.hora_paso))
+
+        # Del que salió más tarde al que antes; sin hora conocida, al final. `reverse=True` mantiene estable el orden
+        # de los empates, así que los que no tienen hora conservan el de la API.
+        ordenados = sorted(trenes.values(), key=lambda t: salidas.get(t.id, _SIN_HORA), reverse=True)
+        datos = [self._fila_trayecto(t, salidas.get(t.id), codigos["origen"]) for t in ordenados[:MAX_ELEMENTOS]]
+        resultado = self._con_lo_mas_reciente("trenes_entre", datos, len(ordenados), ordenados)
         nota = (
-            f"Trenes que circulan ahora con salida en {args.origen} y destino final en {args.destino}: no es el "
-            "horario del día (los que aún no han salido no salen) ni cuenta los que paran allí pero siguen más allá"
+            f"Trenes que circulan ahora de {args.origen} a {args.destino} (destino final): los que salieron de "
+            f"{args.origen} y los que ya pasaron por allí camino de {args.destino}, del que salió más tarde al que "
+            "antes. `salida_estimada` = hora aproximada a la que salió (prevista + retraso actual); vacía si el tren no "
+            "tiene recorrido. Para '¿cuál salió el último?', el primero. No es el horario del día (los que aún no han "
+            "salido o ya llegaron no salen) ni cuenta los que paran allí pero siguen más allá"
         )
-        if no_fiables := sum(t.obsoleto for t in trenes):
+        if no_fiables := sum(t.obsoleto for t in ordenados):
             nota += f". {no_fiables} con dato no fiable (posición congelada o sin actualizar)"
         resultado.nota = nota + "."
         return resultado
+
+    def _fila_trayecto(self, tren: TrenSalida, salida: datetime | None, origen: set[str]) -> dict[str, Any]:
+        """Un tren de trenes_entre: lo compacto, su `salida_estimada` del origen si se sabe y, SOLO si el tren
+        empieza allí, su `salida_prevista` del horario. A uno que viene de Barcelona, la prevista de su origen
+        (Barcelona) se leería como la de Zaragoza: es justo el error de "hora leída como del horario" (2026-12-11)."""
+        fila = _tren(tren) | (self._salida_prevista(tren) if tren.origen_codigo in origen else {})
+        return fila | ({"salida_estimada": salida} if salida is not None else {})
 
     def _salida_prevista(self, tren: TrenSalida) -> dict[str, Any]:
         """{"salida_prevista": hora del horario en su origen} si el tren tiene recorrido; si no, {}."""

@@ -195,3 +195,13 @@ def conversaciones_ruta() -> str:
 def conversaciones_retencion_dias() -> int:
     """Días que se guarda una conversación sin uso antes de que la limpieza la borre."""
     return int(os.environ.get("CONVERSACIONES_RETENCION_DIAS") or 7)
+
+
+# --- Agentes: trazas en Langfuse (fase 11, opcional) ---------------------------------------------------------
+def trazas_langfuse() -> bool:
+    """True si están las DOS claves de Langfuse: solo entonces se envían trazas del agente (apagado por defecto).
+
+    La URL (LANGFUSE_BASE_URL) y las claves las lee la propia librería de Langfuse del entorno; aquí solo se decide
+    si se activa. Así la CI, los tests y un clon limpio del repo funcionan igual sin cuenta de Langfuse.
+    """
+    return bool(os.environ.get("LANGFUSE_PUBLIC_KEY") and os.environ.get("LANGFUSE_SECRET_KEY"))

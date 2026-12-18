@@ -6,7 +6,7 @@ import pytest
 from sqlalchemy import func, select
 
 from ccf.detection.modelos import UMBRALES_POR_DEFECTO, ReferenciaRetraso, UmbralesAlerta
-from ccf.processing.eventos import calcular_cambios
+from ccf.processing.eventos import calcular_cambios, dudosos_desde_eventos
 from ccf.processing.modelos import (
     Cancelacion,
     EstacionAfectada,
@@ -20,11 +20,13 @@ from ccf.storage.repositorio import (
     guardar_umbrales,
     leer_alertas_activas,
     leer_cancelaciones,
+    leer_eventos_de_trenes,
     leer_incidencias_activas,
     leer_referencias,
     leer_trenes,
     leer_umbrales,
     reemplazar_referencia,
+    retraso_al_desaparecer,
     upsert,
 )
 
@@ -228,3 +230,23 @@ def test_leer_alertas_activas_por_tipo_y_clave(motor):
         upsert(con, tablas.alertas, [abierta, cerrada])
         leidas = leer_alertas_activas(con)
     assert leidas == {("retraso", "ld-1-2026-12-02"): abierta}  # la cerrada no se lee; vuelve igual
+
+
+@pytest.mark.parametrize("retraso_al_volver, dudoso", [(332, True), (20, False)])
+def test_reaparicion_dudosa_de_punta_a_punta(motor, retraso_al_volver, dudoso):
+    """Fase 11: aparece con 11 min, desaparece y vuelve horas después. Con +321 min (el 28470 del 18-dic) queda marcado
+    no fiable, y la marca se puede recuperar del histórico al reiniciar; con +9 min es una vuelta normal."""
+    sondeo(motor, [tren(T0, retraso_min=11)], T0)
+    sondeo(motor, [], T0 + timedelta(minutes=6), viajes_renfe={"ld": set()})  # desaparece con 11 min
+    vuelta = T0 + timedelta(hours=5)
+    de_nuevo = tren(vuelta, retraso_min=retraso_al_volver)
+    with motor.begin() as con:
+        assert retraso_al_desaparecer(con, [de_nuevo.id, "ld-1-2026-12-02"]) == {de_nuevo.id: 11}
+        plan = calcular_cambios(
+            leer_trenes(con), [de_nuevo], ahora=vuelta, retraso_al_irse=retraso_al_desaparecer(con, [de_nuevo.id])
+        )
+        aplicar_plan(con, plan)
+    with motor.connect() as con:
+        assert leer_trenes(con)[de_nuevo.id].obsoleto is dudoso
+        assert (de_nuevo.id in dudosos_desde_eventos(leer_eventos_de_trenes(con, [de_nuevo.id]))) is dudoso
+        assert retraso_al_desaparecer(con, []) == {} and leer_eventos_de_trenes(con, []) == []

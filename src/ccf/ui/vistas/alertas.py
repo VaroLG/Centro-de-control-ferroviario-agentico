@@ -43,6 +43,28 @@ _ETIQUETAS: dict[str, str] = {
 }
 
 
+# Etiquetas para la tabla (fase 11): antes salían los valores internos de la API ("perdida_seguimiento", "ld").
+_TIPOS: dict[str, str] = {
+    "retraso": "Retraso", "corredor": "Corredor", "incidencia": "Incidencia",
+    "perdida_seguimiento": "Pérdida de seguimiento", "fallo_fuente": "Fallo de fuente",
+    "salto_posicion": "Salto de posición",
+}
+# El círculo de color se ve antes que la palabra: una grave salta a la vista entre muchos avisos.
+_SEVERIDADES: dict[str, str] = {"grave": "🔴 Grave", "aviso": "🟠 Aviso", "info": "🔵 Info"}
+_SEGMENTOS: dict[str | None, str] = {"ld": "LD/MD", "cercanias": "Cercanías", None: "Ambas"}
+# Orden de la tabla: primero las graves. Un número por severidad para poder ordenar con `sorted`.
+_RANGO_SEVERIDAD: dict[str, int] = {"grave": 0, "aviso": 1, "info": 2}
+
+
+def ordenar_alertas(alertas: Sequence[AlertaSalida]) -> list[AlertaSalida]:
+    """Graves primero, luego avisos, luego info (función pura).
+
+    `sorted` es ESTABLE: dentro de cada severidad conserva el orden en que llegaron de la API (las más
+    recientes primero), así que no hace falta ordenar también por fecha.
+    """
+    return sorted(alertas, key=lambda a: _RANGO_SEVERIDAD.get(a.severidad, len(_RANGO_SEVERIDAD)))
+
+
 def filtrar_alertas(alertas: Sequence[AlertaSalida], mostrar_info: bool) -> list[AlertaSalida]:
     """Quita las alertas de severidad "info" salvo que el operador pida verlas (función pura)."""
     return [a for a in alertas if mostrar_info or a.severidad != "info"]
@@ -138,7 +160,8 @@ def _dibujar_detalle(alerta: AlertaSalida) -> None:
     """Severidad, fechas y evidencia de la alerta elegida, y el botón para ir a su tren."""
     st.markdown(f"#### {alerta.titulo}")
     st.markdown(
-        f"Severidad: **{alerta.severidad}** (máxima: **{alerta.severidad_max}**) · "
+        f"Severidad: **{_SEVERIDADES.get(alerta.severidad, alerta.severidad)}** "
+        f"(máxima: **{_SEVERIDADES.get(alerta.severidad_max, alerta.severidad_max)}**) · "
         f"desde **{fecha_hora_local(alerta.primera_vez)}** · última vez **{fecha_hora_local(alerta.ultima_vez)}**"
     )
     st.markdown("**Por qué saltó**")
@@ -150,10 +173,11 @@ def _tabla(alertas: Sequence[AlertaSalida]) -> None:
     ids = [a.id for a in alertas]
     tabla = pd.DataFrame(
         {
-            "Tipo": [a.tipo for a in alertas],
-            "Severidad": [a.severidad for a in alertas],
+            # `.get(x, x)`: un valor nuevo que no tenga etiqueta sale tal cual, en vez de romper la tabla.
+            "Severidad": [_SEVERIDADES.get(a.severidad, a.severidad) for a in alertas],
+            "Tipo": [_TIPOS.get(a.tipo, a.tipo) for a in alertas],
             "Título": [a.titulo for a in alertas],
-            "Segmento": [a.segmento or "ambas" for a in alertas],
+            "Red": [_SEGMENTOS.get(a.segmento, a.segmento) for a in alertas],
             "Desde": [fecha_hora_local(a.primera_vez) for a in alertas],
         }
     )
@@ -187,7 +211,7 @@ def mostrar_alertas(cliente: ClienteAPI, mostrar_info: bool) -> None:
     if pagina.total > pagina.limit:
         st.warning(f"Hay {pagina.total} alertas activas y solo se muestran las {pagina.limit} primeras.")
 
-    alertas = filtrar_alertas(pagina.items, mostrar_info)
+    alertas = ordenar_alertas(filtrar_alertas(pagina.items, mostrar_info))
     if not alertas:
         st.caption("No hay alertas activas.")
     else:

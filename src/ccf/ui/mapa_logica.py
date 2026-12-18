@@ -7,6 +7,7 @@ Así se pueden probar con tests normales; la página de Streamlit solo tiene que
 
 import math
 import unicodedata
+from collections import Counter
 from collections.abc import Sequence
 from typing import NamedTuple
 
@@ -51,6 +52,29 @@ def color_retraso(retraso_min: int | None, obsoleto: bool, umbral: UmbralesSalid
     if retraso_min >= umbral.aviso_min:
         return COLOR_AMBAR
     return COLOR_VERDE
+
+
+class Resumen(NamedTuple):
+    """Cuántos trenes hay de cada color del mapa: la fila de indicadores de la pestaña (fase 11)."""
+
+    total: int
+    en_hora: int  # verde: retraso por debajo del umbral de aviso (los adelantos también)
+    aviso: int  # ámbar
+    grave: int  # rojo
+    sin_dato: int  # gris: sin retraso conocido o dato obsoleto
+
+    @property
+    def puntualidad(self) -> float | None:
+        """Fracción en hora sobre los trenes CON dato (los grises no cuentan); None si no hay ninguno."""
+        con_dato = self.total - self.sin_dato
+        return self.en_hora / con_dato if con_dato else None
+
+
+def resumir(trenes: Sequence[TrenSalida], umbral: UmbralesSalida) -> Resumen:
+    """Cuenta los trenes por color usando `color_retraso`: así los números de arriba y los puntos del mapa
+    no pueden contradecirse (si cambia la regla de color, cambian los dos a la vez)."""
+    cuenta = Counter(color_retraso(t.retraso_min, t.obsoleto, umbral) for t in trenes)
+    return Resumen(len(trenes), cuenta[COLOR_VERDE], cuenta[COLOR_AMBAR], cuenta[COLOR_ROJO], cuenta[COLOR_GRIS])
 
 
 def encuadre(trenes: Sequence[TrenSalida]) -> Vista:

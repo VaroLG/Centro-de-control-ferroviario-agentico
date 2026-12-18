@@ -159,8 +159,11 @@ def test_todos_los_generadores_amplios_funcionan_con_la_base_de_ejemplo(script, 
 
 
 def test_llegada_y_entre_ciudades_salen_de_los_datos(script, cliente):
-    p = generar(script, cliente, "entre_ciudades")  # el 00605 va de Madrid a Pamplona
-    assert p["pregunta"] == "¿Qué trenes van de Madrid a Pamplona?" and p["esperado"]["codigo"] == "00605"
+    # Dos trayectos en la base de ejemplo (el 00402 tiene destino desde la T4b, 2026-12-18): sale uno al azar.
+    p = generar(script, cliente, "entre_ciudades")
+    assert (p["pregunta"], p["esperado"]["codigo"]) in {
+        ("¿Qué trenes van de Madrid a Pamplona?", "00605"), ("¿Qué trenes van de Ávila a Madrid?", "00402"),
+    }
     p = generar(script, cliente, "llegada")
     assert p["esperado"]["codigo"] in {"00400", "00605"} and p["esperado"]["hora_madrid"]
 

@@ -20,6 +20,7 @@ Leyenda de **Hoy**: ✅ lo responde · 🟡 en parte (solo LD, solo ahora…) ·
 | detalle_tren | ¿Qué tren es, va rápido, es accesible? | 🟡 | estado_tren (`velocidad_kmh`, `material`, `accesible`) | velocidad ~40 %, material ~25 % | producto, operador, retraso |
 | cancelado | ¿Está cancelado el 622? | 🟡 | estado_tren (`cancelacion_renfe`, `GET /cancelaciones`) | en LD la fecha de Renfe no es la del tren: si circula, "puede ser de otro día o parcial" | si circula ahora o no e incidencias |
 | entre_ciudades | ¿Qué trenes van de Madrid a Barcelona? | 🟡 | trenes_entre | solo origen y destino final; solo los que circulan ahora | los que salen de A o llegan a B (estado_estacion) |
+| ultimo_salido | ¿A qué hora salió el último tren de Zaragoza a Madrid? | 🟡 | trenes_entre (primero, `salida_estimada`; T4b 2026-12-18) | solo los que siguen circulando (los que ya llegaron no están: falta el panel); hora aproximada; solo LD con recorrido | el último que sigue en ruta, dicho como tal |
 | tren_por_hora | El AVE de las 10 a Barcelona | 🟡 | trenes_entre (`salida_prevista`, LD) | solo los que ya circulan; sin horario de los que no han salido | trenes_entre con sus próximas paradas |
 | horario_futuro | ¿Qué trenes hay mañana a Sevilla? | ❌ | — | no hay horario cargado (GTFS) | lo que circula ahora en ese trayecto, dicho como "ahora" |
 

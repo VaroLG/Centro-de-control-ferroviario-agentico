@@ -61,6 +61,7 @@ agentes = [
     "langgraph>=1.3",                   # el grafo del agente: entender → herramientas → validar → responder
     "langchain-openai>=1.8",            # ChatOpenAI con base_url: un solo cliente para NVIDIA, Groq y local (A3)
     "langgraph-checkpoint-sqlite>=3.1", # guarda las conversaciones en data/conversaciones.db (A10)
+    "langfuse>=3.0",                    # trazas del agente, opcionales: solo con LANGFUSE_* en el .env (fase 11)
 ]
 
 [dependency-groups]

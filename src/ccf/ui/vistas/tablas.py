@@ -58,6 +58,7 @@ def tabla_retrasos(trenes: Sequence[TrenSalida], *, clave: str = "tabla_retrasos
     st.dataframe(
         tabla,
         hide_index=True,
+        height=250,  # unas 6 filas (fase 11): la tabla larga empujaba la zona de alertas fuera de la pantalla
         key=clave,
         on_select=_al_elegir,
         selection_mode="single-row",

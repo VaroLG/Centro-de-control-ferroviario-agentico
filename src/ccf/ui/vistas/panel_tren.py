@@ -14,6 +14,7 @@ import streamlit as st
 
 from ccf.api.esquemas import AlertaSalida, ObservacionSalida, TrenDetalle
 from ccf.cliente_api import APINoDisponible, ClienteAPI, ErrorAPI
+from ccf.processing.modelos import Segmento
 from ccf.ui.estado import CLAVE_TREN, quitar_tren
 
 # La API devuelve datetimes en UTC; a quien mira el panel hay que enseñarle la hora de Madrid. `ZoneInfo`
@@ -78,7 +79,11 @@ def _dibujar_detalle(tren: TrenDetalle) -> None:
         f"Próxima estación: **{tren.proxima_estacion_nombre or SIN_DATO}** "
         f"(llegada {hora_local(tren.proxima_llegada)})"
     )
-    st.markdown(f"Retraso: **{_minutos(tren.retraso_min)}** · proyectado: **{_minutos(tren.retraso_proyectado_min)}**")
+    # Las dos cifras que más mira el operador, en grande (fase 11). Dos columnas y no tres: el panel es estrecho
+    # (un cuarto de la página) y con tres los números se cortaban; la velocidad sigue como texto.
+    actual, proyectado = st.columns(2)
+    actual.metric("Retraso", _minutos(tren.retraso_min))
+    proyectado.metric("Proyectado", _minutos(tren.retraso_proyectado_min))
     velocidad = SIN_DATO if tren.velocidad_kmh is None else f"{tren.velocidad_kmh} km/h"
     st.markdown(f"Velocidad: **{velocidad}**")
     st.markdown(f"Dato de posición: **{antiguedad_texto(tren.ts_posicion)}**, posición {_tipo_de_posicion(tren)}")
@@ -104,14 +109,18 @@ def _dibujar_alertas(tren_id: str, alertas: Sequence[AlertaSalida] | None) -> No
         st.markdown(f"- **{alerta.severidad}** · {alerta.titulo}")
 
 
-def mostrar_panel_tren(cliente: ClienteAPI, alertas: Sequence[AlertaSalida] | None) -> None:
+def mostrar_panel_tren(cliente: ClienteAPI, alertas: Sequence[AlertaSalida] | None, segmento: Segmento) -> None:
     """Dibuja el panel del tren de `st.session_state[CLAVE_TREN]` (o la ayuda si no hay ninguno).
 
     `alertas`: las alertas activas ya pedidas por la pestaña (se filtran aquí por tren), o None si esa
-    petición falló. Nunca lanza: un fallo de la API se cuenta en pantalla y el resto de la página sigue.
+    petición falló. `segmento`: el de la pestaña que dibuja el panel. Nunca lanza: un fallo de la API se
+    cuenta en pantalla y el resto de la página sigue.
     """
     tren_id = st.session_state.get(CLAVE_TREN)
-    if tren_id is None:
+    # El tren elegido es UNO para toda la página, pero cada pestaña tiene su panel. Si el tren es de la otra
+    # red (se eligió en LD y ahora se mira Cercanías), aquí no se enseña: la selección NO se borra, así que al
+    # volver a su pestaña reaparece. Los ids empiezan por el segmento ('ld-…', 'cercanias-…').
+    if tren_id is None or not tren_id.startswith(f"{segmento}-"):
         st.caption("Haz clic en un tren del mapa para ver su detalle.")
         return
 

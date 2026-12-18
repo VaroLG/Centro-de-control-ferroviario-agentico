@@ -20,7 +20,6 @@ CLAVE_SELECTOR_NUCLEO = "_selector_nucleo"  # key del selectbox; es un espejo de
 CLAVE_VISTA_MAPA = "_vista_mapa"  # (clave del mapa, Vista) con el encuadre ya calculado (ver pestana.py)
 CLAVE_TREN = "tren_id"
 CLAVE_ALERTA = "alerta_id"
-CLAVE_API = "clave_api"  # la clave de la API vive solo aquí, en memoria (D20)
 CLAVE_CONVERSACION = "conversacion_id"  # id de la conversación del chat (también va en la URL: ?conversacion=)
 CLAVE_TURNOS = "turnos_chat"  # turnos ya pintados (list[TurnoSalida]): se cargan una vez y crecen con cada respuesta
 
@@ -38,7 +37,6 @@ def inicializar(estado: MutableMapping[str, Any]) -> None:
     estado.setdefault(CLAVE_NUCLEO, None)
     estado.setdefault(CLAVE_TREN, None)
     estado.setdefault(CLAVE_ALERTA, None)
-    estado.setdefault(CLAVE_API, None)
 
 
 def pestana_de(tren_id: str) -> str:

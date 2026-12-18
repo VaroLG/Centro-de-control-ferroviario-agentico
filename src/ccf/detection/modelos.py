@@ -14,7 +14,7 @@ Decisiones (2026-12-02, plan_fases.md §3):
 Tipos de alerta: retraso, corredor, incidencia, pérdida de seguimiento, fallo de fuente y salto de posición.
 
 Aquí viven también los datos de CONFIGURACIÓN de la detección (notebook 03 §2-3):
-- `UmbralesAlerta`: minutos de aviso y grave por segmento, editables desde la UI (tabla `umbrales_alerta`).
+- `UmbralesAlerta`: minutos de aviso y grave por segmento, en el código y editables en caliente por la API (tabla `umbrales_alerta`).
 - `ReferenciaRetraso`: "lo normal" de un tren en una estación, para saber si un retraso es inusual
   (tabla `referencia_retraso`, la rellena `uv run ccf-referencia`).
 """
@@ -52,7 +52,8 @@ class UmbralesAlerta(ModeloDominio):
     """Minutos a partir de los cuales un retraso abre alerta, por segmento (tabla `umbrales_alerta`).
 
     Decisión (notebook 03 §3): los minutos MANDAN (son objetivos); el percentil solo matiza.
-    Los cambia el operador desde la UI; el detector usa los vigentes en cada vuelta.
+    Valen los de UMBRALES_POR_DEFECTO salvo que alguien los cambie con `PUT /umbrales` (con clave): esos se
+    guardan en la tabla y mandan sobre los del código. El detector usa los vigentes en cada vuelta.
     """
 
     segmento: Segmento
@@ -69,6 +70,7 @@ class UmbralesAlerta(ModeloDominio):
 
 # Valores por defecto (notebook 03 §3, foto en hora punta): LD ~10 alertas activas a la vez (6 % de los
 # trenes); Cercanías ~41 (14 %). Se usan mientras la tabla no tenga fila para ese segmento.
+# PARA CAMBIARLOS DE FORMA PERMANENTE, aquí (y reconstruir/reiniciar el sondeo y la API). La UI solo los enseña.
 UMBRALES_POR_DEFECTO: dict[str, UmbralesAlerta] = {
     "ld": UmbralesAlerta(segmento="ld", aviso_min=30, grave_min=60),
     "cercanias": UmbralesAlerta(segmento="cercanias", aviso_min=15, grave_min=30),
@@ -182,7 +184,7 @@ class EvidenciaRetraso(EvidenciaBase):
     """Un tren supera el umbral de aviso o grave, o va con un retraso inusual para él.
 
     Guarda los UMBRALES con que se evaluó: si el operador los cambia después, la alerta sigue
-    explicando por qué saltó (decisión de la fase 3: umbrales configurables desde la UI).
+    explicando por qué saltó (decisión de la fase 3: umbrales configurables).
     """
 
     tipo: Literal["retraso"] = "retraso"

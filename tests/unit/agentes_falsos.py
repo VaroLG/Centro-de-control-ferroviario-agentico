@@ -93,7 +93,8 @@ def _poblar(motor) -> None:
         tren("00400", retraso_min=4, retraso_registrado_min=4, ultima_estacion_codigo=AVILA,
              proxima_estacion_codigo="11000", proxima_estacion_nombre="Medina del Campo", destino_nombre="Salamanca"),
         tren("00402", retraso_min=0, retraso_registrado_min=0, origen_codigo=AVILA, origen_nombre="Ávila",
-             ultima_estacion_codigo="17000", proxima_estacion_codigo="60000", proxima_estacion_nombre="Madrid-Puerta de Atocha", destino_nombre="Madrid"),
+             ultima_estacion_codigo="17000", proxima_estacion_codigo="60000", proxima_estacion_nombre="Madrid-Puerta de Atocha", destino_nombre="Madrid",
+             destino_codigo="60000"),
         tren("00403", retraso_min=2, retraso_registrado_min=2, proxima_estacion_codigo=AVILA, proxima_estacion_nombre="Ávila",
              destino_nombre="Ávila"),
         # Madrid → Pamplona con 6 paradas, camino de la 2.ª (Guadalajara): 5 por delante, para T3 (2026-12-11).

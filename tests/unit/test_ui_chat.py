@@ -151,5 +151,5 @@ def test_panel_sigue_funcionando():
     at = _app(cliente, conversacion="c1")
     at.switch_page(PAGINA_PANEL).run()  # ida y vuelta: el panel es una página más
     assert not at.exception
-    assert any("Centro de control ferroviario" in str(t.value) for t in at.title)
+    assert any("Centro de control ferroviario" in str(t.value) for t in at.subheader)
     assert _llamadas(cliente, "salud")  # el panel sigue pidiendo sus datos

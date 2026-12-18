@@ -311,6 +311,37 @@ def leer_eventos(con: Connection, tren_id: str, desde: datetime | None = None) -
     return [de_fila(EventoRetraso, f) for f in con.execute(consulta)]
 
 
+def retraso_al_desaparecer(con: Connection, tren_ids: Iterable[str]) -> dict[str, int | None]:
+    """{id: retraso de su ÚLTIMO `desaparece`} de los trenes dados que ya han desaparecido alguna vez.
+
+    Lo usa el sondeo con los trenes que vuelven a aparecer, para ver si vuelven con un salto de retraso imposible
+    (eventos.reaparicion_dudosa). Los ids llevan la fecha del tren, así que solo cuenta lo de ese día.
+    """
+    ids = list(tren_ids)
+    if not ids:
+        return {}
+    c = tablas.eventos_retraso.c
+    consulta = (
+        select(c.tren_id, c.retraso_anterior_min)
+        .where(c.tipo == "desaparece", c.tren_id.in_(ids))
+        .order_by(c.ts, c.id)
+    )
+    # En orden de hora: si un tren desapareció varias veces, el diccionario se queda con la última.
+    return dict(con.execute(consulta).all())
+
+
+def leer_eventos_de_trenes(con: Connection, tren_ids: Iterable[str]) -> list[EventoRetraso]:
+    """El historial de varios trenes, en orden de hora. Lo usa el sondeo al arrancar para recuperar lo que su memoria
+    perdió al reiniciarse: reapariciones dudosas (eventos.dudosos_desde_eventos) y quietudes
+    (normalizacion.quietud_desde_eventos). Son los trenes en circulación: unas pocas decenas de eventos cada uno."""
+    ids = list(tren_ids)
+    if not ids:
+        return []
+    c = tablas.eventos_retraso.c
+    consulta = select(tablas.eventos_retraso).where(c.tren_id.in_(ids)).order_by(c.ts, c.id)
+    return [de_fila(EventoRetraso, f) for f in con.execute(consulta)]
+
+
 def _sin_tildes(texto: str) -> str:
     """'Zaragoza-Delicias' -> 'zaragoza-delicias'; 'Ávila' -> 'avila'.
 

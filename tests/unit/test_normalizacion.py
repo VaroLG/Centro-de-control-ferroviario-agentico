@@ -16,7 +16,7 @@ from ccf.ingestion.modelos_fuente import (
     ParadasTrenRadar,
     TrenesTrenalia,
 )
-from ccf.processing.modelos import Estacion, copiar_validado
+from ccf.processing.modelos import Estacion, EventoRetraso, copiar_validado
 from ccf.processing.normalizacion import (
     UMBRAL_CONGELADO,
     cancelaciones_desde_feed,
@@ -30,7 +30,9 @@ from ccf.processing.normalizacion import (
     observacion_desde_radar,
     observacion_desde_trenalia,
     parece_congelado,
+    quietud_desde_eventos,
     recorrido_desde_paradas,
+    seguir_congelado,
     seguir_quietud,
     sin_vaiven,
     tren_desde_radar,
@@ -259,6 +261,45 @@ def test_congelado_misma_posicion_20_min_con_retraso_al_ritmo_del_reloj():
 
     movido = seguir_quietud(q, 41.78, 2.67, 30, AHORA + timedelta(minutes=25))  # se movió: vuelve a contar
     assert movido.desde == AHORA + timedelta(minutes=25) and movido.retraso_desde == 30
+
+
+def test_congelado_se_mantiene_mientras_no_se_mueva():
+    """Fase 11 (15255, 18-dic): 6 h en la misma posición, pero su retraso dejó de subir a las 14:42 y la regla, que se
+    recalculaba en cada vuelta, lo dio por bueno con 295 min. Marcado una vez, sigue marcado hasta que se mueva."""
+    q = seguir_congelado(seguir_quietud(None, 41.77, 2.67, 2, AHORA), 22, AHORA + timedelta(minutes=20))
+    assert q.congelado
+    q = seguir_congelado(seguir_quietud(q, 41.77, 2.67, 22, AHORA + timedelta(hours=3)), 22, AHORA + timedelta(hours=3))
+    assert q.congelado  # el retraso ya no sube, pero no se ha movido
+    movido = seguir_congelado(seguir_quietud(q, 41.78, 2.67, 22, AHORA + timedelta(hours=4)), 22, AHORA + timedelta(hours=4))
+    assert not movido.congelado  # se movió: la marca se va con la quietud
+
+
+def _ev15255(tipo: str, minuto: int, retraso: int | None, lat: float = 41.772274, **campos) -> EventoRetraso:
+    if tipo == "cambio_retraso":
+        campos.setdefault("retraso_anterior_min", 0)  # el modelo lo exige; aquí no importa su valor
+    return EventoRetraso(tren_id="cercanias-15255-2026-12-02", codigo_tren="15255", segmento="cercanias", tipo=tipo,
+                         ts=AHORA + timedelta(minutes=minuto), retraso_min=retraso, lat=lat, lon=2.6740794, **campos)
+
+
+def test_quietud_desde_eventos_recupera_la_marca_al_reiniciar():
+    # El 15255 real: quieto desde que apareció, retraso de 0 a 294 y luego parado. Al reiniciar, sigue congelado.
+    eventos = [_ev15255("aparece", 0, 0), _ev15255("cambio_retraso", 17, 2), _ev15255("cambio_retraso", 309, 294)]
+    q = quietud_desde_eventos(eventos)
+    assert (q.desde, q.retraso_desde, q.congelado) == (AHORA, 0, True)
+
+
+def test_quietud_desde_eventos_cuenta_desde_la_ultima_vez_que_se_movio():
+    eventos = [_ev15255("aparece", 0, 0, lat=41.70), _ev15255("cambio_retraso", 10, 3), _ev15255("cambio_retraso", 15, 5)]
+    q = quietud_desde_eventos(eventos)
+    assert (q.desde, q.retraso_desde, q.congelado) == (AHORA + timedelta(minutes=10), 3, False)
+
+
+def test_quietud_desde_eventos_empieza_de_nuevo_tras_desaparecer():
+    eventos = [_ev15255("aparece", 0, 0), _ev15255("cambio_retraso", 60, 60),
+               _ev15255("desaparece", 70, None, retraso_anterior_min=60, motivo="sin_senal"), _ev15255("aparece", 90, 61)]
+    q = quietud_desde_eventos(eventos)
+    assert (q.desde, q.congelado) == (AHORA + timedelta(minutes=90), False)
+    assert quietud_desde_eventos([]) is None
 
 
 def test_vaiven_a_la_estacion_anterior_se_ignora_hasta_5_min(cargar_fixture):

@@ -9,7 +9,7 @@ from typing import Any
 
 import streamlit as st
 
-from ccf.api.esquemas import AlertaSalida, TrenSalida
+from ccf.api.esquemas import AlertaSalida, IncidenciaSalida, TrenSalida, UmbralesSalida
 from ccf.cliente_api import APINoDisponible, ClienteAPI, ErrorAPI
 from ccf.processing.modelos import Segmento
 from ccf.ui.conexion import REFRESCO_S
@@ -20,10 +20,11 @@ from ccf.ui.mapa_logica import (
     encuadre,
     filtrar_incidencias_por_nucleo,
     nucleos_con_trenes,
+    resumir,
 )
 from ccf.ui.vistas.barra_lateral import Filtros
 from ccf.ui.vistas.mapa import mostrar_mapa
-from ccf.ui.vistas.panel_tren import mostrar_panel_tren
+from ccf.ui.vistas.panel_tren import SIN_DATO, mostrar_panel_tren
 from ccf.ui.vistas.tablas import tabla_incidencias, tabla_retrasos
 
 
@@ -94,6 +95,47 @@ def _trenes_y_nucleo_elegido(cliente: ClienteAPI, filtros: Filtros) -> tuple[lis
     return cliente.trenes("cercanias", nucleo=nucleo, retraso_min=filtros.retraso_min), nucleo
 
 
+def _indicadores(
+    trenes: Sequence[TrenSalida],
+    incidencias: Sequence[IncidenciaSalida],
+    alertas: Sequence[AlertaSalida] | None,
+    segmento: Segmento,
+    umbral: UmbralesSalida,
+) -> None:
+    """Fila de cifras sobre el mapa: el "estado de la red de un vistazo" (diseño §1; añadido en la fase 11).
+
+    Todo sale de datos que la pestaña ya ha pedido: no hay peticiones nuevas. Las cuentas por color usan la
+    misma regla que los puntos del mapa (`resumir` -> `color_retraso`), así que cifras y mapa cuadran siempre.
+    """
+    resumen = resumir(trenes, umbral)
+    puntualidad = SIN_DATO if resumen.puntualidad is None else f"{round(resumen.puntualidad * 100)} %"
+    # Alertas de ESTA red (las de `segmento=None` afectan a las dos) y sin las informativas.
+    n_alertas = (
+        SIN_DATO if alertas is None
+        else sum(a.severidad != "info" and a.segmento in (segmento, None) for a in alertas)
+    )
+    cifras = [
+        ("Trenes", resumen.total, "En circulación, con los filtros de la barra lateral."),
+        ("En hora", puntualidad, f"Retraso menor de {umbral.aviso_min} min, sobre los trenes con dato."),
+        ("Aviso", resumen.aviso, f"Retraso de {umbral.aviso_min} min o más (puntos ámbar)."),
+        ("Grave", resumen.grave, f"Retraso de {umbral.grave_min} min o más (puntos rojos)."),
+        ("Alertas", n_alertas, "Alertas activas de esta red, sin las informativas."),
+        ("Incidencias", len(incidencias), "Incidencias activas publicadas por Renfe/Adif."),
+    ]
+    # `border=True` dibuja cada cifra como una tarjeta; seis columnas iguales en el ancho de la página.
+    for columna, (etiqueta, valor, ayuda) in zip(st.columns(len(cifras)), cifras, strict=True):
+        columna.metric(etiqueta, valor, help=ayuda, border=True)
+
+
+def _leyenda(umbral: UmbralesSalida) -> None:
+    """Qué significa cada color y símbolo del mapa (los colores de Markdown de Streamlit se parecen a los
+    del mapa; los umbrales son los del segmento, que el operador puede cambiar en la barra lateral)."""
+    st.caption(
+        f":green[●] en hora (< {umbral.aviso_min} min) · :orange[●] aviso (≥ {umbral.aviso_min} min) · "
+        f":red[●] grave (≥ {umbral.grave_min} min) · :gray[●] sin dato · :violet[▲] incidencia · ○ tren elegido"
+    )
+
+
 @st.fragment(run_every=REFRESCO_S)
 def mostrar_pestana(cliente: ClienteAPI, segmento: Segmento, filtros: Filtros) -> None:
     """Pide a la API los datos del segmento y dibuja mapa, tabla de retrasos e incidencias.
@@ -133,6 +175,7 @@ def mostrar_pestana(cliente: ClienteAPI, segmento: Segmento, filtros: Filtros) -
     except (APINoDisponible, ErrorAPI):
         alertas = None
 
+    _indicadores(trenes, incidencias, alertas, segmento, umbral)
     if not trenes:
         st.info("No hay trenes en este momento con los filtros elegidos.")
 
@@ -147,8 +190,9 @@ def mostrar_pestana(cliente: ClienteAPI, segmento: Segmento, filtros: Filtros) -
         clave_mapa = f"mapa-{segmento}-{nucleo or 'todos'}"
         vista = vista_del_mapa(st.session_state, clave_mapa, trenes, nucleo)
         mostrar_mapa(trenes, incidencias, umbral, vista, st.session_state.get(CLAVE_TREN), clave=clave_mapa)
-    with columna_panel:
-        mostrar_panel_tren(cliente, alertas)
+        _leyenda(umbral)
+    with columna_panel, st.container(border=True):  # el borde separa el panel del mapa (fase 11)
+        mostrar_panel_tren(cliente, alertas, segmento)
 
     tab_retrasos, tab_incidencias = st.tabs(["Retrasos", "Incidencias"])
     with tab_retrasos:

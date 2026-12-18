@@ -28,9 +28,11 @@ def _fragmento_salud() -> None:
 # Barra lateral FUERA de cualquier fragmento (D5): escribir en ella no se pierde con el refresco.
 filtros = mostrar_barra_lateral(cliente)
 
-cabecera, indicador = st.columns([3, 1])
+# Cabecera compacta (fase 11): con `st.title` el título y su margen ocupaban un sexto de la pantalla y empujaban
+# el mapa y las alertas hacia abajo. `vertical_alignment` alinea el indicador de salud con el título.
+cabecera, indicador = st.columns([3, 1], vertical_alignment="center")
 with cabecera:
-    st.title("Centro de control ferroviario")
+    st.subheader("Centro de control ferroviario")
 with indicador:
     _fragmento_salud()
 

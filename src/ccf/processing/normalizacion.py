@@ -37,6 +37,7 @@ from ccf.processing.modelos import (
     Cancelacion,
     Estacion,
     EstacionAfectada,
+    EventoRetraso,
     Incidencia,
     ObservacionFuente,
     ParadaRecorrido,
@@ -204,6 +205,9 @@ class Quietud:
     lon: float
     desde: datetime
     retraso_desde: int | None
+    # Ya se le vio congelado en esta quietud (fase 11): la marca dura hasta que se mueva. Sin ella, el 15255 (6 h
+    # quieto, 18-dic) dejó de estar marcado en cuanto la fuente paró de subirle el retraso, y salió con 295 min.
+    congelado: bool = False
 
 
 def seguir_quietud(previa: Quietud | None, lat: float, lon: float, retraso_min: int | None, ahora: datetime) -> Quietud:
@@ -223,6 +227,37 @@ def congelado_por_posicion(
     if minutos < umbral.total_seconds() / 60 or retraso_min is None or quietud.retraso_desde is None:
         return False
     return retraso_min - quietud.retraso_desde >= ritmo * minutos
+
+
+def seguir_congelado(quietud: Quietud, retraso_min: int | None, ahora: datetime) -> Quietud:
+    """La quietud con su marca al día: congelado si ya lo estaba (no se ha movido desde entonces) o si lo está ahora."""
+    if quietud.congelado or not congelado_por_posicion(quietud, retraso_min, ahora):
+        return quietud
+    return replace(quietud, congelado=True)
+
+
+def quietud_desde_eventos(eventos: Sequence[EventoRetraso]) -> Quietud | None:
+    """Reconstruye la quietud de UN tren desde su historial, para no perderla al reiniciar el sondeo (fase 11).
+
+    `eventos`: los del tren, en orden de hora. La quietud empieza en el primer evento del último tramo sin moverse
+    (un `desaparece` corta el tramo: al volver, el bucle también empieza a contar de cero). Es una estimación por
+    lo bajo: entre dos eventos no se sabe dónde estuvo, así que puede llevar quieto algo más. Y está congelado si en
+    algún evento del tramo se cumplía ya congelado_por_posicion.
+    """
+    tramo: list[EventoRetraso] = []
+    for evento in reversed(eventos):
+        if evento.tipo == "desaparece" or evento.lat is None or evento.lon is None:
+            break
+        if tramo and (evento.lat, evento.lon) != (tramo[0].lat, tramo[0].lon):
+            break
+        tramo.insert(0, evento)
+    if not tramo:
+        return None
+    inicio = tramo[0]
+    quietud = Quietud(inicio.lat, inicio.lon, inicio.ts, inicio.retraso_min)
+    for evento in tramo:
+        quietud = seguir_congelado(quietud, evento.retraso_min, evento.ts)
+    return quietud
 
 
 UMBRAL_VAIVEN = timedelta(minutes=5)

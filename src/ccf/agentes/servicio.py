@@ -8,6 +8,7 @@ Añade al grafo lo que el grafo no hace por sí mismo:
 - Un fallo (el LLM no responde tras sus reintentos, o lanza) → mensaje fijo, guardado en la conversación.
 - Las medidas para /metrics (tiempo por nodo, llamadas al LLM): las devuelve y las registra la ruta, así este
   paquete no sabe nada de Prometheus.
+- Las trazas en Langfuse (fase 11, opcional): si hay claves, cada consulta se envía como una traza con sus pasos.
 """
 
 from __future__ import annotations
@@ -42,6 +43,7 @@ log = logging.getLogger(__name__)
 # del Ultra activado (se decidió mantenerlo) planificar y redactar gastan ~35 s cada uno: una consulta de estación
 # acabó a los 90,5 s (2026-12-09). El cliente de la UI espera algo más (cliente_api.TIMEOUT_CONSULTA_S).
 TIEMPO_MAXIMO_S = 180.0
+NOMBRE_TRAZA = "consulta_agente"  # cómo se llama cada traza en Langfuse
 HILOS = 4  # consultas a la vez. Sobra para un usuario en local y pone tope a las que siguen tras agotar el tiempo
 
 
@@ -81,8 +83,10 @@ class ServicioAgente:
         proveedor: str,
         modelo: str,
         tiempo_maximo_s: float = TIEMPO_MAXIMO_S,
+        trazas: BaseCallbackHandler | None = None,
     ) -> None:
         self.grafo = grafo
+        self.trazas = trazas  # handler de Langfuse, o None si las trazas están apagadas
         self.checkpointer = checkpointer
         self.proveedor = proveedor  # para las respuestas fijas, que no pasan por el nodo final del grafo
         self.modelo = modelo
@@ -97,7 +101,15 @@ class ServicioAgente:
     def consultar(self, pregunta: str, conversacion_id: str | None = None) -> Consulta:
         conversacion_id = conversacion_id or uuid4().hex
         contador = _ContadorLLM()
-        configuracion = {"configurable": {"thread_id": conversacion_id}, "callbacks": [contador]}
+        configuracion: dict[str, Any] = {"configurable": {"thread_id": conversacion_id}, "callbacks": [contador]}
+        if self.trazas is not None:
+            # Un callback más, igual que el contador: LangGraph lo pasa a cada nodo, llamada al LLM y herramienta, y
+            # Langfuse arma con eso el árbol de la traza. `langfuse_session_id` agrupa las trazas de una misma
+            # conversación (en Langfuse, "Sessions"): se ve la charla entera, turno a turno.
+            configuracion["callbacks"].append(self.trazas)
+            configuracion["metadata"] = {"langfuse_session_id": conversacion_id}
+            # Nombre de la traza (buenas prácticas de Langfuse): sin él sale el genérico "LangGraph" y no se filtra bien.
+            configuracion["run_name"] = NOMBRE_TRAZA
         inicio = time.perf_counter()
         with self._cerrojo:
             if conversacion_id in self._en_marcha:
@@ -147,6 +159,15 @@ class ServicioAgente:
     def cerrar(self) -> None:
         """Al parar la API. No espera a las consultas que sigan en segundo plano."""
         self._hilos.shutdown(wait=False, cancel_futures=True)
+        if self.trazas is not None:
+            # Langfuse envía las trazas por tandas, en segundo plano: al parar la API se manda lo pendiente, o las
+            # últimas consultas antes de cerrar el contenedor no llegarían. Igual que al crearlo, un fallo no molesta.
+            try:
+                from langfuse import get_client
+
+                get_client().flush()
+            except Exception:
+                log.warning("No se pudieron enviar las últimas trazas a Langfuse al cerrar", exc_info=True)
         conexion = getattr(self.checkpointer, "conn", None)  # el SqliteSaver; el de memoria de los tests no tiene
         if conexion is not None:
             conexion.close()
@@ -169,4 +190,24 @@ def crear_servicio_por_defecto() -> ServicioAgente:
     herramientas = Herramientas(ClienteAPI(), buscar, ahora=ahora)  # ClienteAPI() = CCF_API_URL, la propia API
     grafo = construir_grafo(llm, herramientas, checkpointer, herramientas.glosario, ahora)
     modelo = getattr(llm, "model_name", None) or llm._llm_type  # como en construir_grafo
-    return ServicioAgente(grafo, checkpointer, config.llm_proveedor(), modelo)
+    return ServicioAgente(grafo, checkpointer, config.llm_proveedor(), modelo, trazas=crear_trazas())
+
+
+def crear_trazas() -> BaseCallbackHandler | None:
+    """El handler de Langfuse si hay claves (config.trazas_langfuse); si no, o si falla al crearse, None.
+
+    Las trazas son para MIRAR el agente, no parte de él: un fallo aquí (librería sin instalar, configuración rara)
+    se avisa en el log y el agente sigue funcionando sin trazas. Por lo mismo, se importa aquí dentro: sin claves,
+    langfuse ni se carga.
+    """
+    if not config.trazas_langfuse():
+        return None
+    try:
+        from langfuse.langchain import CallbackHandler
+
+        handler = CallbackHandler()
+    except Exception:
+        log.exception("No se pudieron activar las trazas de Langfuse: el agente sigue sin ellas")
+        return None
+    log.info("Trazas del agente activadas: cada consulta se envía a Langfuse")
+    return handler

@@ -79,7 +79,7 @@ máx. ~10 elementos, el resto resumido como "y N más") para no gastar tokens:
 | `alertas(activas, segmento, nucleo, tipo, severidad_min, desde, hasta)` | Alertas activas o históricas | `GET /alertas` |
 | `incidencias(segmento, nucleo)` | Avisos de Adif/Renfe, con su fuente original | `GET /incidencias` |
 | `historial_tren(codigo, desde)` | Evolución del retraso del tren | `GET /trenes/{id}/eventos` (nueva) |
-| `trenes_entre(origen, destino)` | Trenes que circulan ahora con salida en `origen` y destino final en `destino` (ciudad = todas sus estaciones; estación concreta o alias = solo esa), con su `salida_prevista` del origen (LD con recorrido); `nota`: no es el horario ni cuenta los que siguen más allá (T4, 2026-12-11) | `GET /estaciones?q=` (x2) → `GET /trenes`, filtrado en la herramienta |
+| `trenes_entre(origen, destino)` | Trenes que circulan ahora con destino final en `destino` y que salieron de `origen` o ya pasaron por él (T4b, 2026-12-18), del que salió más tarde al que antes (ciudad = todas sus estaciones; estación concreta o alias = solo esa). `salida_estimada` del origen (prevista + retraso, LD con recorrido) y `salida_prevista` solo si el tren empieza allí; `nota`: no es el horario ni cuenta los que siguen más allá (T4, 2026-12-11) | `GET /estaciones?q=` (x2) → `GET /trenes` + `GET /estaciones/{codigo}/pasados` por estación del origen, filtrado en la herramienta |
 | `buscar_procedimientos(pregunta, operador, solo_vigentes)` | Fragmentos con cita, o rechazo explicado | `buscar()` |
 
 Cambios en la API [C]: filtros `codigo` y `estacion` (próxima estación) en `GET /trenes`; ruta
@@ -175,6 +175,13 @@ La CI lo instala (con `LLM_PROVIDER=falso`). Siempre `uv sync --extra rag --extr
 (respondida / rechazada / error), `ccf_agente_rechazos_total{capa}` (entrada / entender / validacion),
 `ccf_agente_latencia_segundos` (histograma, total y por nodo), `ccf_llm_tokens_total{tipo,modelo}`,
 `ccf_llm_llamadas_total{modelo,resultado}` (incluye 429).
+
+**A14b · Trazas en Langfuse (fase 11, 2026-12-18) [Á].** Opcionales: con `LANGFUSE_PUBLIC_KEY` y `LANGFUSE_SECRET_KEY`
+en el `.env`, `ServicioAgente` añade el `CallbackHandler` de Langfuse a los callbacks del grafo y cada consulta llega a
+Langfuse Cloud (plan Hobby, región UE) como una traza: nodos, prompts, llamadas al LLM y herramientas, agrupadas por
+conversación (`langfuse_session_id`). Sin claves no se carga nada (CI y clon limpio igual). Se eligió frente a LangSmith
+por ser de código abierto y autoalojable (en producción iría en el mismo Docker); el autoalojado no se hace ahora porque
+pide Postgres, ClickHouse, Redis y S3. Prometheus/Grafana siguen para las cifras agregadas; Langfuse, para ver UNA consulta.
 
 **A15 · Evaluación y "hecho" [C].**
 - Tests en la CI (con `falso`, sin red): cada capa de guardrail (patrones, mensajes fijos, validador de citas con

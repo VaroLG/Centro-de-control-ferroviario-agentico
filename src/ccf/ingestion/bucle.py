@@ -65,10 +65,11 @@ from ccf.ingestion.modelos_fuente import ParadasTrenRadar, TrenRadar
 from ccf.observability.logs import configurar_logging
 from ccf.processing.consolidacion import consolidar, emparejar, es_el_mismo_tren, fusionar_segmentos
 from ccf.processing.desaparicion import en_destino, viajes_en_servicio
-from ccf.processing.eventos import calcular_cambios
+from ccf.processing.eventos import calcular_cambios, dudosos_desde_eventos
 from ccf.processing.modelos import (
     Estacion,
     EstadoFuente,
+    EventoRetraso,
     ObservacionFuente,
     ParadaRecorrido,
     Segmento,
@@ -80,15 +81,16 @@ from ccf.processing.normalizacion import (
     Avance,
     Quietud,
     cancelaciones_desde_feed,
-    congelado_por_posicion,
     dia_en_madrid,
     estacion_desde_radar,
     fecha_salida_desde_paradas,
     incidencias_desde_trenalia,
     observacion_desde_radar,
     observacion_desde_trenalia,
+    quietud_desde_eventos,
     recorrido_desde_paradas,
     segmento_radar,
+    seguir_congelado,
     seguir_quietud,
     sin_vaiven,
     tren_desde_radar,
@@ -102,10 +104,12 @@ from ccf.storage.repositorio import (
     de_fila,
     leer_alertas_activas,
     leer_cancelaciones,
+    leer_eventos_de_trenes,
     leer_incidencias_activas,
     leer_referencias,
     leer_trenes,
     leer_umbrales,
+    retraso_al_desaparecer,
     upsert,
 )
 
@@ -175,6 +179,9 @@ class Memoria:
     estaciones: list[Estacion] = field(default_factory=list)
     # Referencia de retrasos LD (se carga al arrancar: tras `ccf-referencia`, reiniciar el sondeo).
     referencias: Referencias = field(default_factory=lambda: Referencias([]))
+    # Trenes con una reaparición dudosa (fase 11, eventos.reaparicion_dudosa): van marcados `obsoleto` todo el día,
+    # también si vuelven a desaparecer y aparecer (el salto ya no se vería: se compararía con el retraso falso).
+    reapariciones_dudosas: set[str] = field(default_factory=set)
 
     @property
     def nombres(self) -> dict[str, str]:
@@ -212,6 +219,17 @@ def recuperar_memoria(motor: Engine) -> Memoria:
                 memoria.paradas_pedidas.add((t.segmento, t.codigo_tren))
         memoria.estaciones = [de_fila(Estacion, f) for f in con.execute(select(tablas.estaciones))]
         memoria.referencias = leer_referencias(con)
+        # Lo que la memoria perdió al reiniciar, recuperado del histórico de eventos (fase 11): reapariciones dudosas y,
+        # en Cercanías, desde cuándo está quieto cada tren y si ya se le vio congelado. Sin esto, tras un reinicio un
+        # congelado volvía a contar de cero y salía como bueno (el 15255, 18-dic).
+        guardados = leer_trenes(con)
+        historial: dict[str, list[EventoRetraso]] = {}
+        for evento in leer_eventos_de_trenes(con, guardados):
+            historial.setdefault(evento.tren_id, []).append(evento)
+        memoria.reapariciones_dudosas = dudosos_desde_eventos(e for eventos in historial.values() for e in eventos)
+        for tren_id, tren in guardados.items():
+            if tren.segmento == "cercanias" and (q := quietud_desde_eventos(historial.get(tren_id, []))) is not None:
+                memoria.quietos[tren_id] = q
     return memoria
 
 
@@ -340,8 +358,10 @@ def una_vuelta(motor: Engine, cliente: ClienteHTTP, memoria: Memoria, ahora: dat
         if tren.segmento == "cercanias":
             avances[tren.id], tren = sin_vaiven(memoria.avances.get(tren.id), tren, ahora)
             vaiven = avances[tren.id].atras_desde is not None
-            quietos[tren.id] = seguir_quietud(memoria.quietos.get(tren.id), tren.lat, tren.lon, tren.retraso_min, ahora)
-            if not tren.obsoleto and congelado_por_posicion(quietos[tren.id], tren.retraso_min, ahora):
+            quietud = seguir_quietud(memoria.quietos.get(tren.id), tren.lat, tren.lon, tren.retraso_min, ahora)
+            # seguir_congelado: marcado una vez, sigue marcado mientras no se mueva (fase 11, el 15255).
+            quietos[tren.id] = seguir_congelado(quietud, tren.retraso_min, ahora)
+            if not tren.obsoleto and quietos[tren.id].congelado:
                 tren = copiar_validado(tren, {"obsoleto": True})
                 congelados.add(tren.id)
         radar_ahora.append(tren)
@@ -437,6 +457,8 @@ def una_vuelta(motor: Engine, cliente: ClienteHTTP, memoria: Memoria, ahora: dat
     # --- Escritura: UNA transacción por vuelta ------------------------------------------------
     with motor.begin() as con:
         anteriores = leer_trenes(con)  # estado ANTES de la vuelta (también lo usa la detección)
+        # Los que vuelven tras haber desaparecido hoy: con qué retraso se fueron (reaparición dudosa, fase 11).
+        al_irse = retraso_al_desaparecer(con, [t.id for t in presentes if t.id not in anteriores])
         plan = calcular_cambios(
             anteriores,
             presentes,
@@ -446,7 +468,14 @@ def una_vuelta(motor: Engine, cliente: ClienteHTTP, memoria: Memoria, ahora: dat
             segmentos_sin_radar=sin_radar,
             llegados=llegados,
             duplicados=duplicados,
+            retraso_al_irse=al_irse,
+            dudosos=memoria.reapariciones_dudosas,
         )
+        if nuevos_dudosos := plan.dudosos - memoria.reapariciones_dudosas:
+            log.warning("Reaparición dudosa, se marca como dato no fiable: %s", ", ".join(sorted(nuevos_dudosos)))
+        # Se olvidan los de antes de ayer: los ids acaban en la fecha del tren (AAAA-MM-DD, comparable como texto).
+        desde = (ahora.date() - timedelta(days=1)).isoformat()
+        memoria.reapariciones_dudosas = {i for i in memoria.reapariciones_dudosas | plan.dudosos if i[-10:] >= desde}
         aplicar_plan(con, plan)
         ids_en_trenes = {t.id for t in plan.trenes}
         # Clave foránea: solo observaciones de trenes que siguen en `trenes`.

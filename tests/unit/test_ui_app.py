@@ -48,17 +48,6 @@ def _textos(at: AppTest) -> str:
     return "\n".join(str(e.value) for e in elementos)
 
 
-def _enviar_umbrales(
-    at: AppTest, segmento: str = "ld", aviso: int = 30, grave: int = 60, clave: str | None = "secreta"
-):
-    """Escribe la clave (si hay), ajusta el formulario del segmento y pulsa su botón."""
-    if clave is not None:
-        at.sidebar.text_input[0].set_value(clave).run()
-    at.sidebar.number_input(key=f"aviso_{segmento}").set_value(aviso)
-    at.sidebar.number_input(key=f"grave_{segmento}").set_value(grave)
-    at.sidebar.button(key=f"guardar_{segmento}").click().run()
-
-
 def test_arranca_sin_errores():
     at = _app(ClienteFalso()).run()
     assert not at.exception
@@ -84,49 +73,20 @@ def test_api_caida_avisa_y_la_barra_sigue():
     assert len(at.sidebar.number_input) >= 1  # el filtro de retraso sigue ahí
 
 
-def test_umbrales_sin_clave_boton_deshabilitado():
+def test_umbrales_solo_lectura_sin_clave():
+    """Fase 11: la barra lateral enseña los umbrales vigentes y ya no pide la clave de la API."""
     at = _app(ClienteFalso()).run()
-    assert at.sidebar.button(key="guardar_ld").disabled
-
-
-def test_umbrales_con_clave_boton_habilitado():
-    at = _app(ClienteFalso()).run()
-    at.sidebar.text_input[0].set_value("secreta").run()
-    assert not at.sidebar.button(key="guardar_ld").disabled
-
-
-def test_umbrales_401_muestra_clave_incorrecta():
-    cliente = ClienteFalso(error_al_guardar=ErrorAPI(401, "Clave incorrecta"))
-    at = _app(cliente).run()
-    _enviar_umbrales(at, aviso=20, grave=50)
-    assert any("clave" in str(e.value).lower() for e in at.sidebar.error)
-    assert "secreta" not in _textos(at)  # la clave nunca sale en un mensaje
-
-
-def test_umbrales_503_y_422():
-    at = _app(ClienteFalso(error_al_guardar=ErrorAPI(503, "sin clave"))).run()
-    _enviar_umbrales(at, aviso=20, grave=50)
-    assert any("no tiene clave" in str(e.value) for e in at.sidebar.error)
-    at = _app(ClienteFalso(error_al_guardar=ErrorAPI(422, "grave_min debe ser mayor"))).run()
-    _enviar_umbrales(at, aviso=20, grave=50)
-    assert any("grave_min debe ser mayor" in str(e.value) for e in at.sidebar.error)
-
-
-def test_umbrales_grave_menor_que_aviso_no_llama_a_la_api():
-    cliente = ClienteFalso()
-    at = _app(cliente).run()
-    _enviar_umbrales(at, aviso=50, grave=40)
-    assert not any(llamada[0] == "guardar_umbrales" for llamada in cliente.llamadas)
-    assert at.sidebar.error  # explica el problema
-
-
-def test_umbrales_ok_llama_con_la_clave():
-    cliente = ClienteFalso()
-    at = _app(cliente).run()
-    _enviar_umbrales(at, aviso=30, grave=60)
-    assert ("guardar_umbrales", "ld", 30, 60, "secreta") in cliente.llamadas
     assert not at.exception
-    assert not at.sidebar.error
+    assert not at.sidebar.text_input  # ni campo de clave
+    assert not at.sidebar.button  # ni botón de guardar
+    textos = "\n".join(str(e.value) for e in [*at.sidebar.markdown, *at.sidebar.caption])
+    assert "aviso 30 · grave 60 min" in textos and "por defecto" in textos
+
+
+def test_umbrales_con_la_api_caida_avisan_sin_romper():
+    at = _app(ClienteFalso(caida=True)).run()
+    assert not at.exception
+    assert any("umbrales" in str(w.value) for w in at.sidebar.warning)
 
 
 # --- Pestañas LD/MD y Cercanías (mapa y tablas) ---------------------------------------------------------
@@ -279,8 +239,8 @@ ID_TREN = "ld-1-2026-12-03"
 
 
 def _textos_panel(at: AppTest) -> str:
-    """Texto visible del panel: markdown, avisos y pies (`st.caption`), que `_textos` no incluye."""
-    elementos = [*at.markdown, *at.caption, *at.error, *at.warning, *at.info]
+    """Texto visible del panel: markdown, cifras (`st.metric`), avisos y pies (`st.caption`), que `_textos` no incluye."""
+    elementos = [*at.markdown, *at.metric, *at.caption, *at.error, *at.warning, *at.info]
     return "\n".join(str(e.value) for e in elementos)
 
 
@@ -370,14 +330,15 @@ def test_panel_aparece_aunque_el_filtro_oculte_el_tren():
     assert "Madrid → Sevilla" in _textos_panel(at)
 
 
-def test_tren_del_otro_segmento_no_rompe_el_panel():
+def test_tren_del_otro_segmento_no_sale_en_el_panel():
     cliente = _cliente_con_detalle()
     cliente.detalles["cercanias-5-2026-12-03"] = detalle_falso("5", "cercanias", nucleo="Madrid")
     at = _app(cliente)  # pestaña LD abierta, tren de Cercanías seleccionado
     at.session_state[CLAVE_TREN] = "cercanias-5-2026-12-03"
     at.run()
     assert not at.exception
-    assert "Madrid → Sevilla" in _textos_panel(at)
+    # Antes (fase 7) el panel de LD lo enseñaba; desde la fase 11 cada pestaña solo enseña trenes de su red.
+    assert "Haz clic en un tren del mapa" in _textos_panel(at)
 
 
 def test_si_fallan_las_alertas_el_panel_sigue_con_una_nota():
@@ -432,7 +393,7 @@ def test_alertas_pide_la_api_una_vez_con_todas_las_severidades():
     assert len(at.dataframe) >= 1
     tabla = next(d for d in at.dataframe if "Título" in d.value.columns)
     assert list(tabla.value["Título"]) == ["Retraso de 35 min"]  # la de info queda fuera por defecto
-    assert list(tabla.value["Segmento"]) == ["ld"]
+    assert list(tabla.value["Red"]) == ["LD/MD"]  # etiqueta legible, no el valor interno "ld"
 
 
 def test_aviso_si_hay_mas_de_500():
@@ -622,3 +583,32 @@ def test_tablas_retraso_entero_sin_none_destino_y_hora_de_madrid():
     assert trenes["Retraso (min)"][0] == 12 and pd.isna(trenes["Retraso (min)"][1])
     assert str(trenes["Retraso (min)"].dtype) == "Int64"
     assert at.dataframe[1].value["Desde"][0] == "03/12 13:00"
+
+
+def test_tren_de_ld_no_sale_en_el_panel_de_cercanias():
+    """Fallo visto en la fase 11: al pasar de LD/MD a Cercanías, el panel seguía enseñando el tren de LD."""
+    cliente = _cliente_con_detalle()
+    at = _app_cercanias(cliente, **{CLAVE_TREN: ID_TREN})
+    at.run()
+    assert not at.exception
+    texto = _textos_panel(at)
+    assert "Haz clic en un tren del mapa" in texto and "Madrid → Sevilla" not in texto
+    assert at.session_state[CLAVE_TREN] == ID_TREN  # la selección se conserva: al volver a LD/MD reaparece
+    assert ("tren", ID_TREN) not in cliente.llamadas  # ni se pide su detalle
+
+
+def test_alertas_graves_primero_y_con_etiquetas():
+    cliente = ClienteFalso(
+        alertas_lista=[
+            alerta_falsa("a1", titulo="Aviso reciente"),
+            alerta_falsa("a2", severidad="grave", titulo="Grave", segmento=None),
+            alerta_falsa("a3", titulo="Aviso antiguo", segmento="cercanias"),
+        ]
+    )
+    at = _app(cliente).run()
+    assert not at.exception
+    tabla = next(d for d in at.dataframe if "Título" in d.value.columns).value
+    assert list(tabla["Título"]) == ["Grave", "Aviso reciente", "Aviso antiguo"]  # dentro de cada severidad, el de la API
+    assert list(tabla["Severidad"]) == ["🔴 Grave", "🟠 Aviso", "🟠 Aviso"]
+    assert list(tabla["Red"]) == ["Ambas", "LD/MD", "Cercanías"]
+    assert set(tabla["Tipo"]) == {"Retraso"}

@@ -4,8 +4,8 @@ from datetime import UTC, date, datetime, timedelta
 
 import pytest
 
-from ccf.processing.eventos import calcular_cambios
-from ccf.processing.modelos import Tren
+from ccf.processing.eventos import calcular_cambios, dudosos_desde_eventos, reaparicion_dudosa
+from ccf.processing.modelos import EventoRetraso, Tren
 
 AHORA = datetime(2026, 12, 2, 12, 0, tzinfo=UTC)
 
@@ -254,3 +254,62 @@ def test_fila_sin_referencia_usa_el_ultimo_observado():
     viejo = tren(hace_min=0.5, retraso_min=5)  # retraso_registrado_min = None
     plan = calcular_cambios(guardados(viejo), [tren(retraso_min=7)], ahora=AHORA)
     assert [(e.retraso_anterior_min, e.retraso_min) for e in plan.eventos] == [(5, 7)]
+
+
+# -------------------------------------------------------------------------------------
+# Reaparición dudosa (fase 11, 2026-12-18): el "tren fantasma" de la fuente
+# -------------------------------------------------------------------------------------
+# Caso real: el Cercanías 28470 acabó su viaje a las 08:56 y Radar lo volvió a publicar a las 13:13 desde su origen,
+# con 332 min de retraso (lo que separaba su paso de la mañana del de la tarde). Un tren no gana 60 min de retraso
+# mientras no se le ve: esa reaparición no es fiable.
+
+
+@pytest.mark.parametrize(
+    "al_irse, ahora, dudosa",
+    [(11, 332, True), (11, 71, True), (11, 70, False), (11, 25, False), (None, 300, True), (11, None, False)],
+)
+def test_reaparicion_dudosa_con_salto_de_60_min_o_mas(al_irse, ahora, dudosa):
+    assert reaparicion_dudosa(al_irse, ahora) is dudosa
+
+
+def test_reaparicion_con_salto_grande_queda_marcada_no_fiable():
+    fantasma = tren(retraso_min=332)
+    plan = calcular_cambios({}, [fantasma], ahora=AHORA, retraso_al_irse={fantasma.id: 11})
+    (guardado,) = plan.trenes
+    assert guardado.obsoleto  # no fiable: gris en el mapa, sin alertas, fuera de "el más retrasado"
+    assert plan.dudosos == {fantasma.id}
+    assert [e.tipo for e in plan.eventos] == ["aparece"]  # se registra lo que se observó, como siempre
+
+
+def test_reaparicion_con_salto_pequeno_es_normal():
+    vuelve = tren(retraso_min=25)
+    plan = calcular_cambios({}, [vuelve], ahora=AHORA, retraso_al_irse={vuelve.id: 11})
+    assert not plan.trenes[0].obsoleto and plan.dudosos == set()
+
+
+def test_tren_nuevo_sin_desaparicion_previa_no_se_juzga():
+    # Verlo por primera vez ya con mucho retraso es posible (empezamos a mirar tarde): no hay con qué comparar.
+    plan = calcular_cambios({}, [tren(retraso_min=300)], ahora=AHORA)
+    assert not plan.trenes[0].obsoleto and plan.dudosos == set()
+
+
+def test_un_tren_dudoso_sigue_marcado_en_las_vueltas_siguientes():
+    # En la vuelta siguiente ya no es "nuevo" y la consolidación lo trae con obsoleto=False: la marca la da `dudosos`.
+    anterior = tren(hace_min=0.2, retraso_min=332, obsoleto=True)
+    plan = calcular_cambios(guardados(anterior), [tren(retraso_min=333)], ahora=AHORA, dudosos={anterior.id})
+    assert plan.trenes[0].obsoleto and plan.dudosos == {anterior.id}
+
+
+def _ev(tipo: str, minuto: int, **campos) -> EventoRetraso:
+    base = tren()
+    return EventoRetraso(tren_id=base.id, codigo_tren=base.codigo_tren, segmento="ld", tipo=tipo,
+                         ts=AHORA + timedelta(minutes=minuto), **campos)
+
+
+def test_dudosos_desde_eventos_reconstruye_la_marca_al_reiniciar():
+    fantasma = [_ev("aparece", 0, retraso_min=0), _ev("desaparece", 120, retraso_anterior_min=11, motivo="sin_senal"),
+                _ev("aparece", 400, retraso_min=332)]
+    normal = [_ev("aparece", 0, retraso_min=0), _ev("desaparece", 120, retraso_anterior_min=11, motivo="sin_senal"),
+              _ev("aparece", 125, retraso_min=20)]
+    assert dudosos_desde_eventos(fantasma) == {tren().id}
+    assert dudosos_desde_eventos(normal) == set()

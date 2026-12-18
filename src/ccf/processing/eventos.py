@@ -19,6 +19,11 @@ Las tres situaciones de un tren en un sondeo
    - desaparecido        -> evento `desaparece` con contexto y la fila se BORRA de `trenes`
      (decidido 2026-12-02: `trenes` = solo trenes en circulación; el histórico vive en eventos_retraso).
      Si el tren vuelve (≈ 1/3 lo hacen), se registra un nuevo `aparece`: es lo que se observó.
+
+Reaparición dudosa (fase 11, 2026-12-18)
+----------------------------------------
+Si un tren vuelve con 60 min o más de retraso que cuando desapareció, la vuelta no es fiable: se guarda marcado
+`obsoleto` (como un dato congelado) el resto del día. Ver `reaparicion_dudosa`.
 """
 
 from __future__ import annotations
@@ -44,6 +49,39 @@ from ccf.processing.modelos import EventoRetraso, Segmento, Tren, copiar_validad
 # El estado actual (tabla trenes, retraso_min) sigue siendo exacto: solo se aligera el histórico.
 UMBRAL_CAMBIO_RETRASO_MIN = 2
 
+# Reaparición dudosa (2026-12-18). Caso que lo destapó: el Cercanías 28470 terminó su viaje a las 08:56 y Radar lo
+# volvió a publicar a las 13:13 desde su origen, con 332 min de retraso (lo que separaba su paso de la mañana del de
+# la tarde) y una posición ESTIMADA que repetía el recorrido. Salía como "el tren con más retraso" y abría alertas.
+# Un tren no gana 60 min de retraso mientras no se le ve. Medido en la recogida de 72 h (14-17 dic): 38 Cercanías y
+# 1 LD de ~4.600 reapariciones (0,8 %), ninguna creíble. Se MARCA (no se borra): si alguna fuera real (un tren
+# parado más de una hora sin señal), seguiría en el mapa, en gris.
+SALTO_REAPARICION_MIN = 60
+
+
+def reaparicion_dudosa(retraso_al_irse: int | None, retraso_ahora: int | None) -> bool:
+    """¿Vuelve con un salto de retraso imposible? Sin retraso al irse se toma 0 (como en la medida de 72 h)."""
+    return retraso_ahora is not None and retraso_ahora - (retraso_al_irse or 0) >= SALTO_REAPARICION_MIN
+
+
+def dudosos_desde_eventos(eventos: Iterable[EventoRetraso]) -> set[str]:
+    """Los trenes con alguna reaparición dudosa en su historial (para recuperar la marca al reiniciar el sondeo).
+
+    `eventos`: aparece/desaparece de uno o varios trenes, en orden de hora. Se compara cada `aparece` con el
+    `desaparece` anterior del MISMO tren, igual que en el sondeo.
+    """
+    al_irse: dict[str, int | None] = {}  # tren -> retraso al desaparecer la última vez
+    dudosos: set[str] = set()
+    for evento in eventos:
+        if evento.tipo == "desaparece":
+            al_irse[evento.tren_id] = evento.retraso_anterior_min
+        elif (
+            evento.tipo == "aparece"
+            and evento.tren_id in al_irse
+            and reaparicion_dudosa(al_irse[evento.tren_id], evento.retraso_min)
+        ):
+            dudosos.add(evento.tren_id)
+    return dudosos
+
 
 @dataclass
 class PlanCambios:
@@ -52,6 +90,7 @@ class PlanCambios:
     trenes: list[Tren] = field(default_factory=list)  # filas de `trenes` a insertar o actualizar
     eventos: list[EventoRetraso] = field(default_factory=list)  # filas nuevas de `eventos_retraso`
     ids_a_borrar: list[str] = field(default_factory=list)  # trenes desaparecidos (salen de `trenes`)
+    dudosos: set[str] = field(default_factory=set)  # presentes con reaparición dudosa (el bucle los recuerda)
 
 
 def esta_vivo(tren: Tren) -> bool:
@@ -88,6 +127,8 @@ def calcular_cambios(
     segmentos_sin_radar: Iterable[Segmento] = (),
     llegados: Iterable[Tren] = (),
     duplicados: Iterable[str] = (),
+    retraso_al_irse: Mapping[str, int | None] | None = None,
+    dudosos: Iterable[str] = (),
 ) -> PlanCambios:
     """Compara lo guardado con el sondeo y devuelve el plan de cambios.
 
@@ -104,8 +145,13 @@ def calcular_cambios(
       Si no estaban guardados, no dejan rastro.
     - duplicados: ids de copias que la fusión de flotas ha absorbido (consolidacion.fusionar_segmentos). Si estaban
       guardadas se borran SIN evento: eran el mismo tren que otra fila, no un tren que se va (T6).
+    - retraso_al_irse: {id: retraso de su último `desaparece`} de los trenes que vuelven en esta vuelta (los ids
+      llevan la fecha, así que es de hoy). Con un salto >= SALTO_REAPARICION_MIN, la vuelta es dudosa.
+    - dudosos: ids ya marcados en vueltas anteriores (la memoria del bucle): siguen marcados.
     """
     viajes_renfe = viajes_renfe or {}
+    retraso_al_irse = retraso_al_irse or {}
+    ya_dudosos = set(dudosos)
     descartados = set(codigos_descartados)
     sin_radar = set(segmentos_sin_radar)
     plan = PlanCambios()
@@ -142,9 +188,17 @@ def calcular_cambios(
         else:
             tipo_evento, registrado = None, referencia  # dentro de ±1 min: no se registra
 
+        # Nuevo para nosotros pero ya desaparecido hoy = vuelve: ¿con un salto de retraso imposible?
+        dudoso = tren.id in ya_dudosos or (
+            anterior is None and tren.id in retraso_al_irse and reaparicion_dudosa(retraso_al_irse[tren.id], nuevo)
+        )
+        if dudoso:
+            plan.dudosos.add(tren.id)
         actualizado = copiar_validado(
             tren,
             {
+                # `obsoleto` = "dato no fiable": ya lo respetan el mapa (gris), la detección y el agente.
+                "obsoleto": tren.obsoleto or dudoso,
                 "en_marcha": esta_en_marcha(anterior, tren),
                 "visto_por_ultima_vez": visto,
                 "dato_incompleto": False,  # ha llegado bien: se quita la marca si la tenía

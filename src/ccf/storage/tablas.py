@@ -356,7 +356,7 @@ referencia_retraso = Table(
 )
 
 # =====================================================================================
-# 7 · umbrales_alerta — minutos de aviso/grave por segmento, editables desde la UI (fase 3)
+# 7 · umbrales_alerta — minutos de aviso/grave por segmento, editables por la API, PUT /umbrales (fase 3)
 # =====================================================================================
 # Sin fila para un segmento = se usan los valores por defecto del código (UMBRALES_POR_DEFECTO).
 umbrales_alerta = Table(

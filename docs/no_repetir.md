@@ -25,6 +25,10 @@ Se lee cuando se toca el área correspondiente (ESTADO.md solo guarda las que af
   recorrido) y los fixtures no lo veían: un cambio de formato solo se ve en el log (`fecha_por_defecto`, `error=`); /stops no tiene fila en estado_fuentes.
   Trae también la hora real observada (`actualDeparture`) y la estimada (`predictedDeparture`); retraso en minutos.
 - Ninguna fuente da trenes de Iryo (Trenalia no tiene su horario, confirmado 2026-12-04); los de Ouigo son posición por horario.
+- Radar "resucita" Cercanías que ya acabaron (posición ESTIMADA que repite el viaje y retraso = horas desde el real;
+  el 28470 del 18-dic, 332 min): no es un número reutilizado ni un hueco del sondeo. Lo marca eventos.reaparicion_dudosa.
+- Un congelado puede dejar de subir el retraso (el 15255): la marca de congelado debe mantenerse mientras no se mueva.
+- Lo que el sondeo guarda en `Memoria` se pierde al reiniciar: si es una marca de calidad, recuperarla del historial.
 
 ## Detección
 - Los `aparece` de la 1.ª vuelta incluyen todos los trenes: no contar alertas/h con ellos.
@@ -57,6 +61,7 @@ Se lee cuando se toca el área correspondiente (ESTADO.md solo guarda las que af
 - AppTest no simula clics en pydeck ni filas de st.dataframe.
 - AppTest con `st.navigation`: `switch_page("paginas/chat.py")` solo después de un primer `run()`.
 - La UI guarda el `ClienteAPI` en `st.cache_resource`: si cambia cliente_api.py (p. ej. un timeout), reiniciar `ccf-ui`.
+- `st.metric` no sale en `at.markdown` de AppTest: para buscar texto, añadir `at.metric`.
 
 ## Agentes
 - Nemotron 3 Ultra razona por defecto: planificar y redactar sacan 1.000-1.500 tokens (~35 s cada uno). Se decidió
@@ -125,6 +130,8 @@ Se lee cuando se toca el área correspondiente (ESTADO.md solo guarda las que af
   con UTC en ISO respondía "2026-12-10T23:31:14Z".
 - La VM de Claude no llega al LLM (NVIDIA, Groq): las pruebas con el modelo real las lanza Álvaro
   (scripts/preguntar_agente.py) y Claude revisa los resultados, las conversaciones y data/logs.
+- Una traza de Langfuse enseña lo que vio el agente, no si el dato era bueno: un retraso absurdo bien leído se depura
+  en el historial del tren (/trenes/{id}/eventos), no en la traza.
 
 ## RAG
 - Docker (2026-12-14): `ccf-indexar` en contenedor tarda ~21 min (bge-m3 en CPU, 1.445 fragmentos) y escribe la ficha
@@ -164,3 +171,6 @@ Se lee cuando se toca el área correspondiente (ESTADO.md solo guarda las que af
   `UV_PYTHON_INSTALL_DIR=/tmp/py-x uv venv /tmp/venv-x --python 3.12` + el .pth de abajo.
 - Si no cabe un venv nuevo en /tmp (2026-12-09: 761 MB libres): `uv venv /tmp/venv-mio --python 3.12` y un .pth con
   la ruta de src/ + `import site; site.addsitedir("<venv ajeno>/lib/python3.12/site-packages")`; ruff: `<venv ajeno>/bin/ruff`.
+- /tmp se vacía entre días: el venv se rehace con `uv sync --frozen --extra ui --extra agentes --extra rag`
+  (UV_PROJECT_ENVIRONMENT=/tmp/venv-alv, sin rag-modelos). `uv lock` falla (no llega al índice de PyTorch): lo hace Álvaro.
+- Probar la UI/API de Álvaro: con Claude in Chrome en localhost (la VM no llega a su localhost); Docker no está en la VM.

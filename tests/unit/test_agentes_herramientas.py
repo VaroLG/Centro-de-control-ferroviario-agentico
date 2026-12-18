@@ -223,6 +223,23 @@ def test_trenes_entre_una_estacion_concreta_solo_esa(herr):
     assert r.error is None and r.datos == [] and r.total == 0
 
 
+def test_trenes_entre_incluye_los_que_ya_pasaron_por_el_origen(herr):
+    """T4b (2026-12-18): "¿a qué hora salió el último tren de Zaragoza a Madrid?" no encontraba los AVE
+    Barcelona → Madrid, que solo paran en Zaragoza. El 00402 sale de Ávila, pasa por Chamartín y acaba en Atocha."""
+    r = herr.ejecutar("trenes_entre", {"origen": "Chamartín", "destino": "Puerta de Atocha"})
+    (d,) = r.datos
+    assert d["codigo_tren"] == "00402"
+    assert d["salida_estimada"] == "2026-12-09 11:32"  # 10:32 prevista + 0 de retraso (UTC) -> hora de Madrid
+    assert "salida_prevista" not in d  # la de su origen (Ávila, 09:00) se leería como la de Chamartín
+    assert "el primero" in r.nota  # "¿cuál salió el último?"
+
+
+def test_trenes_entre_el_que_sale_del_origen_trae_prevista_y_estimada(herr):
+    # El 00605 empieza en Puerta de Atocha (Madrid) y ya salió: las dos horas, la del horario y la aproximada real.
+    (d,) = herr.ejecutar("trenes_entre", {"origen": "Madrid", "destino": "Pamplona"}).datos
+    assert (d["salida_prevista"], d["salida_estimada"]) == ("2026-12-09 09:00", "2026-12-09 09:03")
+
+
 def test_trenes_entre_lugar_desconocido_es_error(herr):
     r = herr.ejecutar("trenes_entre", {"origen": "Narnia", "destino": "Pamplona"})
     assert r.datos == [] and "Narnia" in r.error

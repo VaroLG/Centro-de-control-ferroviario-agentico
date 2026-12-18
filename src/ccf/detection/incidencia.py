@@ -6,7 +6,7 @@ Decisiones (fase 3, 2026-12-03):
   R7+R4 "sin servicio por obras" con trenes de la R4 a 37-38 min): el título dice que es una obra.
 - Trenes afectados = los de sus líneas en su núcleo + los que nombre + los que van hacia sus
   estaciones. (Hoy Trenalia solo trae líneas; lo demás queda listo por si llega.)
-- "Retrasado" = supera el umbral de aviso de su segmento (los mismos umbrales configurables de la UI).
+- "Retrasado" = supera el umbral de aviso de su segmento (los mismos umbrales configurables: UmbralesAlerta).
 - Basta con 1 tren retrasado. Severidad = la del peor: grave si alguno supera el umbral de grave.
 - Se vuelve a detectar en cada vuelta mientras siga habiendo trenes retrasados; si no, la gracia la cierra.
 """

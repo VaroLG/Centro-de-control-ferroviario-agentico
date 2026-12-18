@@ -2,7 +2,7 @@
 
 Decisiones (notebook 03 §2-3):
 - Los minutos MANDAN: retraso >= aviso_min -> "aviso"; >= grave_min -> "grave". Umbrales por segmento,
-  configurables desde la UI (UmbralesAlerta).
+  configurables (UmbralesAlerta).
 - El percentil MATIZA: si el retraso es inusual para ese tren (> max(p95 + 5, 10) min), sube un nivel.
   Por debajo de aviso queda como "info" (p. ej. un tren puntualísimo que va 12 min tarde).
 - Solo LD tiene referencia (el CSV de Trenalia no trae Cercanías): en Cercanías no hay "inusual".

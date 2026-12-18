@@ -171,6 +171,20 @@ umbrales responde como en 5.9.
   tren desde una alerta o quitar la selección, el mapa puede seguir resaltando el último tren pinchado. El anillo y el
   panel lateral son siempre los correctos.
 
+## 7c. Rediseño de la fase 11 (2026-12-17/18)
+Revisión de las capturas: la pantalla no daba "el estado de la red de un vistazo" (§1). Cambios [Á aprobó el alcance]:
+- Fallo arreglado: al pasar de LD/MD a Cercanías seguía el tren de LD en el panel. Cada pestaña solo enseña trenes de
+  su red; la selección no se borra (al volver, reaparece).
+- Cabecera compacta (subheader + salud en la misma fila). Tema oscuro fijo, acento azul (el rojo de Streamlit se
+  confundía con "grave") y sin botón Deploy: variables STREAMLIT_* en `ui/lanzador.py` (valen en local y en Docker).
+- Fila de 6 indicadores sobre el mapa (trenes, % en hora, aviso, grave, alertas, incidencias), contados con la misma
+  regla que los colores (`mapa_logica.resumir`); leyenda bajo el mapa; anillo del tren elegido en blanco.
+- Alertas: graves primero, 🔴/🟠/🔵 y etiquetas legibles ("Red" en vez de "Segmento"); tabla de retrasos de 6 filas.
+- Panel del tren: retraso y proyectado como `st.metric`, en un recuadro.
+- **D20 cambia:** la barra lateral ya no pide la clave ni edita umbrales; los enseña (solo lectura, "por defecto" o
+  "cambiados por la API"). Se cambian en `detection/modelos.UMBRALES_POR_DEFECTO` o con `PUT /umbrales` (con clave).
+- No se hizo: mover la zona de alertas (exigía rehacer los fragmentos), gráficos históricos, el título del chat.
+
 ## 8. Índice de decisiones
 Cada fila es una decisión que se puede corregir por separado. Si cambias una, revisa las que dependen de ella.
 
@@ -195,7 +209,7 @@ Cada fila es una decisión que se puede corregir por separado. Si cambias una, r
 | D17 | Alertas: tabla seleccionable + detalle con evidencia + salto al tren (opción C) | Á | §5.8 | D7 |
 | D18 | El salto al tren es un botón, no la selección de la fila | C | §5.8 | D17 |
 | D19 | Alertas activas en una sola petición (limit 500); "mostrar info" filtra en cliente | C | §5.8 | — |
-| D20 | Clave del PUT pedida en el panel, solo en la sesión | Á | §5.9 | — |
+| D20 | ~~Clave del PUT pedida en el panel~~ → umbrales solo lectura en la UI (fase 11) | Á | §5.9, §7c | — |
 | D21 | Indicador de salud y errores de red sin romper la página | C | §5.10 | — |
 | D22 | El cliente quita los campos calculados de la evidencia antes de validar + test de contrato | C | §5.11 | D2 |
 | D23 | `CCF_API_URL` y `CCF_UI_REFRESCO_S` en `ccf.config`; arranque con `uv run ccf-ui` | C | §5.11-5.12 | — |

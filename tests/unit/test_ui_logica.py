@@ -11,7 +11,6 @@ import pytest
 from ccf.api.esquemas import EstacionAfectadaSalida, IncidenciaSalida, TrenSalida, UmbralesSalida
 from ccf.ui.estado import (
     CLAVE_ALERTA,
-    CLAVE_API,
     CLAVE_NUCLEO,
     CLAVE_PESTANA,
     CLAVE_TREN,
@@ -36,6 +35,7 @@ from ccf.ui.mapa_logica import (
     filtrar_incidencias_por_nucleo,
     nombre_nucleo,
     nucleos_con_trenes,
+    resumir,
 )
 
 T0 = datetime(2026, 12, 3, 12, 0, tzinfo=UTC)
@@ -168,7 +168,7 @@ def test_pestana_por_prefijo():
 def test_inicializar_valores_y_no_pisa_lo_existente():
     e = {}
     inicializar(e)
-    assert e == {CLAVE_PESTANA: PESTANA_LD, CLAVE_NUCLEO: None, CLAVE_TREN: None, CLAVE_ALERTA: None, CLAVE_API: None}
+    assert e == {CLAVE_PESTANA: PESTANA_LD, CLAVE_NUCLEO: None, CLAVE_TREN: None, CLAVE_ALERTA: None}
     e[CLAVE_TREN] = "ld-9-2026-12-03"
     inicializar(e)
     assert e[CLAVE_TREN] == "ld-9-2026-12-03"
@@ -330,3 +330,13 @@ def test_lineas_de_evidencia_legibles():
     retraso = "\n".join(lineas_de_evidencia(alerta_falsa().evidencia))
     assert "Retraso (min)**: 35" in retraso and "Aviso (min)**: 30" in retraso
     assert "Referencia" in retraso and "—" in retraso  # lo que falta sale como "—"
+
+
+def test_resumir_cuenta_por_color_y_puntualidad_sin_los_grises():
+    umbral = UmbralesSalida(segmento="ld", aviso_min=15, grave_min=30)
+    trenes = [_tren(retraso=-2), _tren(retraso=5), _tren(retraso=15), _tren(retraso=40), _tren(retraso=None),
+              _tren(retraso=3, obsoleto=True)]
+    resumen = resumir(trenes, umbral)
+    assert resumen == (6, 2, 1, 1, 2)  # total, en hora, aviso, grave, sin dato
+    assert resumen.puntualidad == 0.5  # 2 en hora de 4 con dato
+    assert resumir([], umbral).puntualidad is None
