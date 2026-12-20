@@ -2,9 +2,18 @@
 # Los tests no usan la red: las fuentes se simulan con las respuestas reales de tests/fixtures/.
 name: CI
 
+# Solo documentación (Markdown, docs/, notebooks, licencia): no hay nada que probar ni imágenes que cambien.
+# Si el push toca también código, la CI se lanza igual (solo se salta cuando TODOS los archivos son de esta lista).
 on:
   push:
+    paths-ignore: ["**.md", "docs/**", "notebooks/**", "LICENSE"]
   pull_request:
+    paths-ignore: ["**.md", "docs/**", "notebooks/**", "LICENSE"]
+
+# Dos push seguidos a la misma rama: se cancela la ejecución anterior y queda solo la del último commit.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
 
 jobs:
   tests:
