@@ -10,7 +10,7 @@
 Por qué reordenar: los embeddings comparan la pregunta y el fragmento POR SEPARADO (un vector cada uno);
 el reordenador ("cross-encoder") lee los dos JUNTOS y juzga si el fragmento responde a la pregunta.
 Es mucho más preciso pero también más lento, así que solo se aplica a los 20 primeros de la fusión
-(decidido con Álvaro el 2026-12-04). En CPU cuesta ~10 s por pregunta con gte y ~27 s con bge-reranker-v2-m3,
+En CPU cuesta ~10 s por pregunta con gte y ~27 s con bge-reranker-v2-m3,
 con la misma calidad (notebook 06 §4): por eso el de por defecto es gte.
 
 Rechazo (antiobjetivo: devolver "lo menos malo" a una pregunta fuera del corpus): si la mejor puntuación

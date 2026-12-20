@@ -7,7 +7,7 @@ LangGraph carga el último checkpoint y sigue desde ahí: así "recuerda" la con
 - `abrir_checkpointer`: el SqliteSaver de data/conversaciones.db (separada de ccf.db, A10).
 - `ultimos_turnos`: lo poco que ve el LLM de esa conversación (3 turnos).
 - `mensaje_final`: el AIMessage con el que acaba cada turno (lo escriben el grafo y, si este falla, el servicio).
-- `turnos_guardados`: la conversación entera, para que la UI repinte el chat (GET /conversaciones/{id}, Tarea 8).
+- `turnos_guardados`: la conversación entera, para que la UI repinte el chat (GET /conversaciones/{id}).
 - `limpiar_inactivas`: al arrancar la API borra las conversaciones sin uso en N días.
 """
 
@@ -79,7 +79,7 @@ def limpiar_inactivas(checkpointer: BaseCheckpointSaver, dias: int, ahora: datet
     """Borra las conversaciones ENTERAS cuyo último checkpoint es anterior a `ahora - dias`; devuelve cuántas.
     `ahora` con zona horaria: el `ts` de los checkpoints lo pone LangGraph en UTC con zona."""
     # Solo la API común a todos los checkpointers (memoria, SQLite y, en la fase 9, Postgres).
-    # shortcut: lee y deserializa TODOS los checkpoints; basta una vez al arrancar, pasar a SQL si tarda en arrancar.
+    # Limitación conocida: lee y deserializa TODOS los checkpoints; basta una vez al arrancar, pasar a SQL si tarda en arrancar.
     ultimo: dict[str, datetime] = {}
     for tupla in checkpointer.list(None):  # None = de todas las conversaciones
         hilo = tupla.config["configurable"]["thread_id"]

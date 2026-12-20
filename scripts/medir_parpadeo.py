@@ -7,7 +7,7 @@ Para cada `desaparece` con motivo llego_a_destino del histórico, mira si el MIS
 y cuánto tarda. Uno que vuelve era un parpadeo de la fuente: el cierre fue falso y dejó un desaparece/aparece.
 
 Resultado del 2026-12-11 (histórico desde el 02-12): 5951 cierres; volvieron 696 (12 %): la mitad en ≤ 18 s;
-en ≤ 1 min 448, ≤ 2 min 516, ≤ 5 min 598. Decisión (Álvaro): esperar los 5 min de la regla general también a
+en ≤ 1 min 448, ≤ 2 min 516, ≤ 5 min 598. Decisión: esperar los 5 min de la regla general también a
 los que llegaban a destino (desaparicion.ha_desaparecido).
 """
 

@@ -26,5 +26,5 @@ y umbral de rechazo 0,5 · ADR 0011.
 ## Consecuencias
 - Nuevo extra `rag` y comando `ccf-indexar`; índice en `data/vectorstore/` (no se sube).
 - Los textos de Renfe, Ouigo e Iryo solo viven en local (licencia); los tests usan documentos sintéticos.
-- Modelos de ~4-5 GB descargados en el equipo de Álvaro; la CI usa un embedder falso.
+- Modelos de ~4-5 GB descargados en el equipo local; la CI usa un embedder falso.
 - La fase 7 consume `buscar()` como herramienta del agente y filtra por operador cuando lo conoce.

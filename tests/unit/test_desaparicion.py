@@ -52,7 +52,7 @@ def test_margen_de_5_minutos_sin_cobertura(minutos, esperado):
 def test_llegando_a_destino_tambien_espera_los_5_minutos():
     """2026-12-11 (scripts/medir_parpadeo.py): el cierre inmediato por destino (con Renfe confirmando) parpadeaba: de
     5951 cierres, 696 volvieron (la mitad en 18 s), y cada uno dejaba un desaparece/aparece falso. Decidido por
-    Álvaro: el mismo margen de 5 min que el resto (evita el 86 %). Sigue saliendo con motivo llego_a_destino."""
+    El mismo margen de 5 min que el resto (evita el 86 %). Sigue saliendo con motivo llego_a_destino."""
     t = tren(0.5, proxima_estacion_codigo="51113")  # próxima parada = destino
     assert llegaba_a_destino(t)
     assert ha_desaparecido(t, ahora=AHORA, cubierto_ahora=False) is False

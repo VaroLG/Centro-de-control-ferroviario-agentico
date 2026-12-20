@@ -1,4 +1,4 @@
-# Escenario FIJO para evaluar el agente con el modelo real (Tarea 10; diseno_agentes A15).
+# Escenario FIJO para evaluar el agente con el modelo real (diseno_agentes A15).
 #
 # Para qué: los datos en directo cambian y no se podrían comprobar; aquí cada pregunta de preguntas_agente.yaml
 # tiene una respuesta conocida. `ccf.evaluacion_agente.cargar_escenario` lo valida con los modelos de dominio y lo

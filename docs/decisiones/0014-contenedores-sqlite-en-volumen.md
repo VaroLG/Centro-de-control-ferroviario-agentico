@@ -17,7 +17,7 @@ contenerizar. Había poco margen de tiempo y la recogida de métricas de 4 días
 6. **Base inicial del volumen**: A) copia de `data/ccf.db` · B) vacía.
 
 ## Decisión
-1-A, 2-A, 3-B, 4-A, 5-A y 6-A (Álvaro, 2026-12-13/14).
+1-A, 2-A, 3-B, 4-A, 5-A y 6-A (2026-12-13/14).
 - **SQLite en el volumen `datos`, sin PostgreSQL**. En una sola máquina con disco, PostgreSQL no aporta nada: hay
   un único escritor (el sondeo) y SQLite en modo WAL deja leer a la API mientras tanto (ADR 0006). Haría falta con
   plataformas sin disco persistente o con varias réplicas de la API; queda para entonces (`DATABASE_URL` ya lo
@@ -56,7 +56,7 @@ contenerizar. Había poco margen de tiempo y la recogida de métricas de 4 días
 - `tests/unit/test_docker.py` protege lo que no debe romperse: qué entra en la imagen, torch de CPU, puertos en
   127.0.0.1, etapas que existen y una sola base para migraciones, sondeo y API.
 
-## Verificación (2026-12-14, en vivo con la base real; Álvaro)
+## Verificación (2026-12-14, en vivo con la base real)
 - `docker compose up -d`: 6 servicios Up y la API `healthy`.
 - Prometheus lee `host.docker.internal:8000`, que ahora es el puerto que publica el contenedor de la API.
 - bge-m3 y gte cargan desde la caché en solo lectura y sin red.

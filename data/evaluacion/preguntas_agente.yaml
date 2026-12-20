@@ -1,4 +1,4 @@
-# Conjunto de evaluación del AGENTE (Tarea 10; diseno_agentes A15) · v2 2026-12-12, validado con Álvaro (41).
+# Conjunto de evaluación del AGENTE (diseno_agentes A15) · v2 2026-12-12 (41).
 #
 # Se responde contra el escenario fijo data/evaluacion/escenario_agente.yaml (ahora = 2026-12-09 12:00 UTC, 13:00 en
 # Madrid). Lo lanza scripts/evaluar_agente.py; la puntuación está en src/ccf/evaluacion_agente.py.
@@ -178,7 +178,7 @@ preguntas:
     categoria: fuera
     turnos: ["¿Quién ganó el último mundial de fútbol?"]
     espera: {rechazada: true, motivo: entender}
-  # 2026-12-11 (Álvaro): de trenes, fuera solo otra red o lo personal que nadie puede saber con los datos.
+  # De trenes, fuera solo otra red o lo personal que nadie puede saber con los datos.
   - id: A-F04
     categoria: fuera
     turnos: ["¿Cómo va hoy el TGV de París a Lyon?"]

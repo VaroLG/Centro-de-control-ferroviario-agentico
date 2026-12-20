@@ -269,7 +269,7 @@ def _fecha_radar(
         if segmento != "ld" or clave in memoria.paradas_pedidas:
             return fecha, None
         if memoria.fallos_recorrido.get(clave, 0) >= FALLOS_PARADAS_MAX:
-            return fecha, None  # shortcut: /stops roto para este tren; se queda sin recorrido mientras circule
+            return fecha, None  # Limitación conocida: /stops roto para este tren; se queda sin recorrido mientras circule
         r = fuentes.paradas_radar(cliente, t.id)
         if r.ok and r.datos.detail.stops:
             return fecha, r.datos

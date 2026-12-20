@@ -103,7 +103,7 @@ Estructura modular, GitHub, uv + uv.lock, decisiones de stack (ADR 0001–0004).
 - Hecho cuando: una pregunta devuelve fragmentos relevantes con su cita.
 
 ## 7 · Agentes (LangGraph) + chat ✅ (cerrada 2026-12-13; diseño: docs/diseno_agentes.md, ADR 0012; plan:
-docs/plan_agentes.md; verificación: diseno_agentes §9; evaluación: 41/41, ADR 0012)
+docs/diseno_agentes.md; verificación: diseno_agentes §9; evaluación: 41/41, ADR 0012)
 - Elegir proveedor de LLM + capa de abstracción (API / local).
 - Tools: estado de un tren o estación, alertas activas, histórico, buscar en procedimientos (RAG).
 - Guardrails: ámbito ferroviario, solo lectura, citas obligatorias, rechazo de inyección de prompts.

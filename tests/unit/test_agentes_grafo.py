@@ -1,4 +1,4 @@
-"""Tests del grafo del agente (docs/plan_agentes.md, Tarea 6; diseño A6-A9).
+"""Tests del grafo del agente (diseño A6-A9).
 
 Todo sin red:
 - El LLM es `ModeloFalso`: cada mensaje del guion es la respuesta a UNA llamada, en orden. En una consulta
@@ -137,7 +137,7 @@ def test_entender_sin_comprension_da_mensaje_fijo_y_lo_apunta_en_el_log(herramie
 
 
 def test_sin_herramientas_se_insiste_una_vez_y_consulta(herramientas):
-    """2026-12-11 (Álvaro): antes de dar el mensaje fijo, se le pide al planificador que consulte al menos la
+    """Antes de dar el mensaje fijo, se le pide al planificador que consulte al menos la
     herramienta más cercana: aunque no responda exacto, la respuesta lleva lo relacionado que sí se sabe."""
     grafo, llm = montar([entiende("datos"), FIN, pide(TREN), FIN, escribe("Lleva 3 min [D1].")], herramientas)
     r = preguntar(grafo)["respuesta"]
@@ -259,7 +259,7 @@ def test_operador_del_tren_aunque_se_pidan_en_la_misma_ronda(herramientas):
 
 
 def test_validacion_falla_dos_veces_responde_con_los_datos(herramientas):
-    """2026-12-11 (Álvaro): en vez del mensaje fijo, los datos consultados tal cual, con su marca y su fuente. Los
+    """En vez del mensaje fijo, los datos consultados tal cual, con su marca y su fuente. Los
     escribe el código (no el LLM), así que no puede inventar nada."""
     grafo, llm = montar([entiende(), pide(TREN), FIN, escribe("Lleva 3 min [F9]."), escribe("Lleva 3 min [F9].")],
                         herramientas)

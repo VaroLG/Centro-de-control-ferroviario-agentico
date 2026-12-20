@@ -3,7 +3,7 @@
 Qdrant EMBEBIDO: sin servidor, guarda todo en una carpeta (data/vectorstore/, ignorada por git). En la
 fase 9 basta con poner QDRANT_URL para usar el contenedor; el resto del código no cambia (R7).
 
-Qué hay en el índice (decidido con Álvaro el 2026-12-04):
+Qué hay en el índice:
 - UNA COLECCIÓN POR MODELO DENSO ("ccf_bge-m3", "ccf_multilingual-e5-large"…). El notebook 06 puede tener
   los tres modelos indexados a la vez y compararlos sin reindexar.
 - En cada colección, por fragmento (un "punto" de Qdrant):

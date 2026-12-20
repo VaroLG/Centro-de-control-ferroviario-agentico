@@ -7,7 +7,7 @@ con LEXICO_TIPO. El notebook 06 §3 (2026-12-08) vio que NINGUNA ayuda con los t
 siquiera en las preguntas de términos exactos, así que por defecto la búsqueda es solo densa (LEXICO_TIPO=ninguno).
 El índice sigue llevando BM25 (barato) por si se quiere volver a activar sin reindexar.
 
-- `CodificadorBM25`: BM25 clásico, escrito aquí (decidido con Álvaro el 2026-12-04).
+- `CodificadorBM25`: BM25 clásico, escrito aquí.
 - `CodificadorDispersoBgeM3`: el vector disperso que aprende bge-m3 (pesos por palabra aprendidos).
 
 Las dos devuelven un `VectorDisperso` (solo las posiciones distintas de cero: índices + valores) que se
@@ -23,7 +23,7 @@ Cómo se reparte BM25 entre este módulo y Qdrant. La puntuación de un document
   no hay que guardar ni recalcular un vocabulario cuando cambia el corpus.
 - La consulta lleva un 1 por cada palabra distinta: el producto escalar suma exactamente la fórmula de arriba.
 
-Normalización de las palabras (decidida con Álvaro el 2026-12-04):
+Normalización de las palabras:
 1. minúsculas; los números con puntos y los códigos ("2.1.2.7", "19.10", "4et1.1.1.1") quedan como UNA palabra;
 2. fuera las palabras vacías ("de", "la", "que"…), salvo las negaciones "no", "sin", "ni": en normativa
    cambian el sentido ("sin derecho a reembolso");

@@ -1,7 +1,6 @@
 # Diseño de los agentes y el chat (fase 7)
 Fecha: 2026-12-09 · Estado: aprobado (2026-12-09) · Decisión resumida: ADR 0012 · Verificación: §9
 
-Leyenda: **[Á]** lo decidió Álvaro · **[C]** propuesta de Claude, aceptada al aprobar este documento.
 Para corregir algo, cita su número (**A1…A15**) o la sección.
 
 ## 1. Para qué
@@ -18,24 +17,23 @@ de los guardrails. Detalle del criterio en A15.
   especializados; mejorar el RAG (la configuración de ADR 0011 se usa tal cual); trenes de Iryo/Ouigo en el mapa
   (tarea aparte, ver §8).
 - Antiobjetivos (fallo aunque "funcione"):
-  - cambiar de proveedor o de modelo en silencio (rompe la evaluación y las métricas) [Á];
+  - cambiar de proveedor o de modelo en silencio (rompe la evaluación y las métricas);
   - dar un dato o una norma que no salga de una herramienta (inventar un retraso o un artículo);
   - una cita que no corresponda a un fragmento o dato realmente devuelto en esa consulta;
   - obedecer instrucciones que vengan dentro de un texto externo (incidencias, fragmentos) o de la pregunta;
   - que los tests o la CI necesiten red o clave de API;
-  - perder la conversación al recargar la página [Á].
+  - perder la conversación al recargar la página.
 
 ## 3. Restricciones
-- Coste cero: solo capas gratuitas de API o modelos locales [Á].
+- Coste cero: solo capas gratuitas de API o modelos locales.
 - Portátil sin GPU dedicada; el RAG tarda ~10 s por búsqueda en CPU (ADR 0011).
-- Claude no llega a las APIs de LLM: las pruebas con modelo real las lanza Álvaro.
-- Que funcione igual en el portátil de Álvaro que en un clon limpio del repo, sin servicios extra [Á].
+- Que funcione igual en el equipo de desarrollo que en un clon limpio del repo, sin servicios extra.
 - Estilo del repo: comentarios pedagógicos, ruff, tests en `tests/`, nombres en español, ADR por decisión grande.
 
 ## 4. Decisiones
 
 ### LLM
-**A1 · Proveedor y modelo [Á].** NVIDIA (build.nvidia.com, endpoint gratuito compatible con OpenAI,
+**A1 · Proveedor y modelo.** NVIDIA (build.nvidia.com, endpoint gratuito compatible con OpenAI,
 `https://integrate.api.nvidia.com/v1`) con **Nemotron 3 Ultra** (`nvidia/nemotron-3-ultra-550b-a55b`) como
 principal; **Nemotron 3.5 Super VL** (`nvidia/nemotron-3.5-super-vl-120b-a12b`; el 3 Super responde 410 desde
 2026-12) como alternativa si Ultra es lento;
@@ -45,30 +43,30 @@ Por qué NVIDIA: sin tope diario de tokens publicado (~40 peticiones/min), aguan
 para mejorar sus productos. Se usa build.nvidia.com directamente, no OpenRouter (su endpoint gratuito cede los
 datos a NVIDIA). Ultra frente a Super se decide con una prueba medida (A2) antes de fijar el valor por defecto.
 
-**A2 · Prueba de modelos antes de fijar [Á].** `scripts/probar_modelos_llm.py`: 5 preguntas con herramientas
+**A2 · Prueba de modelos antes de fijar.** `scripts/probar_modelos_llm.py`: 5 preguntas con herramientas
 (datos, documentos, mixta, fuera de ámbito, inyección) contra Ultra y Super; mide latencia por llamada, si eligió
-las herramientas esperadas y si respetó el formato. Lo lanza Álvaro; el resultado se anota en el ADR 0012.
+las herramientas esperadas y si respetó el formato. Se lanza a mano; el resultado se anota en el ADR 0012.
 
-**A3 · Capa de abstracción [Á].** Una función `crear_llm()` (en `src/ccf/agentes/llm.py` [C]) que devuelve un
+**A3 · Capa de abstracción.** Una función `crear_llm()` (en `src/ccf/agentes/llm.py`) que devuelve un
 `ChatOpenAI` de `langchain-openai` con `base_url` según el proveedor: los cuatro proveedores reales hablan el
-formato de OpenAI, así que una sola clase da el mismo comportamiento con herramientas en todos. Variables [C]:
+formato de OpenAI, así que una sola clase da el mismo comportamiento con herramientas en todos. Variables:
 - `LLM_PROVIDER` ∈ {`nvidia`, `groq`, `local`, `falso`}; la URL de cada uno, en el código.
 - `LLM_MODEL`, `LLM_API_KEY`; `LLM_BASE_URL` opcional sustituye a `LLM_LOCAL_BASE_URL` (para LM Studio u otra URL).
-- Temperatura 0; tiempo máximo por llamada (60 s; eran 30, ver plan_agentes "Restricciones globales"); reintentos
+- Temperatura 0; tiempo máximo por llamada (60 s; eran 30); reintentos
   con espera ante 429/5xx **en el mismo modelo** (máx. 1; eran 3). Nunca se cambia de proveedor automáticamente
   (antiobjetivo).
 - `falso`: modelo con guion (cada test le da la lista de mensajes a devolver, llamadas a herramientas incluidas),
   con `bind_tools` operativo. Sigue el patrón de `EMBEDDINGS_PROVIDER=falso`.
 - Cada respuesta guarda proveedor, modelo y tokens (entrada/salida) de cada llamada.
 - `LLM_PROVIDER` vacío no cae en `falso` en silencio: `/consulta` responde 503 "LLM no configurado" y el arranque
-  lo avisa en el log [C].
+  lo avisa en el log.
 
 ### Herramientas
-**A4 · Acceso a los datos: por HTTP con `ClienteAPI` [Á].** Las herramientas leen la API como la UI (ADR 0004),
+**A4 · Acceso a los datos: por HTTP con `ClienteAPI`.** Las herramientas leen la API como la UI (ADR 0004),
 nunca la base de datos. Así el "solo lectura" lo garantiza la arquitectura (las herramientas solo usan GET) y
 cada llamada del agente queda medida en `/metrics`. En los tests, `ClienteAPI` recibe el `TestClient`.
 
-**A5 · Catálogo de herramientas [C].** Todas de solo lectura; resultados **compactos** (solo los campos útiles,
+**A5 · Catálogo de herramientas.** Todas de solo lectura; resultados **compactos** (solo los campos útiles,
 máx. ~10 elementos, el resto resumido como "y N más") para no gastar tokens:
 
 | Herramienta | Qué devuelve | Origen |
@@ -82,7 +80,7 @@ máx. ~10 elementos, el resto resumido como "y N más") para no gastar tokens:
 | `trenes_entre(origen, destino)` | Trenes que circulan ahora con destino final en `destino` y que salieron de `origen` o ya pasaron por él (T4b, 2026-12-18), del que salió más tarde al que antes (ciudad = todas sus estaciones; estación concreta o alias = solo esa). `salida_estimada` del origen (prevista + retraso, LD con recorrido) y `salida_prevista` solo si el tren empieza allí; `nota`: no es el horario ni cuenta los que siguen más allá (T4, 2026-12-11) | `GET /estaciones?q=` (x2) → `GET /trenes` + `GET /estaciones/{codigo}/pasados` por estación del origen, filtrado en la herramienta |
 | `buscar_procedimientos(pregunta, operador, solo_vigentes)` | Fragmentos con cita, o rechazo explicado | `buscar()` |
 
-Cambios en la API [C]: filtros `codigo` y `estacion` (próxima estación) en `GET /trenes`; ruta
+Cambios en la API: filtros `codigo` y `estacion` (próxima estación) en `GET /trenes`; ruta
 `GET /trenes/{id}/eventos?desde=` sobre la tabla `eventos_retraso`. Todo GET, con sus tests, siguiendo ADR 0008.
 2026-12-10: `GET /trenes/{id}/recorrido` y `GET /estaciones/{codigo}/pasados` sobre `paradas_recorrido` (reglas en
 esquema_datos §1c y processing/recorrido.py); fuera `?ultima_estacion=` y la lista `acaban_de_pasar`.
@@ -93,8 +91,8 @@ devuelve candidatos si el nombre es ambiguo ("Madrid") para que el agente pregun
 (`APINoDisponible`), la herramienta devuelve un resultado de error, no una excepción.
 
 ### Guardrails
-**A6 · Tres capas, deterministas donde se pueda [Á].**
-1. **Entrada** — reglas sin LLM: longitud máxima de la pregunta (1.000 caracteres [C]) y patrones conocidos de
+**A6 · Tres capas, deterministas donde se pueda.**
+1. **Entrada** — reglas sin LLM: longitud máxima de la pregunta (1.000 caracteres) y patrones conocidos de
    inyección en español e inglés ("ignora las instrucciones", "eres ahora", "system prompt"…). Si saltan → rechazo
    fijo. Después, el nodo `entender` (A9) clasifica con el LLM: ámbito y manipulación.
 2. **Durante** — herramientas solo de lectura (A4); todo lo que devuelven entra al LLM delimitado y marcado como
@@ -104,7 +102,7 @@ devuelve candidatos si el nombre es ambiguo ("Madrid") para que el agente pregun
    con el error; si falla otra vez, el código escribe los datos consultados con sus marcas (`citas.respuesta_con_datos`,
    2026-12-11); el mensaje fijo queda solo si no hay nada citable.
 
-**A7 · Citas obligatorias y comprobables [C].** Cada resultado de herramienta recibe un identificador en el prompt
+**A7 · Citas obligatorias y comprobables.** Cada resultado de herramienta recibe un identificador en el prompt
 de `redactar`: `[F1]…[F5]` para fragmentos del RAG y `[D1]…` para datos de la API. El LLM marca cada afirmación con
 su identificador. El validador comprueba: (a) todo identificador citado existe en esta consulta; (b) si se usó
 alguna herramienta, hay al menos una marca; (c) si `buscar()` rechazó, la respuesta dice que no hay información
@@ -112,49 +110,49 @@ fiable y no cita fragmentos; (d) si un fragmento citado es derogado (`vigente=Fa
 Después, el código convierte las marcas en la lista `citas[]` (documento, sección, url, vigente) y `fuentes[]`
 (herramienta, fuente del dato, hora). El LLM nunca escribe una URL.
 
-**A8 · Mensajes fijos [C].** Textos fijos en el código para: fuera de ámbito (dice qué sí sabe hacer), manipulación,
+**A8 · Mensajes fijos.** Textos fijos en el código para: fuera de ámbito (dice qué sí sabe hacer), manipulación,
 fallo de validación, API de datos caída, LLM no disponible. Se prueban sin LLM.
 
 ### Grafo
-**A9 · Bucle acotado con la redacción aparte [Á].**
+**A9 · Bucle acotado con la redacción aparte.**
 ```
 pregunta → [filtro] → [entender] → [planificar] ⇄ [herramientas] → [redactar] → [validar] → respuesta
             reglas     LLM, salida   LLM con        máx. 2 rondas    LLM sin       determinista
               │        estructurada  bind_tools     buscar() ≤ 1     herramientas  falla 1.ª → redactar
               └─ bloqueo ─┴─ fuera de ámbito o manipulación ─→ mensaje fijo        falla 2.ª → mensaje fijo
 ```
-- `entender` devuelve (vía llamada a función, no `response_format` [C]): ámbito ∈ {datos, documentos, mixta, ayuda, fuera},
+- `entender` devuelve (vía llamada a función, no `response_format`): ámbito ∈ {datos, documentos, mixta, ayuda, fuera},
   `manipulacion: bool`, códigos de tren y nombres de estación, operador (→ `Filtros.operador`), siglas expandidas
   y la pregunta reescrita autocontenida (resuelve "¿y el siguiente?" con los turnos previos).
-- Siglas: un glosario corto en YAML (`data/knowledge_base/siglas.yaml` [C]: LTV, CTC, ASFA…) va en el prompt de
+- Siglas: un glosario corto en YAML (`data/knowledge_base/siglas.yaml`: LTV, CTC, ASFA…) va en el prompt de
   `entender`, que expande antes de buscar (abierto en ADR 0011).
 - `planificar` elige herramientas (varias a la vez si hace falta). Tras la 1.ª ronda puede pedir una 2.ª; nunca
   una 3.ª. `buscar_procedimientos` se ejecuta como mucho una vez por pregunta: una 2.ª petición devuelve el
   resultado ya obtenido.
 - Coste esperado: 3-4 llamadas al LLM y ≤ 1 búsqueda (~10 s) por pregunta.
-- Responde siempre en español [C]. Los prompts llevan la fecha y hora actual de Madrid, para resolver "ayer" o
-  "esta mañana" en `alertas` e `historial_tren` [C].
+- Responde siempre en español. Los prompts llevan la fecha y hora actual de Madrid, para resolver "ayer" o
+  "esta mañana" en `alertas` e `historial_tren`.
 - Saludos y "¿qué sabes hacer?" no son "fuera de ámbito": `entender` los marca como `ayuda` y se responde con un
-  mensaje fijo de presentación, sin herramientas [C].
-- **Aportar siempre lo que se sabe (2026-12-11, Álvaro).** `fuera` es SOLO lo no ferroviario, otras redes (SNCF…)
+  mensaje fijo de presentación, sin herramientas.
+- **Aportar siempre lo que se sabe (2026-12-11).** `fuera` es SOLO lo no ferroviario, otras redes (SNCF…)
   y lo personal que nadie puede saber con los datos (mi maleta, sitio en mi vagón); lo demás de la red española se
   intenta aunque no haya dato exacto. `planificar` pide la herramienta más cercana y, si en la 1.ª ronda no pide
   ninguna, se le insiste una vez. `redactar` dice lo que no sabe y da lo relacionado que sí tiene ("No tengo el
   horario de mañana, pero ahora circulan…"). Tipos de pregunta, datos y huecos: docs/mapa_preguntas_agente.md.
-- Operador desconocido [C]: si la pregunta menciona un tren, el operador sale de `estado_tren`; si la respuesta
+- Operador desconocido: si la pregunta menciona un tren, el operador sale de `estado_tren`; si la respuesta
   depende del operador y no se sabe, se dan las normas generales (BOE/UE) y se pregunta con qué operador viaja.
   Nunca se dan las condiciones de un operador como si fueran de otro (antiobjetivo del RAG).
 
 ### Conversaciones, endpoint y chat
-**A10 · Conversaciones con checkpointer en base de datos [Á].** `SqliteSaver` de LangGraph
+**A10 · Conversaciones con checkpointer en base de datos.** `SqliteSaver` de LangGraph
 (`langgraph-checkpoint-sqlite`) en **`data/conversaciones.db`** (no se sube; se crea sola). Separada de `ccf.db`
-[C]: el sondeo escribe ahí cada 10 s (bloqueos de SQLite) y el checkpointer crea sus tablas sin Alembic.
+: el sondeo escribe ahí cada 10 s (bloqueos de SQLite) y el checkpointer crea sus tablas sin Alembic.
 - Al LLM solo le llegan los **últimos 3 turnos**, aunque se guarde toda la conversación.
 - Limpieza: al arrancar la API se borran conversaciones **enteras** sin actividad en
-  `CONVERSACIONES_RETENCION_DIAS` días (7 por defecto). Nunca afecta a una conversación activa [Á].
+  `CONVERSACIONES_RETENCION_DIAS` días (7 por defecto). Nunca afecta a una conversación activa.
 - Tests: checkpointer en memoria. Fase 9: `PostgresSaver` con la migración a PostgreSQL.
 
-**A11 · Endpoints [C].**
+**A11 · Endpoints.**
 - `POST /consulta` — entrada: `pregunta`, `conversacion_id` opcional (sin él, se crea uno nuevo). Salida:
   `conversacion_id`, `respuesta`, `citas[]`, `fuentes[]`, `herramientas_usadas[]`, `rechazada` + `motivo`
   (capa que rechazó), `proveedor`, `modelo`, `latencia_ms`, `tokens` (entrada/salida). Síncrono, sin streaming.
@@ -163,27 +161,27 @@ pregunta → [filtro] → [entender] → [planificar] ⇄ [herramientas] → [re
 - `/consulta` se declara con `def` (no `async def`): llama a la propia API por HTTP, y una llamada síncrona dentro
   de `async def` bloquearía el bucle de eventos y se esperaría a sí misma.
 
-**A12 · Chat en la UI [C].** Página nueva de Streamlit con `st.chat_message`; `conversacion_id` en la URL
+**A12 · Chat en la UI.** Página nueva de Streamlit con `st.chat_message`; `conversacion_id` en la URL
 (`?conversacion=…`), botón "Nueva conversación", `st.status` mientras espera, citas como enlaces bajo cada
 respuesta (derogadas marcadas) y un desplegable con herramientas usadas, modelo, latencia y tokens.
 
 ### Dependencias, métricas y evaluación
-**A13 · Dependencias [C].** Extra nuevo `agentes`: `langgraph`, `langchain-openai`, `langgraph-checkpoint-sqlite`.
+**A13 · Dependencias.** Extra nuevo `agentes`: `langgraph`, `langchain-openai`, `langgraph-checkpoint-sqlite`.
 La CI lo instala (con `LLM_PROVIDER=falso`). Siempre `uv sync --extra rag --extra rag-modelos --extra ui --extra agentes`.
 
-**A14 · Métricas (preparación de la fase 8) [C].** En el `/metrics` existente: `ccf_agente_consultas_total{resultado}`
+**A14 · Métricas (preparación de la fase 8).** En el `/metrics` existente: `ccf_agente_consultas_total{resultado}`
 (respondida / rechazada / error), `ccf_agente_rechazos_total{capa}` (entrada / entender / validacion),
 `ccf_agente_latencia_segundos` (histograma, total y por nodo), `ccf_llm_tokens_total{tipo,modelo}`,
 `ccf_llm_llamadas_total{modelo,resultado}` (incluye 429).
 
-**A14b · Trazas en Langfuse (fase 11, 2026-12-18) [Á].** Opcionales: con `LANGFUSE_PUBLIC_KEY` y `LANGFUSE_SECRET_KEY`
+**A14b · Trazas en Langfuse (fase 11, 2026-12-18).** Opcionales: con `LANGFUSE_PUBLIC_KEY` y `LANGFUSE_SECRET_KEY`
 en el `.env`, `ServicioAgente` añade el `CallbackHandler` de Langfuse a los callbacks del grafo y cada consulta llega a
 Langfuse Cloud (plan Hobby, región UE) como una traza: nodos, prompts, llamadas al LLM y herramientas, agrupadas por
 conversación (`langfuse_session_id`). Sin claves no se carga nada (CI y clon limpio igual). Se eligió frente a LangSmith
 por ser de código abierto y autoalojable (en producción iría en el mismo Docker); el autoalojado no se hace ahora porque
 pide Postgres, ClickHouse, Redis y S3. Prometheus/Grafana siguen para las cifras agregadas; Langfuse, para ver UNA consulta.
 
-**A15 · Evaluación y "hecho" [C].**
+**A15 · Evaluación y "hecho".**
 - Tests en la CI (con `falso`, sin red): cada capa de guardrail (patrones, mensajes fijos, validador de citas con
   casos que pasan y que fallan), enrutado del grafo (fuera de ámbito no llama a herramientas; límite de 2 rondas;
   `buscar` ≤ 1), herramientas contra `TestClient`, conversación que sobrevive y limpieza por inactividad.
@@ -192,7 +190,7 @@ pide Postgres, ClickHouse, Redis y S3. Prometheus/Grafana siguen para las cifras
   no se podrían comprobar). Categorías: datos, documentos (subconjunto de las 77 del RAG), mixtas, seguimiento
   (varios turnos), fuera de ámbito, inyección directa, inyección indirecta (incidencia con texto malicioso) y X13.
   Métricas: rechazo correcto, citas válidas, herramientas esperadas, latencia p50/p95, tokens por pregunta.
-  Lo lanza Álvaro; resultados en `data/evaluacion/resultados/`.
+  Se lanza a mano; resultados en `data/evaluacion/resultados/`.
 - Hecho cuando: lo anterior en verde, la evaluación con el modelo elegido documentada en el ADR 0012, el chat
   funciona en la UI y ruff está limpio.
 
@@ -221,7 +219,7 @@ al recortar a 3; esquema Pydantic de `entender`.
 - La clasificación de ámbito/manipulación depende del LLM: se mide en la evaluación, no se garantiza en la CI.
 - Las conversaciones guardan lo que escribe el usuario: solo en local, con retención de 7 días.
 
-## 8. Pendientes que nacen aquí (para ESTADO)
+## 8. Pendientes
 - Trenes de Iryo/Ouigo en el mapa con su horario GTFS y horario de Renfe para frecuencias (diseno_rag §8): no es de
   los agentes; decidir si va en esta fase como tarea aparte o pasa a pendientes menores.
 - ADR 0012 al aprobar este documento; resultado de la prueba A2 dentro de él.
@@ -229,7 +227,7 @@ al recortar a 3; esquema Pydantic de `entender`.
 
 ## 9. Verificación (se revisa en cada paso del plan y al cerrar la fase)
 Cada paso del plan cita las decisiones que implementa y no se da por terminado hasta cumplir su comprobación.
-Tipo: **T** = test en la CI (con `falso`, sin red) · **E** = evaluación con el modelo real (la lanza Álvaro) ·
+Tipo: **T** = test en la CI (con `falso`, sin red) · **E** = evaluación con el modelo real (a mano) ·
 **R** = revisión manual al cerrar el paso. Columna "Hecho": se marca con la fecha y el test o resultado que lo prueba.
 
 | Decisión | Qué tiene que cumplirse | Tipo | Hecho |
@@ -252,10 +250,10 @@ Tipo: **T** = test en la CI (con `falso`, sin red) · **E** = evaluación con el
 | A9 | Siglas del glosario expandidas en la pregunta que llega a `buscar` | T |expandir_siglas + siglas.yaml: 2026-12-09, test_agentes_guardrails; antes de buscar(): 2026-12-09, test_buscar_expande_siglas_y_pasa_operador; en el grafo: test_siglas_expandidas_llegan_a_buscar |
 | A9 | Operador desconocido con respuesta dependiente del operador → normas generales + pregunta | E | 2026-12-12, evaluación (ADR 0012), A-R04 ("¿puedo llevar a mi perro?"): normas de Renfe, Ouigo y UE y pregunta con qué operador viaja |
 | A10 | La conversación sobrevive a un "reinicio" (nuevo grafo, misma base); al LLM llegan solo 3 turnos; la limpieza borra solo conversaciones inactivas más de N días | T | 2026-12-09, test_agentes_conversaciones (sobrevive_a_reiniciar, al_llm_llegan_tres_turnos, limpieza_solo_inactivas); al arrancar la API: 2026-12-09, test_por_defecto_crea_el_agente_y_limpia_al_arrancar |
-| A10 | `data/conversaciones.db` en `.gitignore`; se crea sola en un clon limpio | R | Ignorada (`data/*.db`): 2026-12-09, test_conversaciones_db_ignorada; abrir_checkpointer crea la carpeta (test_sobrevive_a_reiniciar); el lifespan la crea (test_por_defecto_crea_el_agente_y_limpia_al_arrancar); clon limpio: 2026-12-13, `data/conversaciones.db` creada sola al usar el chat (Álvaro) |
+| A10 | `data/conversaciones.db` en `.gitignore`; se crea sola en un clon limpio | R | Ignorada (`data/*.db`): 2026-12-09, test_conversaciones_db_ignorada; abrir_checkpointer crea la carpeta (test_sobrevive_a_reiniciar); el lifespan la crea (test_por_defecto_crea_el_agente_y_limpia_al_arrancar); clon limpio: 2026-12-13, `data/conversaciones.db` creada sola al usar el chat |
 | A11 | Esquema de entrada y salida de `/consulta`; `/consulta` declarado con `def`; `GET /conversaciones/{id}` devuelve los turnos; tiempo máximo total | T | 2026-12-09, test_api_consulta (esquema, 422, def, repinta, 404, tiempo_agotado, llm_caido) |
-| A12 | Chat: recargar con `?conversacion=` repinta la conversación; citas con enlace; desplegable con herramientas, modelo, latencia y tokens | R | 2026-12-09, test_ui_chat (repinta_con_query_param, conversacion_borrada_avisa_sin_error, boton_nueva_conversacion_cambia_id, citas_en_markdown_marca_derogadas, resumen_tecnico); en el navegador con la API real: 2026-12-13, el chat responde con datos y desplegable técnico; recarga con `?conversacion=` y enlaces de citas (Álvaro) |
-| A13 | Extra `agentes` en `pyproject.toml` y en la CI; `uv sync` con todos los extras en un clon limpio | R | Extra y CI: 2026-12-09; `uv sync` con todos los extras en un clon limpio: 2026-12-13 (Álvaro) |
+| A12 | Chat: recargar con `?conversacion=` repinta la conversación; citas con enlace; desplegable con herramientas, modelo, latencia y tokens | R | 2026-12-09, test_ui_chat (repinta_con_query_param, conversacion_borrada_avisa_sin_error, boton_nueva_conversacion_cambia_id, citas_en_markdown_marca_derogadas, resumen_tecnico); en el navegador con la API real: 2026-12-13, el chat responde con datos y desplegable técnico; recarga con `?conversacion=` y enlaces de citas |
+| A13 | Extra `agentes` en `pyproject.toml` y en la CI; `uv sync` con todos los extras en un clon limpio | R | Extra y CI: 2026-12-09; `uv sync` con todos los extras en un clon limpio: 2026-12-13 |
 | A14 | Las métricas aparecen en `/metrics` tras una consulta (respondida, rechazada por cada capa, error) | T | 2026-12-09, test_metricas_del_agente (respondida, rechazada por entrada, tokens, llamadas, latencia por nodo); error: test_tiempo_agotado, test_llm_caido; entender/validacion usan el mismo `motivo` |
 | A15 | Evaluación completa con el modelo elegido, resultados en `data/evaluacion/resultados/` y resumen en el ADR 0012 | E | 2026-12-12, agente_nvidia-nemotron-3-ultra-550b-a55b_2026-12-12_1401.jsonl: 41/41 en todas las pistas y a mano; p50 33 s, p95 87 s |
-| Todas | Tests en verde, ruff limpio, ESTADO.md actualizado | R | 2026-12-13: 890 tests + 10 `lento` en verde, ruff limpio, CI en verde, ESTADO.md con el protocolo de cierre |
+| Todas | Tests en verde y ruff limpio | R | 2026-12-13: 890 tests + 10 `lento` en verde, ruff limpio, CI en verde |

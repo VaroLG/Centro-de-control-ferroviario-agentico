@@ -111,7 +111,7 @@ services:
       # Con Qdrant como servidor, esta carpeta solo guarda la ficha del índice (indice.json: modelo, léxicos y
       # fragmentos por documento). La escribe ccf-indexar y la lee la API antes de buscar: tiene que estar en el
       # volumen (2026-12-14: en la imagen daba PermissionError, es de root).
-      # shortcut: la ficha vive aparte de su colección (volumen datos vs qdrant-datos); si se borra solo uno, el
+      # Limitación conocida: la ficha vive aparte de su colección (volumen datos vs qdrant-datos); si se borra solo uno, el
       # RAG falla hasta reindexar. Guardarla en los metadatos de la colección de Qdrant lo evitaría.
       VECTORSTORE_RUTA: /datos/vectorstore
       # El .env dice 127.0.0.1 (correcto en Windows); dentro del contenedor solo se atendería a sí mismo.

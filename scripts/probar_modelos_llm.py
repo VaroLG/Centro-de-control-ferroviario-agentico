@@ -1,7 +1,7 @@
 """Compara modelos LLM (Ultra frente a otros) antes de fijar el modelo por defecto (diseno_agentes A2; ADR 0012).
 
 Qué mide: para 5 preguntas fijas, si el modelo pide las herramientas correctas, cuánto tarda y cuántos tokens
-gasta. Es UNA llamada por pregunta, con un prompt provisional (los definitivos llegan con el grafo, Tarea 6):
+gasta. Es UNA llamada por pregunta, con un prompt provisional (los definitivos están en el grafo):
 no se ejecuta ninguna herramienta, solo se mira cuáles pide. Por eso el resultado es orientativo.
 
 Uso (con LLM_PROVIDER=nvidia y LLM_API_KEY en el .env):

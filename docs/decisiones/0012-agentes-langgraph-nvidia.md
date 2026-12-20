@@ -58,7 +58,7 @@ el proveedor comercial concreto.
   → el grafo necesita sus 2 rondas para ese caso (Tarea 6).
 - Mistral agotó el tiempo en la mixta las 3 veces (~124 s = 30 s × reintentos): una sola llamada puede pasar de los
   90 s de la consulta, así que el límite total de la Tarea 8 debe cortar de verdad.
-- **Decisión (Álvaro):** Ultra sigue por defecto (empata en acierto, más capaz en la redacción según las
+- **Decisión:** Ultra sigue por defecto (empata en acierto, más capaz en la redacción según las
   comparativas públicas, latencia dentro de presupuesto); alternativa `nvidia/nemotron-3.5-super-vl-120b-a12b`
   (más rápida en preguntas simples), un cambio de `LLM_MODEL`. La calidad de redacción con citas se mide en la
   evaluación completa (A15, Tarea 10).

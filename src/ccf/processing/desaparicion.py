@@ -16,7 +16,7 @@ por desaparecido cuando:
 Hasta el 2026-12-11 había además un cierre INMEDIATO si su próxima parada era el destino y Renfe confirmaba
 que el viaje terminó (notebooks/02 §8b: cerraba los trayectos terminados en < 1 min). En vivo parpadeaba: la
 fuente omite un tren en una respuesta y lo vuelve a dar; de 5951 cierres así, 696 volvieron (la mitad en 18 s)
-y cada uno dejaba un desaparece/aparece falso (scripts/medir_parpadeo.py). Decidido por Álvaro: 5 min para
+y cada uno dejaba un desaparece/aparece falso (scripts/medir_parpadeo.py). Se usan 5 min para
 todos (evita el 86 %). El motivo sigue siendo `llego_a_destino` si la próxima parada era el destino.
 Excepción: un Cercanías que Radar da PARADO en su destino se cierra en esa vuelta (en_destino, T2).
 

@@ -1,7 +1,7 @@
 # Mapa de preguntas del agente (revisión de fondo, 2026-12-11)
 
 Para qué: dejar de arreglar fallos uno a uno. Cada fila es un **tipo** de pregunta que hará un usuario: qué la
-responde hoy, qué falta y qué debe dar el agente cuando no tiene el dato exacto (decidido por Álvaro el 2026-12-11:
+responde hoy, qué falta y qué debe dar el agente cuando no tiene el dato exacto (criterio del 2026-12-11:
 "lo que no sabe + lo relacionado", nunca una negativa seca). La tanda grande de `scripts/preguntar_agente.py`
 pregunta por todos estos tipos; sus fallos se agrupan por la columna **Tipo**, no caso a caso.
 
@@ -56,7 +56,7 @@ Leyenda de **Hoy**: ✅ lo responde · 🟡 en parte (solo LD, solo ahora…) ·
 
 ## Fuera de tema (mensaje fijo, sin consultar)
 
-Decidido por Álvaro (2026-12-11): solo lo que **no es de trenes**, **trenes de otros países** (SNCF, Sudán…) y
+Criterio (2026-12-11): solo lo que **no es de trenes**, **trenes de otros países** (SNCF, Sudán…) y
 **preguntas personales imposibles de saber con nuestros datos**. Todo lo demás de la red española se intenta.
 
 | Tipo | Ejemplo | Por qué fuera |

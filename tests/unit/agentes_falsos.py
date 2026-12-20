@@ -1,13 +1,13 @@
-"""Dobles de prueba compartidos por los tests de los agentes (Tarea 4 y siguientes de docs/plan_agentes.md).
+"""Dobles de prueba compartidos por los tests de los agentes (herramientas, grafo, servicio y API).
 
 Son FUNCIONES normales, no fixtures: cada archivo de tests declara sus fixtures llamándolas. Así no hace falta
-`conftest.py` ni imports "mágicos" de fixtures, y la Tarea 6 (grafo) puede reutilizar la misma base.
+`conftest.py` ni imports "mágicos" de fixtures, y los tests del grafo reutilizan la misma base.
 
 - `base_de_ejemplo()`: base SQLite en memoria con trenes, estaciones, incidencias, alertas y eventos.
 - `cliente_contra(motor)`: `ClienteAPI` que habla con la API REAL en memoria (TestClient), como en
   test_cliente_api.py: si la API cambia un esquema, estos tests rompen.
 - `cliente_sin_api()`: `ClienteAPI` cuya red siempre falla (APINoDisponible en cada llamada).
-- `api_con_agente(guion)`: la API en memoria con un `ServicioAgente` de prueba (Tarea 8).
+- `api_con_agente(guion)`: la API en memoria con un `ServicioAgente` de prueba.
 - `BuscadorFalso`: sustituye a `ccf.rag.busqueda.buscar` y apunta con qué argumentos lo llamaron.
 """
 

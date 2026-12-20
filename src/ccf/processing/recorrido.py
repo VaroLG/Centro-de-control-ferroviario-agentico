@@ -41,7 +41,7 @@ def marcar_recorrido(tren: Tren, recorrido: list[ParadaRecorrido]) -> list[Parad
     if tren.proxima_estacion_codigo is None:
         limite = float("inf")  # terminó: todas pasadas
     else:
-        # shortcut: primera aparición de la próxima estación; un recorrido que repite estación (circular)
+        # Limitación conocida: primera aparición de la próxima estación; un recorrido que repite estación (circular)
         # se marcaría mal. Si aparece alguno en los datos, usar también la última estación para desempatar.
         limite = next((p.orden for p in recorrido if p.estacion_codigo == tren.proxima_estacion_codigo), 0)
     return [ParadaMarcada(p, p.orden < limite, _hora_aprox(p, tren.retraso_min)) for p in recorrido]

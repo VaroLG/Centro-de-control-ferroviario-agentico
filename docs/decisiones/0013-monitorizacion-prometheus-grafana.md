@@ -25,7 +25,7 @@ Herramienta decidida el 2026-12-03 (ADR 0008): Prometheus + Grafana.
    variable del panel · B) métrica `ccf_llm_coste_euros_total` · C) sin coste.
 
 ## Decisión
-1-A, 2-A, 3-A, 4-A, 5-A y 6-A (Álvaro, 2026-12-13).
+1-A, 2-A, 3-A, 4-A, 5-A y 6-A (2026-12-13).
 - Métricas nuevas en `ccf/api/metricas.py`. Son Gauge que `/metrics` vacía y rellena en cada lectura
   (`actualizar_metricas_del_dato`; las consultas están en `storage/repositorio.py`):
   - `ccf_dato_antiguedad_segundos`: desde el último OK de cualquier fuente, como `/health`. Vale +Inf sin datos.
@@ -68,7 +68,7 @@ Herramienta decidida el 2026-12-03 (ADR 0008): Prometheus + Grafana.
 - Que el sondeo esté parado no aparece en `ccf_fuente_caida` (se congela el último estado): se ve en
   `ccf_dato_antiguedad_segundos` > 120 s.
 
-## Verificación (2026-12-13, en vivo con `ccf-todo` y la base real; Álvaro)
+## Verificación (2026-12-13, en vivo con `ccf-todo` y la base real)
 - Prometheus: el objetivo `ccf-api` sale UP y `ccf_trenes` devuelve los trenes por segmento y obsoleto.
 - Grafana: la fuente de datos aprovisionada responde al Test ("Successfully queried the Prometheus API") y el
   panel muestra las dos familias en vivo: la fila Dato con datos desde el arranque y la fila Sistema con las

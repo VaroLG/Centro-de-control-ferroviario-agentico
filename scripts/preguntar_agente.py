@@ -2,8 +2,8 @@
 
 Para qué: el chat fallaba en preguntas normales ("¿qué tren lleva más retraso?" → un tren congelado). En vez de
 esperar a toparse con los fallos, este script hace 20 preguntas de los tipos habituales sobre trenes y estaciones
-que existen AHORA y apunta cuál sería la respuesta correcta. Claude revisa después el JSONL (y las conversaciones
-en data/conversaciones.db) y convierte cada fallo en un test y un arreglo.
+que existen AHORA y apunta cuál sería la respuesta correcta. Después se revisa el JSONL (y las conversaciones
+en data/conversaciones.db) y cada fallo se convierte en un test y un arreglo.
 
 Uso (con `uv run ccf-todo` arrancado en otra terminal; tarda unos 25 min con el razonamiento del Ultra):
     uv run python scripts/preguntar_agente.py              # semilla al azar (queda apuntada en cada línea)
@@ -45,12 +45,12 @@ from ccf.processing.normalizacion import MADRID
 CARPETA_RESULTADOS = Path("data/evaluacion/resultados")
 Pregunta = dict[str, Any]  # tipo, pregunta, herramientas (alguna debe usarse) y esperado (la respuesta correcta)
 
-# Tipo → cuántas por tanda (20, decidido con Álvaro el 2026-12-11).
+# Tipo → cuántas por tanda (20).
 PLAN: list[tuple[str, int]] = [
     ("retraso", 3), ("donde", 3), ("origen_destino", 3), ("ha_pasado_si", 2), ("ha_pasado_no", 2),
     ("salida_estacion", 2), ("mas_retraso", 1), ("mas_retraso_ld", 1), ("inexistente", 1), ("obsoleto", 2),
 ]
-# Revisión de fondo (2026-12-11, Álvaro: "dejar de corregir uno a uno"): todos los tipos del mapa de preguntas, los
+# Revisión de fondo: todos los tipos del mapa de preguntas, los
 # que se responden, los que no tienen dato exacto (deben dar lo relacionado) y los que deben quedar fuera.
 PLAN_AMPLIO: list[tuple[str, int]] = [
     ("retraso", 2), ("donde", 2), ("origen_destino", 2), ("ha_pasado_si", 2), ("ha_pasado_no", 1),
@@ -596,7 +596,7 @@ def main() -> None:
     print("\nPor tipo (bien / hechas):")
     for tipo, oks in por_tipo.items():
         print(f"  {tipo:18s} {sum(oks)}/{len(oks)}")
-    print(f"\nPistas de fallo: {dict(fallos) or 'ninguna'}. Revisión a mano: dile a Claude que mire {ruta}.")
+    print(f"\nPistas de fallo: {dict(fallos) or 'ninguna'}. Revisión a mano en {ruta}.")
 
 
 if __name__ == "__main__":

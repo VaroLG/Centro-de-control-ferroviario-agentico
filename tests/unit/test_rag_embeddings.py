@@ -1,7 +1,7 @@
 """Tests de los embeddings (src/ccf/rag/embeddings.py; diseno_rag R5, R11).
 
 Sin modelos ni red: el local se prueba con un modelo FALSO inyectado y la API con un transporte httpx
-simulado. El test con bge-m3 de verdad está marcado `lento` (lo ejecuta Álvaro: descarga ~2 GB).
+simulado. El test con bge-m3 de verdad está marcado `lento` (descarga ~2 GB).
 """
 
 import json

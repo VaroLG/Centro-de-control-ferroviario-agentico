@@ -176,7 +176,7 @@ class MetricasAPI:
             self.llm_tokens.labels(tipo, modelo)
         for resultado in ("ok", "error"):
             self.llm_llamadas.labels(modelo, resultado)
-        # shortcut: solo nodo="total"; los nodos del grafo (ccf.agentes.grafo) pierden su primera medida en el
+        # Limitación conocida: solo nodo="total"; los nodos del grafo (ccf.agentes.grafo) pierden su primera medida en el
         # p95 por nodo. Si molesta, exponer la lista de nodos del grafo y prepararlos aquí también.
         self.agente_latencia.labels("total")
 

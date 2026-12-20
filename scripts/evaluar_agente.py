@@ -1,4 +1,4 @@
-"""Evaluación del agente con el modelo real sobre un escenario FIJO (Tarea 10; diseno_agentes A15).
+"""Evaluación del agente con el modelo real sobre un escenario FIJO (diseno_agentes A15).
 
 Qué hace: carga data/evaluacion/escenario_agente.yaml en una base en memoria, levanta la API sobre ella (TestClient,
 sin ccf-todo) con un agente que usa el LLM de la configuración (LLM_* del .env) y el RAG real, y hace las preguntas

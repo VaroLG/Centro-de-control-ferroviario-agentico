@@ -1,4 +1,4 @@
-"""Página del chat con el agente (fase 7, Tarea 9; diseño A12). La registra `ccf/ui/app.py`.
+"""Página del chat con el agente (diseño A12). La registra `ccf/ui/app.py`.
 
 Qué conversación se pinta (foco de revisión 4):
 - El id vive en dos sitios: en `st.session_state` (lo ya pintado en esta sesión del navegador) y en la URL

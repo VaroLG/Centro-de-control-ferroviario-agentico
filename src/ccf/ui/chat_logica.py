@@ -1,4 +1,4 @@
-"""Lógica pura del chat con el agente (Tarea 9, diseño A12): textos y carga inicial, sin Streamlit.
+"""Lógica pura del chat con el agente (diseño A12): textos y carga inicial, sin Streamlit.
 
 Va aparte de la página (`paginas/chat.py`) para probarla con funciones normales, sin `AppTest`, y en la CI, que
 no instala el extra `ui`. La página solo pinta lo que estas funciones devuelven.

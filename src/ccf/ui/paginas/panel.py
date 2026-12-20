@@ -1,6 +1,6 @@
 """Página del panel de estado (mapa, retrasos, incidencias, alertas). La registra `ccf/ui/app.py`.
 
-Es el contenido que antes tenía app.py, sin cambios de comportamiento (Tarea 9 de la fase 7). Con `st.navigation`
+Es el contenido que antes tenía app.py, sin cambios de comportamiento. Con `st.navigation`
 cada página es un script aparte que Streamlit ejecuta ENTERO, de arriba abajo, en cada interacción del usuario. Lo
 único que persiste entre ejecuciones es `st.session_state`. Por eso el script es corto y delega en vistas.
 """

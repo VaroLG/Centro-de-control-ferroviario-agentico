@@ -28,7 +28,7 @@ Reglas (las razones están en diseno_rag R3 y en los casos reales comprobados el
 6. Bloques CADUCADOS (atributo fecha_caducidad <= hoy): no se indexan ni abren niveles de la ruta. Caso
    real: las especificaciones transitorias 1 (Control de Circulación por Radio) y 2 antiguas del Libro 4
    del RCF caducaron el 2018-01-09 (18 artículos); la ET1 actual es la de Bloqueo Eléctrico Manual y
-   reutiliza su numeración "4ET1.x". Decidido con Álvaro el 2026-12-04: solo se indexa lo actual. (Los
+   reutiliza su numeración "4ET1.x". Solo se indexa lo actual. (Los
    derogados sí se indexan, regla 5: su texto ya es solo "(Derogado)", que es el dato actual.)
 7. Por seguridad, si aun así un número se repitiera en bloques distintos, el segundo se distingue con el
    nombre del primer nivel de su ruta que cambie ("… · Bloqueo eléctrico manual") y se avisa en el log.

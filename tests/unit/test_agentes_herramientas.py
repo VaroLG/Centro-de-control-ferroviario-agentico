@@ -1,4 +1,4 @@
-"""Tests de las herramientas del agente (docs/plan_agentes.md, Tarea 4; diseño A4, A5).
+"""Tests de las herramientas del agente (diseño A4, A5).
 
 Las herramientas leen la API REAL en memoria (TestClient) a través de `ClienteAPI`, con la base de ejemplo de
 agentes_falsos.py. El RAG se sustituye por `BuscadorFalso`: aquí se prueba lo que la herramienta le pasa a
@@ -301,7 +301,7 @@ def test_estacion_ambigua_devuelve_candidatos(herr):
 
 
 def test_nombre_exacto_contenido_en_otra_estacion_pregunta_cual(herr):
-    """E6 (2026-12-11, decidido por Álvaro): "Delicias" se resolvía sin avisar a la de Madrid, cuando casi siempre se
+    """E6: "Delicias" se resolvía sin avisar a la de Madrid, cuando casi siempre se
     pregunta por Zaragoza - Delicias. Si otra estación contiene el nombre como palabra entera, se pregunta siempre
     ("Ávila" y "Ávila-Norte"). Una palabra a medias no cuenta ("Tol" no está en "Tolosa")."""
     r = herr.ejecutar("estado_estacion", {"nombre": "avila"})

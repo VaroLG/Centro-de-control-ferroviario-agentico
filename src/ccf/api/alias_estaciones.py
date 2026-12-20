@@ -26,7 +26,7 @@ def normalizar(texto: str) -> str:
 
 @cache
 def _alias() -> dict[str, list[str]]:
-    # shortcut: se lee una vez por proceso; tras editar el JSON hay que reiniciar la API.
+    # Limitación conocida: se lee una vez por proceso; tras editar el JSON hay que reiniciar la API.
     return json.loads(RUTA_ALIAS.read_text(encoding="utf-8"))["alias"]
 
 

@@ -11,8 +11,8 @@ Cómo se corta una sección larga (de más a menos preferible):
 Las piezas se juntan en trozos de hasta TAMANO_MAXIMO caracteres, y cada trozo nuevo empieza repitiendo
 las últimas piezas del anterior hasta SOLAPAMIENTO caracteres.
 
-Tamaño provisional, en CARACTERES (decidido con Álvaro el 2026-12-04): el tokenizador de bge-m3 se
-descarga de Hugging Face y desde el entorno de Claude no se llega. El notebook 06 §1 mide las longitudes
+Tamaño en CARACTERES y no en tokens: así el troceado no depende de descargar el tokenizador de bge-m3.
+El notebook 06 §1 mide las longitudes
 en tokens y fija el valor definitivo. Como orientación, en español 1 token ≈ 4 caracteres.
 
 La ruta ("RCF › Libro segundo › … › 2.1.2.7 Parada") NO se mete en `texto`: va en su campo y se antepone

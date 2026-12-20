@@ -1,4 +1,4 @@
-"""Evaluación del agente con el modelo real: escenario fijo y puntuación (Tarea 10; diseno_agentes A15).
+"""Evaluación del agente con el modelo real: escenario fijo y puntuación (diseno_agentes A15).
 
 Fuera de `ccf.agentes` a propósito: carga el escenario escribiendo en la base, y A4 prohíbe que el agente importe
 `ccf.storage`. Lo usan scripts/evaluar_agente.py (la evaluación) y sus tests.

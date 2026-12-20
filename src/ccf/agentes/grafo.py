@@ -1,4 +1,4 @@
-"""Grafo del agente (docs/diseno_agentes.md A6-A9; plan_agentes.md Tarea 6).
+"""Grafo del agente (docs/diseno_agentes.md A6-A9).
 
     pregunta → filtro → entender → planificar ⇄ herramientas → redactar → validar → respuesta
                  │         │           │        (≤ 2 rondas)      ↑          │
@@ -18,7 +18,7 @@
 - rechazar: devuelve el mensaje fijo del caso. También la presentación de `ayuda`, que no es un rechazo.
 
 `mensajes` es lo único que se acumula entre turnos (pregunta y respuesta final de cada uno): es lo que ve
-`entender` de la conversación, y lo que la Tarea 8 devolverá en GET /conversaciones/{id}.
+`entender` de la conversación, y lo que devuelve GET /conversaciones/{id}.
 """
 
 from __future__ import annotations
@@ -134,14 +134,14 @@ def construir_grafo(
         mensaje = pedir(insistir=False)
         tokens = _sumar(estado, mensaje)
         if not mensaje.tool_calls and estado["rondas"] == 0:
-            # Primera ronda sin pedir nada: una vez más, pidiendo la herramienta más cercana (2026-12-11, Álvaro:
+            # Primera ronda sin pedir nada: una vez más, pidiendo la herramienta más cercana:
             # aunque no se pueda responder exacto, se da lo relacionado; el mensaje fijo era una negativa seca).
             mensaje = pedir(insistir=True)
             tokens = _sumar({**estado, "tokens": tokens}, mensaje)
         cambios: dict[str, Any] = {"peticiones": mensaje.tool_calls, "tokens": tokens}
         if not mensaje.tool_calls and estado["rondas"] == 0:
             # Pregunta de datos o documentos sin consultar nada: el validador no exigiría citas y pasaría una
-            # respuesta "de memoria". Se corta aquí (decisión de la Tarea 6).
+            # respuesta "de memoria". Se corta aquí.
             cambios |= {"rechazo": "validacion", "mensaje_fijo": "validacion"}
         return cambios
 

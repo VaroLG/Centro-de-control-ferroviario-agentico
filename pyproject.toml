@@ -79,8 +79,7 @@ dev = [
 # - [[tool.uv.index]] declara el índice de PyTorch. `explicit = true`: solo se usa para los paquetes que lo
 #   pidan en [tool.uv.sources]; todo lo demás sigue saliendo de PyPI.
 # - [tool.uv.sources] lo pide para torch, solo en Linux (marker). Windows no cambia.
-# Al tocar esto hay que regenerar uv.lock con `uv lock` en el equipo de Álvaro: ni la VM de Claude ni su
-# entorno llegan a download.pytorch.org.
+# Al tocar esto hay que regenerar uv.lock con `uv lock` (necesita llegar a download.pytorch.org).
 [[tool.uv.index]]
 name = "pytorch-cpu"
 url = "https://download.pytorch.org/whl/cpu"

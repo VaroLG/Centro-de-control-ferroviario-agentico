@@ -206,7 +206,7 @@ def test_cliente_alertas_pasa_filtros_nuevos(cliente_api, motor):
 
 
 def test_estaciones_por_nombre(cliente_api, motor):
-    # D1 (Tarea 4 de la fase 7): la herramienta `estado_estacion` busca la estación por nombre con este método.
+    # D1: la herramienta `estado_estacion` busca la estación por nombre con este método.
     guardar(motor, tablas.estaciones, [
         Estacion(codigo="37200", nombre="Ávila", lat=40.6, lon=-4.7, es_cercanias=False),
         Estacion(codigo="04040", nombre="Madrid-Chamartín", lat=40.5, lon=-3.7, ciudad="Madrid", es_cercanias=True),
@@ -335,7 +335,7 @@ def test_tiempo_agotado_es_api_no_disponible():
         ClienteAPI("http://api.test", http=http).trenes()
 
 
-# --- Agente: consultar y conversacion (fase 7, Tarea 9) -------------------------------------------------------
+# --- Agente: consultar y conversacion --------------------------------------------------------------------
 
 
 def test_consultar_y_conversacion_contra_la_api(monkeypatch):

@@ -7,7 +7,7 @@ base, se ejecutan las herramientas como las ejecutaría el agente y se cuentan l
 
 Uso (sin ccf-todo; lee la base, no escribe nada):
     uv run python scripts/auditar_herramientas.py                      # data/ccf.db
-    uv run python scripts/auditar_herramientas.py --base copia.db      # otra base (Claude usa una copia)
+    uv run python scripts/auditar_herramientas.py --base copia.db      # otra base (p. ej., una copia)
 
 Escribe el informe en data/evaluacion/resultados/auditoria_<fecha_hora>.md y lo muestra. Es una lista de pistas:
 cada una se revisa a mano antes de convertirla en un arreglo.

@@ -67,7 +67,7 @@ class FuenteDato(ModeloDominio):
 
 
 class RespuestaAgente(ModeloDominio):
-    """Lo que devuelve una consulta (cuerpo de `POST /consulta`, Tarea 8)."""
+    """Lo que devuelve una consulta (cuerpo de `POST /consulta`)."""
 
     conversacion_id: str
     respuesta: str
@@ -84,7 +84,7 @@ class RespuestaAgente(ModeloDominio):
 
 
 class TurnoGuardado(ModeloDominio):
-    """Un turno de una conversación guardada (GET /conversaciones/{id}, Tarea 8): para repintar el chat."""
+    """Un turno de una conversación guardada (GET /conversaciones/{id}): para repintar el chat."""
 
     pregunta: str
     respuesta: RespuestaAgente

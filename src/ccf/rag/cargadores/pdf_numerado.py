@@ -15,7 +15,7 @@ dice si ahí empieza un apartado). El motor común (`secciones_desde_paginas`) h
 - acumula el texto de cada apartado y la página donde empieza,
 - deshace los saltos de línea del PDF (une las líneas de un mismo párrafo y las palabras partidas).
 
-Identificadores (formato del YAML de evaluación, decidido con Álvaro el 2026-12-04):
+Identificadores (formato del YAML de evaluación):
 UE "art. 19", "anexo I art. 3", "anexo II", "considerando 12" · Renfe "Título IX", "Título IX · 2",
 "Título IX · 2.4" · Ouigo e Iryo "3.2.5", "13.3".
 """

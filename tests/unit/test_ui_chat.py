@@ -1,4 +1,4 @@
-"""Tests del chat con el agente en la UI (docs/plan_agentes.md, Tarea 9; diseño A12; foco de revisión 4).
+"""Tests del chat con el agente en la UI (diseño A12).
 
 Dos niveles:
 - La lógica pura (`ccf.ui.chat_logica`) se prueba sin Streamlit: corre también en la CI, que no instala `ui`.

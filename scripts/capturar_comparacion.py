@@ -10,7 +10,7 @@ Decidir con datos dos reglas de la consolidación (processing/consolidacion.py):
 Para eso hacen falta las dos fuentes capturadas a la vez y varias veces seguidas: las capturas
 de la fase 1 eran de momentos distintos.
 
-Uso (desde la raíz del repo; lo ejecuta Álvaro, el entorno de Claude no llega a estas APIs):
+Uso (desde la raíz del repo; necesita red para llegar a las APIs):
 
     uv run python scripts/capturar_comparacion.py              # 20 minutos, cada 30 s
     uv run python scripts/capturar_comparacion.py --minutos 30

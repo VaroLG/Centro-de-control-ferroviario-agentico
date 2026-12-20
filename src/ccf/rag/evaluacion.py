@@ -12,7 +12,7 @@ Y para las 12 preguntas fuera del corpus (sin referencias):
 - Rechazo correcto: fracción de ellas que `buscar()` rechaza. Su contrapartida, los falsos rechazos
   (preguntas buenas rechazadas), se mide sobre las 64 con referencias.
 
-Qué es un acierto (decidido con Álvaro el 2026-12-04): la referencia es una SECCIÓN (doc + seccion);
+Qué es un acierto: la referencia es una SECCIÓN (doc + seccion);
 cualquier trozo de esa sección vale. El ranking se cuenta por secciones: si salen dos trozos del mismo
 artículo, la sección cuenta UNA vez, en la posición del primero (si no, inflarían MRR y nDCG).
 """

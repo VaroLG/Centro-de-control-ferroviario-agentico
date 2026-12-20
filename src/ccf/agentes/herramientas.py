@@ -1,8 +1,8 @@
-"""Herramientas de solo lectura del agente (docs/diseno_agentes.md A4, A5; plan_agentes.md Tarea 4).
+"""Herramientas de solo lectura del agente (docs/diseno_agentes.md A4, A5).
 
 Cómo encaja:
 - El LLM ve las herramientas con `definiciones()` (nombre, descripción y esquema de argumentos, para
-  `bind_tools`) y pide una por su nombre con unos argumentos. El grafo (Tarea 6) la ejecuta con `ejecutar()`.
+  `bind_tools`) y pide una por su nombre con unos argumentos. El grafo la ejecuta con `ejecutar()`.
 - Los datos se leen de la API por HTTP con `ClienteAPI`, nunca de la base (A4): así el "solo lectura" lo
   garantiza la arquitectura (solo hay métodos GET) y cada llamada queda medida en /metrics.
 - Resultados COMPACTOS (A5): solo los campos útiles y como mucho `MAX_ELEMENTOS`; `total` dice cuántos había,
@@ -38,7 +38,7 @@ log = logging.getLogger(__name__)
 
 MAX_ELEMENTOS = 10  # por herramienta (A5); el resto se resume con `total` → "y N más"
 # estado_estacion lleva DOS listas de trenes: con 10 en cada una, Chamartín o Sants daban ~6.000 caracteres (~2.000
-# tokens, más latencia). Con 5 y sin campos repetidos, 2.000-2.800 (T7, 2026-12-11, decidido por Álvaro).
+# tokens, más latencia). Con 5 y sin campos repetidos, 2.000-2.800 (T7).
 MAX_TRENES_ESTACION = 5
 MAX_TEXTO_INCIDENCIA = 300  # caracteres: el texto de un aviso puede ser una página entera
 Buscar = Callable[[str, int, Filtros | None], ResultadoBusqueda]  # la firma de ccf.rag.busqueda.buscar
@@ -323,7 +323,7 @@ class Herramientas:
         if codigo is None:
             return None
         if self._estaciones is None:
-            # shortcut: catálogo leído una vez por proceso (cambia una vez al día); reiniciar la API lo refresca.
+            # Limitación conocida: catálogo leído una vez por proceso (cambia una vez al día); reiniciar la API lo refresca.
             self._estaciones = {e.codigo: e.nombre for e in self.cliente.estaciones()}
         return self._estaciones.get(codigo, codigo)
 
@@ -498,7 +498,7 @@ class Herramientas:
             if not candidatas:
                 return _error("estado_estacion", f"No hay ninguna estación que se llame {args.nombre!r}.")
             exactas = [e for e in candidatas if normalizar(e.nombre) == normalizar(args.nombre)]
-            # E6 (2026-12-11, decidido por Álvaro): con una exacta, si OTRA la contiene como palabra entera
+            # E6: con una exacta, si OTRA la contiene como palabra entera
             # ("Delicias" → "Zaragoza - Delicias"), también se pregunta: casi siempre se quería la otra.
             contenedoras = [e for e in candidatas if e not in exactas and contiene_palabra(e.nombre, args.nombre)]
             complejos = {e.complejo for e in candidatas}
@@ -589,20 +589,20 @@ class Herramientas:
         )
 
     def trenes_entre(self, args: ArgsTrenesEntre) -> ResultadoHerramienta:
-        # T4 (2026-12-11): "¿qué trenes van de Madrid a Barcelona?" no tenía herramienta. Decidido por Álvaro: solo
+        # T4 (2026-12-11): "¿qué trenes van de Madrid a Barcelona?" no tenía herramienta. Solo
         # destino FINAL del tren (no los que paran y siguen), y una ciudad cuenta con todas sus estaciones.
         codigos = {}
         for lado, texto in (("origen", args.origen), ("destino", args.destino)):
             codigos[lado] = self._codigos_de(texto)
             if not codigos[lado]:
                 return _error("trenes_entre", f"No hay ninguna ciudad ni estación que se llame {texto!r}.")
-        # shortcut: filtra en la herramienta los ~500 trenes de /trenes; si crecen mucho, filtro origen/destino en la API.
+        # Limitación conocida: filtra en la herramienta los ~500 trenes de /trenes; si crecen mucho, filtro origen/destino en la API.
         # Diccionario por id: un tren puede salir de A y además haber pasado por otra estación de A (no se repite).
         trenes = {
             t.id: t for t in self.cliente.trenes()
             if t.origen_codigo in codigos["origen"] and t.destino_codigo in codigos["destino"]
         }
-        # T4b (2026-12-18, decidido por Álvaro): "¿a qué hora salió el último tren de Zaragoza a Madrid?" fallaba
+        # T4b: "¿a qué hora salió el último tren de Zaragoza a Madrid?" fallaba
         # porque casi todos son AVE Barcelona → Madrid que solo PARAN en Zaragoza, y el origen de T4 los dejaba fuera.
         # Se añaden los que ya pasaron por una estación de `origen` y van a `destino`, con su hora de paso (la misma
         # que `ya_pasaron` de estado_estacion). Se ordena aquí, en código: no se deja al modelo filtrar una lista.
@@ -720,7 +720,7 @@ class Herramientas:
     def _con_lo_mas_reciente(
         herramienta: str, datos: list[dict[str, Any]], total: int, trenes: list[TrenSalida]
     ) -> ResultadoHerramienta:
-        """`fuente` y `hora` del resultado = las del tren con el dato más reciente (plan, Tarea 4)."""
+        """`fuente` y `hora` del resultado = las del tren con el dato más reciente (diseno_agentes A5)."""
         reciente = max(trenes, key=lambda t: t.ts_ingesta, default=None)
         return _resultado(
             herramienta, datos, total,

@@ -77,7 +77,7 @@ CMD ["ccf-ui"]
 # ---------------------------------------------------------------------------------------------------------------
 FROM base AS api
 USER root
-# shortcut: este paso va después de copiar src/, así que cada cambio de código reinstala los extras (torch
+# Limitación conocida: este paso va después de copiar src/, así que cada cambio de código reinstala los extras (torch
 # incluido) desde la caché de uv: unos segundos, sin descargar. Si molesta, separar dependencias y código
 # como en base.
 RUN --mount=type=cache,target=/root/.cache/uv \

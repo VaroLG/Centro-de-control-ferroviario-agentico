@@ -1,4 +1,4 @@
-"""Tests de POST /consulta y GET /conversaciones/{id} (docs/plan_agentes.md, Tarea 8; diseño A3, A11, A14).
+"""Tests de POST /consulta y GET /conversaciones/{id} (diseño A3, A11, A14).
 
 Sin red: la API en memoria con un `ServicioAgente` cuyo LLM es `ModeloFalso` (guion, como en test_agentes_grafo.py)
 y cuyas herramientas leen esa misma API por HTTP (`api_con_agente` en agentes_falsos.py).

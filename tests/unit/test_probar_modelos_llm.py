@@ -1,7 +1,7 @@
-"""Test del script de la prueba Ultra frente a Super (docs/plan_agentes.md, Tarea 5, paso 2; diseño A2).
+"""Test del script de la prueba Ultra frente a Super (diseño A2).
 
 El script se lanza a mano con la clave real; aquí se ejecuta con LLM_PROVIDER=falso y un guion, para que
-no tenga "errores tontos" (columnas, recuento, clasificación) cuando Álvaro lo lance de verdad.
+no tenga "errores tontos" (columnas, recuento, clasificación) cuando se lance de verdad.
 Los scripts no son un paquete: se cargan por su ruta con importlib.
 """
 

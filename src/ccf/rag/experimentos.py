@@ -4,7 +4,7 @@ Por qué no se hace dentro del notebook: en CPU, indexar 1.445 trozos con cada m
 por el reordenador tarda bastante. Aquí se calcula en segundo plano (`scripts/evaluar_rag.py`) y se deja
 TODO en disco; el notebook 06 solo lee esos archivos y hace tablas, gráficas y la conclusión.
 
-Bloques (decididos con Álvaro el 2026-12-04; uno por modelo para tener resultados completos cuanto antes):
+Bloques (uno por modelo para tener resultados completos cuanto antes):
 
     B1  bge-m3    reindexar con BM25 + disperso → denso, +BM25, +disperso   × {sin, con reordenación} = 6
     B2  e5-large  indexar con BM25              → denso, +BM25              × {sin, con}              = 4
@@ -29,7 +29,7 @@ Tres ideas para que cueste poco:
 Corregir una pregunta que ya está (otra referencia, otro tipo) no necesita volver a buscar: el notebook
 recalcula las métricas desde el ranking guardado (`evaluacion.recalcular`).
 
-La ganadora la elige Álvaro mirando el notebook (con 76 preguntas las diferencias pequeñas engañan, riesgo
+La ganadora se elige a mano mirando el notebook (con 76 preguntas las diferencias pequeñas engañan, riesgo
 §7 de diseno_rag) y se la pasa a B4 y B5 con su nombre: `bge-m3__bm25__rr`.
 """
 

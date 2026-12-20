@@ -13,7 +13,7 @@ El indexado va en tres pasos y cada uno tiene su modelo:
   sin consultar nada más.
 - `Cita`: lo mínimo para que una persona encuentre el texto original ("RCF, 2.1.2.7").
 
-Decisiones (2026-12-04, con Álvaro):
+Decisiones:
 - El identificador de sección sigue el formato del YAML de evaluación, para comparar directamente:
   rcf "2.1.2.7" · lsf/ue "art. 19" (Anexo I de la UE: "anexo I art. 3") · renfe_ccgt "Título IX · 2.4" ·
   Ouigo/Iryo "3.2.5" · puntualidad = título del desplegable. El título del apartado va aparte (`titulo`).
@@ -138,15 +138,15 @@ class Fragmento(ModeloDominio):
 class Filtros(ModeloDominio):
     """Qué fragmentos pueden salir en una búsqueda (R8). Por defecto: todos, de cualquier operador.
 
-    Los derogados salen por defecto, MARCADOS (vigente=False). Cambio sobre R8 decidido con Álvaro el
-    2026-12-04: en el índice no hay texto antiguo (los caducados no se indexan y de un derogado solo queda
+    Los derogados salen por defecto, MARCADOS (vigente=False). Cambio sobre R8: en el
+    índice no hay texto antiguo (los caducados no se indexan y de un derogado solo queda
     "(Derogado)"), así que no se puede dar nada derogado como vigente; y que algo esté derogado es un dato
     actual que el agente tiene que poder decir (pregunta T11).
     """
 
     solo_vigentes: bool = False  # True = excluir también los derogados
     # Operador con el que viaja el usuario: entran SUS condiciones y las normas generales (BOE, UE), que
-    # obligan a todos; quedan fuera las de los otros operadores. Decidido con Álvaro el 2026-12-04.
+    # obligan a todos; quedan fuera las de los otros operadores.
     operador: OperadorRag | None = None
 
 

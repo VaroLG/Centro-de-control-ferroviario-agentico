@@ -1,4 +1,4 @@
-# Conjunto de evaluación del RAG (fase 6) · v4 2026-12-08 (validado por Álvaro; X04, X06, X08 y X15 con referencias de Iryo/Renfe/Ouigo).
+# Conjunto de evaluación del RAG (fase 6) · v4 2026-12-08 (X04, X06, X08 y X15 con referencias de Iryo/Renfe/Ouigo).
 #
 # Para qué sirve: medir la RECUPERACIÓN (no la respuesta redactada, eso es la fase 7).
 #   - Recall@5: acierto si ALGUNA de las `referencias` aparece entre los 5 primeros trozos.

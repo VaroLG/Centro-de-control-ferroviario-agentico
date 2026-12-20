@@ -123,7 +123,7 @@ class ClienteFalso:
             "cercanias": UmbralesSalida(segmento="cercanias", aviso_min=15, grave_min=30),
         }
         self.error_al_guardar: ErrorAPI | None = None  # si se pone, `guardar_umbrales` lo lanza
-        # Chat (Tarea 9): conversaciones guardadas por id y, si se pone, el error que lanza `consultar`.
+        # Chat: conversaciones guardadas por id y, si se pone, el error que lanza `consultar`.
         self.conversaciones: dict[str, ConversacionSalida] = {}
         self.error_consulta: ErrorAPI | None = None
         self.caida = False  # True: todos los métodos lanzan APINoDisponible

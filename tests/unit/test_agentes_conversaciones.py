@@ -1,4 +1,4 @@
-"""Tests de las conversaciones persistentes (docs/plan_agentes.md, Tarea 7; diseño A10).
+"""Tests de las conversaciones persistentes (diseño A10).
 
 Sin red: el LLM es `ModeloFalso` y cada turno es un saludo (`entiende("ayuda")` → una sola llamada al LLM y
 mensaje fijo), porque aquí importa lo que se GUARDA, no cómo se responde. El checkpointer es el SqliteSaver real

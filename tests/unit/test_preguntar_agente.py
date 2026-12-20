@@ -1,6 +1,6 @@
 """Test del script de preguntas autogeneradas con datos reales (scripts/preguntar_agente.py, 2026-12-11).
 
-El script se lanza a mano con ccf-todo arrancado (la VM de Claude no llega al LLM). Aquí se prueba contra la API
+El script se lanza a mano con ccf-todo arrancado y el LLM configurado. Aquí se prueba contra la API
 real en memoria con la base de ejemplo de los agentes: que cada tipo de pregunta elige bien su tren o estación y
 apunta la respuesta correcta, y que las comprobaciones automáticas distinguen una respuesta buena de una mala.
 Los scripts no son un paquete: se cargan por su ruta con importlib.

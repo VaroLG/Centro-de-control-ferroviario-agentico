@@ -1,4 +1,4 @@
-"""Tests de la capa del LLM (src/ccf/agentes/llm.py; diseno_agentes A1, A3; plan_agentes Tarea 1).
+"""Tests de la capa del LLM (src/ccf/agentes/llm.py; diseno_agentes A1, A3).
 
 Sin red ni clave: los proveedores reales solo se CONSTRUYEN (ChatOpenAI no llama a nadie al crearse) y se
 comprueba su configuración; el comportamiento se prueba con el ModeloFalso y su guion.
@@ -96,7 +96,7 @@ def test_falso_con_guion_agotado_falla(monkeypatch):
 
 
 def test_falso_sirve_with_structured_output(monkeypatch):
-    class Comprension(BaseModel):  # el de verdad llega en la Tarea 6; aquí basta uno cualquiera
+    class Comprension(BaseModel):  # el de verdad está en grafo.py; aquí basta uno cualquiera
         tipo: str
 
     monkeypatch.setenv("LLM_PROVIDER", "falso")

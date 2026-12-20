@@ -1,6 +1,6 @@
-"""Tests de la evaluación del agente con el modelo real (docs/plan_agentes.md, Tarea 10; diseño A15).
+"""Tests de la evaluación del agente con el modelo real (diseño A15).
 
-La evaluación se lanza a mano con la clave real (la VM de Claude no llega al LLM). Aquí se prueba sin red: que el
+La evaluación se lanza a mano con la clave real del LLM. Aquí se prueba sin red: que el
 escenario fijo se carga y tiene lo que las preguntas dan por hecho, que la puntuación distingue bien y bien de mal,
 que el conjunto de preguntas es válido y que el script corre de punta a punta con LLM_PROVIDER=falso.
 """
