@@ -1,5 +1,5 @@
 # syntax=docker/dockerfile:1
-# Imágenes del centro de control (fase 9). Un solo Dockerfile con tres etapas ("targets"); cada servicio del
+# Imágenes del centro de control (ADR 0014). Un solo Dockerfile con tres etapas ("targets"); cada servicio del
 # compose elige la suya y así ni la UI ni el sondeo cargan con torch:
 #   base → sondeo, migraciones y ccf-referencia (solo las dependencias base)
 #   ui   → base + Streamlit (extra `ui`)

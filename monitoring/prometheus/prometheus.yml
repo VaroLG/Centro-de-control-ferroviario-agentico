@@ -1,4 +1,4 @@
-# Qué lee Prometheus y cada cuánto (fase 8, ADR 0013).
+# Qué lee Prometheus y cada cuánto (ADR 0013).
 global:
   # Cada 15 s pide /metrics. El sondeo escribe cada 10 s: se ve casi cada vuelta sin cargar la API.
   scrape_interval: 15s

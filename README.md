@@ -114,36 +114,83 @@ Grafana con 3 días de funcionamiento continuo en Docker (análisis en `notebook
 
 ## Puesta en marcha
 
+### Requisitos
+
+- [uv](https://docs.astral.sh/uv/getting-started/installation/), que instala también Python 3.12:
+  ```bash
+  curl -LsSf https://astral.sh/uv/install.sh | sh                                # macOS y Linux
+  powershell -ExecutionPolicy ByPass -c "irm https://astral.sh/uv/install.ps1 | iex"   # Windows
+  ```
+- Git. Docker (Docker Desktop, o Docker Engine con Compose v2) solo para la monitorización o el despliegue en
+  contenedores.
+- Disco: la instalación ligera (panel) es pequeña; la completa ocupa ~1,8 GB de entorno más ~2,3 GB de modelos.
+- Para el asistente: una clave gratuita de [build.nvidia.com](https://build.nvidia.com) o de
+  [console.groq.com](https://console.groq.com), o un modelo local con Ollama o LM Studio.
+
+### Configuración (`.env`)
+
+```bash
+cp .env.example .env
+```
+
+Casi todo tiene un valor por defecto válido. Lo que hay que rellenar depende de lo que vayas a usar:
+
+| Variable | Cuándo hace falta |
+|---|---|
+| `HTTP_USER_AGENT` | Siempre: pon tu correo real (RadarDeTrenes pide un contacto en el User-Agent) |
+| `LLM_PROVIDER`, `LLM_API_KEY` (y `LLM_MODEL`, opcional) | Solo para el asistente. Vacías: la API arranca igual y `/consulta` responde 503 |
+| `GRAFANA_ADMIN_PASSWORD` | Solo con Docker o con la monitorización: sin ella, Compose no arranca |
+| `CCF_API_KEY` | Solo para cambiar umbrales por la API (`PUT /umbrales`) |
+| `LANGFUSE_PUBLIC_KEY`, `LANGFUSE_SECRET_KEY` | Opcionales: trazas del agente en Langfuse |
+
+### Arranque rápido: el panel, sin claves
+
+Datos en tiempo real, detección de alertas, API y panel, sin el asistente (no hace falta ninguna clave):
+
 ```bash
 git clone https://github.com/VaroLG/Centro-de-control-ferroviario-agentico.git
 cd Centro-de-control-ferroviario-agentico
-uv sync --extra rag --extra rag-modelos --extra ui --extra agentes   # todo; `uv sync` a secas DESINSTALA los extras
-cp .env.example .env       # y rellena los valores
-uv run pytest
-uv run ruff check .
+uv sync --extra ui
+cp .env.example .env           # pon tu correo en HTTP_USER_AGENT
+uv run alembic upgrade head    # crea la base (SQLite en data/ccf.db)
+uv run ccf-todo                # sondeo + API + panel en una terminal; Ctrl+C lo para todo
 ```
 
-Capa de datos: crear la base y lanzar el sondeo (desde la raíz del repo):
+Panel en http://localhost:8501 (los primeros trenes aparecen en unos segundos) y API en
+http://127.0.0.1:8000/docs. La salida queda también en `data/logs/ccf-AAAA-MM-DD.log`.
+
+Opcional: la referencia histórica de retrasos de Larga Distancia, para que las alertas también avisen cuando un
+tren va peor de lo que suele (sin ella se usan solo los umbrales fijos). Usa el último mes ya cerrado:
 
 ```bash
-uv run alembic upgrade head    # crea o actualiza las tablas (por defecto, SQLite en data/ccf.db)
-uv run ccf-referencia --mes 2026-11   # referencia de retrasos LD (CSV de Trenalia; una vez por mes cerrado)
+uv run ccf-referencia --mes AAAA-MM   # p. ej. el mes anterior al actual
+```
+
+### Instalación completa: asistente y RAG
+
+```bash
+uv sync --extra rag --extra rag-modelos --extra ui --extra agentes   # todo; `uv sync` a secas DESINSTALA los extras
+uv run ccf-indexar             # trocea data/knowledge_base e indexa en Qdrant embebido (data/vectorstore/)
+uv run ccf-todo
+```
+
+`rag-modelos` trae torch, y la primera vez se descargan de Hugging Face bge-m3 y el reordenador (unos 2,3 GB).
+Rellena `LLM_*` en `.env` (ver abajo) y el chat del panel queda activo.
+
+Cada proceso también se puede lanzar por separado, en su propia terminal:
+
+```bash
 uv run ccf-sondeo --una-vez    # una vuelta: pide las fuentes, procesa y guarda
 uv run ccf-sondeo              # una vuelta cada 10 s hasta Ctrl+C (logs JSON; LOG_FORMATO=texto para leerlos)
 uv run ccf-api                 # API en http://127.0.0.1:8000 (documentación interactiva en /docs)
-```
-
-Panel (ADR 0009). Necesita el extra `ui` (ya instalado arriba) y, en otras dos terminales, `ccf-sondeo` y `ccf-api`:
-
-```bash
 uv run ccf-ui                  # panel en http://localhost:8501 (CCF_API_URL y CCF_UI_REFRESCO_S en .env)
 ```
 
-O los tres a la vez, en una sola terminal (logs mezclados; Ctrl+C los para; si uno cae, se paran todos). La salida
-de los tres queda también en `data/logs/ccf-AAAA-MM-DD.log`:
+Tests y linter:
 
 ```bash
-uv run ccf-todo                # sondeo + API (http://127.0.0.1:8000) + panel y chat (http://localhost:8501)
+uv run pytest -m "not lento"   # los `lento` necesitan los modelos y el corpus completo
+uv run ruff check .
 ```
 
 Para buscar fallos del agente con datos reales, con `ccf-todo` en marcha (20 preguntas autogeneradas, ~25 min;
@@ -151,13 +198,6 @@ resultado en `data/evaluacion/resultados/en_vivo_*.jsonl`):
 
 ```bash
 uv run python scripts/preguntar_agente.py
-```
-
-RAG (ADR 0010-0011). Necesita los extras `rag` y `rag-modelos` (ya instalados arriba; `rag-modelos`
-trae torch y la primera vez descarga bge-m3 y el reordenador de Hugging Face, unos 2,3 GB):
-
-```bash
-uv run ccf-indexar             # trocea data/knowledge_base e indexa en Qdrant embebido (data/vectorstore/)
 ```
 
 #### Documentación del RAG: qué trae el repo y qué no
@@ -207,21 +247,56 @@ Grafana en http://localhost:3000 (sin login, solo lectura) y Prometheus en http:
 
 ### Con Docker (ADR 0014)
 
-Todo el centro de control (sondeo, API con agente y RAG, panel, Qdrant, Prometheus y Grafana) en contenedores. Necesita
-Docker Desktop, el `.env` relleno y los modelos de Hugging Face ya descargados en el equipo (se montan en solo lectura;
-la primera vez, `uv run ccf-indexar` en local los descarga). **No a la vez que `ccf-todo` ni que `monitoring/`
-suelto**: mismos puertos y dos sondeos.
+Todo el centro de control (sondeo, API con agente y RAG, panel, Qdrant, Prometheus y Grafana) en contenedores. Las
+imágenes se publican en GitHub Container Registry desde `main` (`ghcr.io/varolg/ccf-base`, `-ui` y `-api`).
+**No a la vez que `ccf-todo` ni que `monitoring/` suelto**: mismos puertos y dos sondeos.
 
-```bash
-docker compose up -d --build     # construye las imágenes y arranca todo (la base se crea sola en un volumen)
-docker compose run --rm -v ./data/knowledge_base:/app/data/knowledge_base:ro api ccf-indexar   # índice RAG con tu carpeta, ~25 min
-docker compose run --rm api ccf-indexar   # o solo con los 3 documentos libres que trae la imagen
-docker compose logs -f api       # logs de un servicio
-docker compose down              # para; los datos quedan en los volúmenes (`down -v` los BORRA)
-```
+1. `.env` relleno, con `GRAFANA_ADMIN_PASSWORD` (ver la tabla de arriba).
+2. Los modelos del RAG en tu caché de Hugging Face, una sola vez (~2,3 GB). El contenedor de la API los lee de
+   ahí en solo lectura y sin red; sin ellos, el panel y el resto del asistente funcionan, pero la búsqueda en la
+   documentación no:
+   ```bash
+   uv sync --extra rag --extra rag-modelos
+   uv run python -c "from ccf.rag.embeddings import _cargar_sentence_transformer as e; from ccf.rag.busqueda import _cargar_cross_encoder as r; e('BAAI/bge-m3'); r('Alibaba-NLP/gte-multilingual-reranker-base')"
+   ```
+3. Arrancar:
+   ```bash
+   docker compose pull              # descarga las imágenes ya construidas (o `up -d --build` para construirlas tú)
+   docker compose up -d             # arranca todo (la base se crea sola en un volumen)
+   docker compose run --rm -v ./data/knowledge_base:/app/data/knowledge_base:ro api ccf-indexar   # índice RAG con tu carpeta, ~25 min
+   docker compose run --rm api ccf-indexar   # o solo con los 3 documentos libres que trae la imagen
+   docker compose logs -f api       # logs de un servicio
+   docker compose down              # para; los datos quedan en los volúmenes (`down -v` los BORRA)
+   ```
 
 Mismas direcciones que en local: panel http://localhost:8501, API http://localhost:8000/docs, Grafana
 http://localhost:3000. La base es SQLite en un volumen con nombre (sin PostgreSQL) y Qdrant corre como servidor.
+
+## Problemas frecuentes
+
+- **El asistente responde "el modelo de lenguaje no responde"**: el proveedor del LLM no contesta. Mira
+  `docker compose logs api` (o la terminal de `ccf-api`). Si NVIDIA da `DEGRADED function cannot be invoked`, su
+  servicio para ese modelo está caído: espera, o cambia de proveedor en `.env` (`LLM_PROVIDER=groq` y su clave) y
+  reinicia la API (`docker compose up -d --force-recreate api`). El proyecto nunca cambia de proveedor solo.
+- **`/consulta` responde 503**: falta `LLM_PROVIDER` o `LLM_API_KEY`, o el extra `agentes`.
+- **Compose no arranca y pide `GRAFANA_ADMIN_PASSWORD`**: rellénala en `.env`.
+- **Errores 429 de RadarDeTrenes**: hay dos sondeos a la vez (`ccf-todo` y Docker). Deja solo uno.
+- **Las respuestas sobre normativa dicen que la documentación no está disponible**: falta el índice (`ccf-indexar`)
+  o, en Docker, los modelos en la caché de Hugging Face (paso 2).
+- **`uv sync` ha quitado Streamlit o torch**: `uv sync` sin `--extra` desinstala los extras; repítelo con los que uses.
+
+## Limitaciones y seguridad
+
+- Pensado para **una máquina**: SQLite con un solo proceso de sondeo que escribe. Para varias réplicas habría que
+  pasar a PostgreSQL (`DATABASE_URL` ya lo admite) y repartir el sondeo.
+- El índice del RAG vive en dos volúmenes (`qdrant-datos` y la ficha `indice.json` en `datos`): si se borra solo uno,
+  hay que volver a lanzar `ccf-indexar`.
+- Los puertos se publican solo en `127.0.0.1` y los contenedores no corren como root. Grafana es de solo lectura sin
+  login y Prometheus no tiene autenticación: **no los expongas a internet** sin un proxy inverso con TLS y control de
+  acceso.
+- Las imágenes se construyen solo para `linux/amd64`.
+- La CI no prueba los modelos reales del RAG (se descargarían ~2,3 GB en cada ejecución): esos tests son `lento` y
+  se pasan en local.
 
 ## Atribución de datos
 

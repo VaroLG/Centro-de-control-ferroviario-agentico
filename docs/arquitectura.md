@@ -1,6 +1,6 @@
 # Arquitectura
 
-Estado final (fase 9, ADR 0014). Cada caja es un servicio del `docker-compose.yml` de la raíz (o un proceso de
+Despliegue con Docker Compose (ADR 0014). Cada caja es un servicio del `docker-compose.yml` de la raíz (o un proceso de
 `ccf-todo` en local); el detalle de cada pieza está en el ADR citado.
 
 ```

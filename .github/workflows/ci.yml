@@ -1,4 +1,4 @@
-# CI (fase 2, ampliada en la 10): en cada push y pull request, linter + tests y, si pasan, las imágenes Docker.
+# CI: en cada push y pull request, linter + tests y, si pasan, las imágenes Docker.
 # Los tests no usan la red: las fuentes se simulan con las respuestas reales de tests/fixtures/.
 name: CI
 
@@ -29,9 +29,9 @@ jobs:
       - name: Tests
         run: uv run pytest -q -m "not lento"
 
-  # Fase 10: construye las 3 etapas de docker/Dockerfile y, solo en los push a main, las publica en GHCR
+  # Construye las 3 etapas de docker/Dockerfile y, solo en los push a main, las publica en GHCR
   # (ghcr.io/varolg/ccf-base, -ui, -api). En pull requests y otras ramas solo construye: un Dockerfile roto
-  # se ve antes de llegar a main. Desplegar no es cosa de la CI: es `pull` + `up` en la máquina (infra/README.md).
+  # se ve antes de llegar a main. Desplegar no es cosa de la CI: es `docker compose pull` + `up -d` en la máquina (README).
   imagenes:
     needs: tests  # no gastar minutos construyendo (la etapa api trae torch) si los tests ya fallan
     runs-on: ubuntu-latest

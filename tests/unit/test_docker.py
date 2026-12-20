@@ -94,6 +94,8 @@ def test_cada_servicio_construye_una_etapa_que_existe_en_el_dockerfile():
     for nombre, build in construidos.items():
         assert build["dockerfile"] == "docker/Dockerfile", nombre
         assert build["target"] in etapas, nombre
+        # `docker compose pull` descarga `image`: tiene que ser la de la misma etapa que construye `build`.
+        assert _compose()["services"][nombre]["image"] == f"ghcr.io/varolg/ccf-{build['target']}:latest", nombre
 
 
 def test_sondeo_migraciones_y_api_comparten_la_misma_base():

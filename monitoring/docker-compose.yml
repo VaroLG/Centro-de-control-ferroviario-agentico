@@ -1,4 +1,4 @@
-# Monitorización (fase 8, ADR 0013): Prometheus lee GET /metrics de la API cada 15 s y Grafana lo dibuja.
+# Monitorización (ADR 0013): Prometheus lee GET /metrics de la API cada 15 s y Grafana lo dibuja.
 #
 # Arranque, desde la raíz del repo y con la API en marcha (`uv run ccf-todo` o `uv run ccf-api`):
 #   docker compose --env-file .env -f monitoring/docker-compose.yml up -d
@@ -24,6 +24,10 @@ services:
       - prometheus-datos:/prometheus  # volumen con nombre: sobrevive a `down` y a borrar el contenedor
     ports:
       - "127.0.0.1:9090:9090"  # solo desde este ordenador, no desde la red local
+    # prometheus.yml lee host.docker.internal:8000. Docker Desktop (Windows, macOS) ya resuelve ese nombre;
+    # en Docker Engine de Linux no existe salvo que se declare así (host-gateway = la IP del anfitrión).
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
     restart: unless-stopped
 
   grafana:

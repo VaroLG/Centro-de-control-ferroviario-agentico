@@ -1,6 +1,8 @@
-# Centro de control completo en contenedores (fase 9, versión reducida: SQLite en un volumen, sin PostgreSQL).
+# Centro de control completo en contenedores (ADR 0014: SQLite en un volumen, sin PostgreSQL).
 #
-#   docker compose up -d --build      # construye las imágenes (docker/Dockerfile) y arranca todo
+#   docker compose pull               # descarga las imágenes ya publicadas en GHCR (las construye la CI en main)
+#   docker compose up -d              # arranca todo con esas imágenes
+#   docker compose up -d --build      # o construye tú las imágenes (docker/Dockerfile) y arranca
 #   docker compose logs -f api        # logs de un servicio (JSON, como en ccf-todo)
 #   docker compose down               # para y borra los contenedores; los VOLÚMENES (datos) se conservan
 #                                     # (`down -v` los borraría: base, conversaciones, índice y métricas)
@@ -21,7 +23,7 @@
 # únicamente las variables que usa: si alguien entrara en la UI, no encontraría ninguna clave.
 name: ccf
 
-# Prometheus + Grafana de la fase 8, sin tocarlos (ADR 0013). Prometheus sigue leyendo
+# Prometheus + Grafana (ADR 0013), el mismo compose que se puede usar suelto. Prometheus sigue leyendo
 # host.docker.internal:8000, que ahora es el puerto que publica el contenedor de la API.
 include:
   - monitoring/docker-compose.yml
@@ -30,6 +32,7 @@ services:
   # Crea o actualiza las tablas (Alembic) y termina. Sondeo y API esperan a que acabe bien: así nunca
   # arrancan contra una base vieja (comprobar_esquema los pararía con un error).
   migraciones:
+    image: ghcr.io/varolg/ccf-base:latest  # la publica la CI; `--build` la construye en local
     build: {context: ., dockerfile: docker/Dockerfile, target: base}
     command: ["alembic", "upgrade", "head"]
     environment:
@@ -42,6 +45,7 @@ services:
   # Sondeo cada 10 s + detección de alertas (ccf-sondeo). Único escritor de la base (SQLite en modo WAL:
   # un escritor y varios lectores, ADR 0006).
   sondeo:
+    image: ghcr.io/varolg/ccf-base:latest
     build: {context: ., dockerfile: docker/Dockerfile, target: base}
     environment:
       DATABASE_URL: sqlite:////datos/ccf.db
@@ -68,6 +72,7 @@ services:
 
   # API + agente + RAG (ccf-api). La imagen pesada: torch de CPU y ~4-5 GB de RAM con los modelos cargados.
   api:
+    image: ghcr.io/varolg/ccf-api:latest
     build: {context: ., dockerfile: docker/Dockerfile, target: api}
     env_file: .env  # LLM_*, CCF_API_KEY, EMBEDDINGS_*, RAG_*... (lo de `environment` manda sobre esto)
     environment:
@@ -106,6 +111,7 @@ services:
 
   # Panel Streamlit (ccf-ui). Solo habla con la API, por la red interna de Docker.
   ui:
+    image: ghcr.io/varolg/ccf-ui:latest
     build: {context: ., dockerfile: docker/Dockerfile, target: ui}
     environment:
       CCF_API_URL: http://api:8000  # "api" = el nombre del servicio de arriba

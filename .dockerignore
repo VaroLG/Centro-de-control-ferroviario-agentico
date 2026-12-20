@@ -1,4 +1,4 @@
-# Qué archivos del repo puede ver `docker build` (el "contexto"). Fase 9; tests/unit/test_docker.py lo comprueba.
+# Qué archivos del repo puede ver `docker build` (el "contexto"). tests/unit/test_docker.py lo comprueba.
 #
 # Es una LISTA DE PERMITIDOS: la primera regla lo excluye todo y las de "!" vuelven a incluir lo necesario.
 # Así, lo que se añada al repo en el futuro (otro .env, una base, un CSV grande) no entra por despiste.
