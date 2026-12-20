@@ -1,5 +1,5 @@
 # No repetir — trampas ya resueltas, por área
-Se lee cuando se toca el área correspondiente (ESTADO.md solo guarda las que afectan a todo el trabajo).
+Trampas ya resueltas, por área: se lee cuando se toca el área correspondiente.
 
 ## Fuentes de datos (ingesta)
 - Un arreglo de la ingesta no actúa hasta REINICIAR el sondeo (Python carga el código al arrancar). El filtro del
@@ -128,8 +128,8 @@ Se lee cuando se toca el área correspondiente (ESTADO.md solo guarda las que af
 - El LLM no deduce nada de campos como `obsoleto: true` ni de una lista vacía: lo que importe va en la `nota`
   (75530 obsoleto dado como "lleva 7 min"; tren inexistente → "no hay información fiable"). Y las horas, ya en Madrid:
   con UTC en ISO respondía "2026-12-10T23:31:14Z".
-- La VM de Claude no llega al LLM (NVIDIA, Groq): las pruebas con el modelo real las lanza Álvaro
-  (scripts/preguntar_agente.py) y Claude revisa los resultados, las conversaciones y data/logs.
+- Las pruebas con el modelo real (NVIDIA, Groq) se lanzan en local con scripts/preguntar_agente.py y se revisan
+  los resultados, las conversaciones y data/logs.
 - Una traza de Langfuse enseña lo que vio el agente, no si el dato era bueno: un retraso absurdo bien leído se depura
   en el historial del tren (/trenes/{id}/eventos), no en la traza.
 
@@ -156,21 +156,3 @@ Se lee cuando se toca el área correspondiente (ESTADO.md solo guarda las que af
 - La caché de Hugging Face va en solo lectura: sin `HF_HUB_OFFLINE=1`, huggingface_hub consulta la red e intenta
   escribir en ella.
 - Para volver a `ccf-todo`: `docker compose down` y `uv sync` con todos los extras (los lanzadores .exe se borraron).
-
-## Entorno de Claude (VM)
-- Ni el entorno de Claude ni la VM llegan a las APIs de datos, a ideadif.adif.es ni a Hugging Face: lo ejecuta Álvaro.
-- Desde la VM, leer data/ccf.db da 'disk I/O error': copiarla y leer la copia.
-- Git en la VM ve como modificados archivos con CRLF (no tiene autocrlf); no son cambios reales. Los commits los
-  hace Álvaro: desde la VM git deja .lock (no hay permiso de borrado).
-- Desde la VM no se puede borrar en la carpeta: nada de archivos de sonda temporales dentro del repo.
-- El disco de /sessions está lleno: entorno y caché de uv en /tmp (UV_PROJECT_ENVIRONMENT=/tmp/venv-ccf,
-  UV_CACHE_DIR=/tmp/uv-cache, UV_LINK_MODE=copy); sin `rag-modelos` (torch+CUDA no cabe). Si /tmp/venv-ccf es de
-  otra sesión (sin permiso de escritura), usar otro nombre y borrar la caché de uv tras el sync (el disco va justo).
-- Un proceso en segundo plano muere al acabar cada llamada (y cada llamada dura ≤ 3 min): pytest en tandas por letra
-  de archivo (a-q, r-z + integration). Si los venv de /tmp son de otra sesión y su python no se puede ejecutar:
-  `UV_PYTHON_INSTALL_DIR=/tmp/py-x uv venv /tmp/venv-x --python 3.12` + el .pth de abajo.
-- Si no cabe un venv nuevo en /tmp (2026-12-09: 761 MB libres): `uv venv /tmp/venv-mio --python 3.12` y un .pth con
-  la ruta de src/ + `import site; site.addsitedir("<venv ajeno>/lib/python3.12/site-packages")`; ruff: `<venv ajeno>/bin/ruff`.
-- /tmp se vacía entre días: el venv se rehace con `uv sync --frozen --extra ui --extra agentes --extra rag`
-  (UV_PROJECT_ENVIRONMENT=/tmp/venv-alv, sin rag-modelos). `uv lock` falla (no llega al índice de PyTorch): lo hace Álvaro.
-- Probar la UI/API de Álvaro: con Claude in Chrome en localhost (la VM no llega a su localhost); Docker no está en la VM.

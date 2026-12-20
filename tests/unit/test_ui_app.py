@@ -282,7 +282,8 @@ def test_panel_muestra_el_detalle():
     texto = _textos_panel(at)
     assert "Madrid → Sevilla" in texto
     assert "Córdoba" in texto and "13:00" in texto  # próxima estación y su hora, en hora de Madrid
-    assert "12 min" in texto and "20 min" in texto  # retraso actual y proyectado
+    cifras = {m.label: m.value for m in at.metric}  # retraso actual y proyectado: número solo, unidad en la etiqueta
+    assert cifras["Retraso (min)"] == "12" and cifras["Proyectado (min)"] == "20"
     assert "180 km/h" in texto
     assert "hace 30 s" in texto or "hace 31 s" in texto  # antigüedad del dato
     assert "estimada" in texto

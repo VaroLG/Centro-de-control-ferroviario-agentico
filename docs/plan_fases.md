@@ -15,9 +15,8 @@ Estado: ✅ hecha · 🔄 en curso · ⏳ pendiente
 | 6 | RAG | ✅ |
 | 7 | Agentes (LangGraph) + chat | ✅ |
 | 8 | Monitorización | ✅ |
-| 9 | Contenedores (opcional) | ✅ |
-| 10 | CI/CD completo + IaC (opcional) | 🔄 parcial (CI; sin IaC) |
-| 11 | Entrega | 🔄 |
+| 9 | Contenedores | ✅ |
+| 10 | CI/CD | 🔄 parcial (CI e imágenes en GHCR; sin despliegue) |
 
 ---
 
@@ -118,38 +117,17 @@ docs/img/panel_grafana_2026-12-13.png)
 - Panel de seguimiento (Prometheus + Grafana u otra opción).
 - Hecho cuando: el panel muestra las dos familias de métricas en vivo.
 
-## 9 · Contenedores (opcional) ✅ (cerrada 2026-12-14, versión reducida: SQLite en volumen, sin PostgreSQL; ADR 0014)
+## 9 · Contenedores ✅ (cerrada 2026-12-14, versión reducida: SQLite en volumen, sin PostgreSQL; ADR 0014)
 Dockerfiles (api, ui, ingesta) + `docker-compose.yml` con monitorización → `docker compose up`.
 - Hecho: un Dockerfile con 3 etapas (`docker/Dockerfile`), `docker-compose.yml` en la raíz con `include:` de
   `monitoring/`, verificado en vivo (ADR 0014 §Verificación).
 
-## 10 · CI/CD completo + IaC (opcional)
-Pipeline: lint + tests + build de imágenes + despliegue. Infraestructura en Terraform (herramientas de la asignatura).
-
-## 11 · Entrega
-README final, capturas o demo. Documento explicativo **redactado por Álvaro** (apoyo: `docs/decisiones/`,
-`docs/exploracion_datos.md`, "No repetir" de ESTADO.md).
+## 10 · CI/CD 🔄
+Pipeline: lint + tests + build de imágenes + despliegue.
+- Hecho: ruff + tests en cada push y construcción de las imágenes Docker, publicadas en GHCR desde `main`
+  (`.github/workflows/ci.yml`). Falta el despliegue.
 
 ---
 Transversal: la observabilidad se va añadiendo en cada fase (logs en la 2, métricas en la 4, uso del LLM en la 7)
 y se cierra en la 8.
 
----
-
-## Protocolo de cierre de fase
-Al cumplir el criterio de "hecho" de una fase:
-1. Tests en verde y commit + push.
-2. Actualizar `ESTADO.md` (decisiones, estado, próximo paso) y marcar la fase en la tabla de este documento.
-3. Claude recuerda **abrir una conversación nueva** para la siguiente fase y da el mensaje de arranque ya relleno.
-
-### Plantilla del mensaje de arranque
-```
-Proyecto: Centro de control ferroviario (carpeta "Centro de control ferroviario", repo
-https://github.com/VaroLG/Centro-de-control-ferroviario-agentico).
-Empezamos la FASE <N> — <nombre>.
-1. Lee primero ESTADO.md y después docs/plan_fases.md (sección de la fase <N>).
-2. Lee solo los documentos que ESTADO.md señale para esta fase: <lista>.
-Cómo terminó la fase anterior: <2-3 líneas: qué quedó hecho y qué quedó pendiente>.
-Primera tarea: <tarea concreta>.
-Trabajamos paso a paso: pregúntame antes de cada decisión de diseño, código con comentarios pedagógicos.
-```

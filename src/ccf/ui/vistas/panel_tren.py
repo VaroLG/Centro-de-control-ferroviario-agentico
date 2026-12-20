@@ -45,6 +45,11 @@ def _minutos(valor: int | None) -> str:
     return SIN_DATO if valor is None else f"{valor} min"
 
 
+def _cifra(valor: int | None) -> str:
+    """Solo el número, para st.metric (la unidad va en la etiqueta)."""
+    return SIN_DATO if valor is None else str(valor)
+
+
 def _origen_destino(tren: TrenDetalle) -> str:
     return f"{tren.origen_nombre or tren.origen_codigo} → {tren.destino_nombre or SIN_DATO}"
 
@@ -81,9 +86,11 @@ def _dibujar_detalle(tren: TrenDetalle) -> None:
     )
     # Las dos cifras que más mira el operador, en grande (fase 11). Dos columnas y no tres: el panel es estrecho
     # (un cuarto de la página) y con tres los números se cortaban; la velocidad sigue como texto.
+    # La unidad va en la etiqueta y no en la cifra: con "47 min" en una pantalla de 1422 px st.metric
+    # recortaba a "47 …" (capturas del 19-dic); solo con el número cabe incluso con 3 dígitos.
     actual, proyectado = st.columns(2)
-    actual.metric("Retraso", _minutos(tren.retraso_min))
-    proyectado.metric("Proyectado", _minutos(tren.retraso_proyectado_min))
+    actual.metric("Retraso (min)", _cifra(tren.retraso_min))
+    proyectado.metric("Proyectado (min)", _cifra(tren.retraso_proyectado_min))
     velocidad = SIN_DATO if tren.velocidad_kmh is None else f"{tren.velocidad_kmh} km/h"
     st.markdown(f"Velocidad: **{velocidad}**")
     st.markdown(f"Dato de posición: **{antiguedad_texto(tren.ts_posicion)}**, posición {_tipo_de_posicion(tren)}")

@@ -1,48 +1,82 @@
 # Centro de Control Ferroviario asistido por IA agéntica
 
-Repositorio: https://github.com/VaroLG/Centro-de-control-ferroviario-agentico
+Monitoriza en tiempo real la red ferroviaria española (Larga y Media Distancia y Cercanías), detecta anomalías en
+retrasos e incidencias y responde en lenguaje natural sobre el estado de la red y sobre la normativa y las
+condiciones de viaje, citando siempre la fuente.
 
-Monitoriza el estado de la red ferroviaria española, detecta anomalías en retrasos e
-incidencias y permite consultar en lenguaje natural tanto el estado actual como la
-documentación de procedimientos (RAG con citas).
+Punto de partida: [Trenes.pro](https://trenes.pro/) muestra qué ocurre en la red; este proyecto añade la capa que
+**detecta, explica y consulta procedimientos**.
 
-Punto de partida: [Trenes.pro](https://trenes.pro/) muestra qué ocurre en la red;
-este proyecto añade la capa que **detecta, explica, consulta procedimientos y propone acciones**.
+## Qué hace
 
-## Componentes
+- **Datos en tiempo real** de tres fuentes cruzadas (RadarDeTrenes, Trenalia y GTFS-RT de Renfe), sondeadas cada
+  10 s y unificadas en un esquema común, con limpieza de los fallos típicos de cada fuente.
+- **Detección de anomalías por reglas**, sin LLM: 6 tipos de alerta (retraso, salto de posición, corredor,
+  incidencia, pérdida de seguimiento y fallo de fuente) con umbrales por red y referencia histórica de cada tren.
+- **Panel web** con mapa, indicadores de la red, tablas de retrasos e incidencias y alertas ordenadas por
+  severidad, cada una con la evidencia de por qué saltó.
+- **Asistente conversacional**: un agente LangGraph que consulta la API (trenes, estaciones, alertas, recorridos) y
+  busca en la normativa ferroviaria y en las condiciones de los operadores (RAG), con guardrails y citas.
+- **Observabilidad**: métricas de la API, del dato y del agente en Prometheus + Grafana, logs en JSON y trazas
+  del agente en Langfuse (opcionales).
 
-Plan de desarrollo por fases: [docs/plan_fases.md](docs/plan_fases.md)
-
-| Componente | Dónde | Estado |
-|---|---|---|
-| Datos (ingesta + limpieza) | `src/ccf/ingestion`, `src/ccf/processing`, `src/ccf/storage` | ✅ fase 2 (`ccf-sondeo`; base con `alembic upgrade head`) |
-| Detección de anomalías | `src/ccf/detection` | ✅ fase 3 (`ccf-referencia`; alertas en `ccf-sondeo`) |
-| Agentes + guardrails | `src/ccf/agentes` | ✅ fase 7 (`POST /consulta`; chat en la UI; ADR 0012) |
-| RAG | `src/ccf/rag`, `data/knowledge_base` | ✅ fase 6 (`ccf-indexar`; búsqueda en `src/ccf/rag/busqueda.py`) |
-| API (FastAPI) | `src/ccf/api` | ✅ fase 4 (`ccf-api`; documentación en `/docs`, métricas en `/metrics`) |
-| UI Streamlit (panel + consulta) | `src/ccf/ui` | ✅ fase 5: panel (`ccf-ui`, http://localhost:8501) |
-| Monitorización | `src/ccf/api/metricas.py`, `src/ccf/observability`, `monitoring/` | ✅ fase 8 (Prometheus + Grafana, http://localhost:3000; ADR 0013) |
-| Contenedores (opcional) | `docker/`, `docker-compose.yml` | ✅ fase 9 (`docker compose up -d --build`; ADR 0014) |
-| CI/CD e IaC (opcional) | `.github/workflows/ci.yml` | 🔄 fase 10 parcial: ruff + tests en cada push y construcción de las imágenes Docker (publicadas en GHCR desde `main`); sin IaC |
+Arquitectura en una figura: [docs/arquitectura.md](docs/arquitectura.md). Las decisiones de diseño, con sus
+alternativas y su porqué, están en [docs/decisiones/](docs/decisiones/) (ADR 0001-0014).
 
 ## Capturas
 
-Panel en Docker (2026-12-17): la pestaña LD/MD con el detalle de un tren y lo que dice cada fuente, la tabla de alertas
-y la pestaña Cercanías filtrada por núcleo.
+Panel: pestaña LD/MD con los indicadores de la red sobre el mapa y el detalle de un tren con lo que dice cada
+fuente; tabla de alertas ordenada por severidad y, debajo, el porqué de una (una obra que corta la R2 de Rodalies,
+cruzada con los trenes que llevan retraso); pestaña Cercanías, núcleo de Barcelona.
 
-![Panel LD/MD con el detalle de un tren](docs/img/ui_panel_ld.png)
-![Tabla de alertas del panel](docs/img/ui_panel_alertas.png)
-![Pestaña Cercanías, núcleo de Madrid](docs/img/ui_panel_cercanias.png)
+![Panel LD/MD con los indicadores y el detalle de un tren](docs/img/ui_panel_ld.png)
+![Tabla de alertas y detalle de la alerta de la obra de la R2](docs/img/ui_panel_alertas.png)
+![Pestaña Cercanías, núcleo de Barcelona](docs/img/ui_panel_cercanias.png)
 
-Grafana con los 3 días de recogida en Docker (14-17 dic, análisis en `notebooks/08_metricas_docker.ipynb`):
+Asistente: respuesta con la fuente citada ([D1]) y los detalles técnicos (herramienta usada, modelo, latencia y
+tokens). Debajo, la traza de otra consulta en Langfuse: los 6 nodos del agente, con dos rondas de planificar y
+herramientas.
 
-![Panel de Grafana, 14-17 de diciembre](docs/img/grafana_3dias_docker.png)
+![Asistente respondiendo sobre el corredor Barcelona-Madrid](docs/img/ui_asistente.png)
+![Traza de una consulta en Langfuse: grafo de los 6 nodos](docs/img/langfuse_traza.png)
 
-## Resultados
+Grafana con 3 días de funcionamiento continuo en Docker (análisis en `notebooks/08_metricas_docker.ipynb`):
+
+![Panel de Grafana, 3 días en Docker](docs/img/grafana_3dias_docker.png)
+
+## Tecnologías
+
+| Pieza | Tecnología | Por qué (ADR) |
+|---|---|---|
+| Lenguaje y entorno | Python 3.12, [uv](https://docs.astral.sh/uv/) | 0003 |
+| Datos | SQLAlchemy + Alembic sobre SQLite (WAL) | 0006, 0014 |
+| API | FastAPI | 0004, 0008 |
+| Panel | Streamlit + pydeck | 0009 |
+| RAG | Qdrant + sentence-transformers (bge-m3, reordenador gte) | 0010, 0011 |
+| Agente | LangGraph + LLM por API compatible con OpenAI (NVIDIA Nemotron 3 Ultra por defecto; Groq o local) | 0002, 0012 |
+| Observabilidad | Prometheus + Grafana, Langfuse | 0013 |
+| Despliegue | Docker Compose; imágenes publicadas en GHCR | 0014 |
+| Calidad | pytest, ruff, GitHub Actions | `.github/workflows/ci.yml` |
+
+## Componentes
+
+| Componente | Dónde | Cómo se lanza |
+|---|---|---|
+| Datos (ingesta + limpieza) | `src/ccf/ingestion`, `src/ccf/processing`, `src/ccf/storage` | `ccf-sondeo` (base con `alembic upgrade head`) |
+| Detección de anomalías | `src/ccf/detection` | dentro de `ccf-sondeo`; referencia histórica con `ccf-referencia` |
+| API | `src/ccf/api` | `ccf-api` (documentación en `/docs`, métricas en `/metrics`) |
+| Panel y chat | `src/ccf/ui` | `ccf-ui` (http://localhost:8501) |
+| RAG | `src/ccf/rag`, `data/knowledge_base` | `ccf-indexar` |
+| Agente y guardrails | `src/ccf/agentes` | lo sirve `ccf-api` (`POST /consulta`) |
+| Monitorización | `src/ccf/api/metricas.py`, `src/ccf/observability`, `monitoring/` | Prometheus + Grafana (http://localhost:3000) |
+| Contenedores | `docker/`, `docker-compose.yml` | `docker compose up -d --build` |
+| CI | `.github/workflows/ci.yml` | ruff + tests en cada push; imágenes Docker en GHCR desde `main` |
+
+## Calidad y resultados
 
 | Qué | Cifra | Dónde |
 |---|---|---|
-| Tests | 928 rápidos (+1 con torch) y 10 `lento`, en verde; ruff limpio | `tests/`, CI |
+| Tests | 955 rápidos (+1 con torch) y 10 `lento`, en verde; ruff limpio | `tests/`, CI |
 | RAG | Recall@5 = 0,94 sobre 7 documentos (bge-m3 + reordenador, umbral 0,5) | notebook 06, ADR 0011 |
 | Agente | 41/41 en el escenario fijo; p50 33 s, p95 87 s | `scripts/evaluar_agente.py`, ADR 0012 |
 | Vaivén de Cercanías | trenes con saltos atrás: 17 % → 3 % | `scripts/medir_vaiven.py` |
@@ -74,7 +108,6 @@ Grafana con los 3 días de recogida en Docker (14-17 dic, análisis en `notebook
 ├── scripts/                 # Evaluaciones y mediciones puntuales (evaluar_*, medir_*, preguntar_agente)
 ├── docker/                  # Dockerfile (etapas base/ui/api); docker-compose.yml en la raíz
 ├── monitoring/              # Prometheus + Grafana con panel aprovisionado (para usarlo sin Docker del resto)
-├── infra/                   # IaC (opcional, sin hacer)
 ├── .github/workflows/       # CI: ruff, tests e imágenes Docker
 └── docs/                    # Diseño, decisiones (ADR 0001-0014), fuentes de datos, img/ (capturas)
 ```
@@ -90,7 +123,7 @@ uv run pytest
 uv run ruff check .
 ```
 
-Capa de datos (fase 2): crear la base y lanzar el sondeo (desde la raíz del repo):
+Capa de datos: crear la base y lanzar el sondeo (desde la raíz del repo):
 
 ```bash
 uv run alembic upgrade head    # crea o actualiza las tablas (por defecto, SQLite en data/ccf.db)
@@ -100,7 +133,7 @@ uv run ccf-sondeo              # una vuelta cada 10 s hasta Ctrl+C (logs JSON; L
 uv run ccf-api                 # API en http://127.0.0.1:8000 (documentación interactiva en /docs)
 ```
 
-Panel (fase 5, ADR 0009). Necesita el extra `ui` (ya instalado arriba) y, en otras dos terminales, `ccf-sondeo` y `ccf-api`:
+Panel (ADR 0009). Necesita el extra `ui` (ya instalado arriba) y, en otras dos terminales, `ccf-sondeo` y `ccf-api`:
 
 ```bash
 uv run ccf-ui                  # panel en http://localhost:8501 (CCF_API_URL y CCF_UI_REFRESCO_S en .env)
@@ -120,7 +153,7 @@ resultado en `data/evaluacion/resultados/en_vivo_*.jsonl`):
 uv run python scripts/preguntar_agente.py
 ```
 
-RAG (fase 6, ADR 0010-0011). Necesita los extras `rag` y `rag-modelos` (ya instalados arriba; `rag-modelos`
+RAG (ADR 0010-0011). Necesita los extras `rag` y `rag-modelos` (ya instalados arriba; `rag-modelos`
 trae torch y la primera vez descarga bge-m3 y el reordenador de Hugging Face, unos 2,3 GB):
 
 ```bash
@@ -149,7 +182,7 @@ Qué se puede hacer en cada caso:
   (trenes, retrasos, alertas), que va por la API; solo la búsqueda en la documentación responde que no está
   disponible. Si falta alguno de los 3 libres, también: el índice se considera roto y hay que reindexar.
 
-Agente (fase 7, ADR 0012). Necesita el extra `agentes` y el índice del RAG. Se configura en `.env` y lo sirve la
+Agente (ADR 0012). Necesita el extra `agentes` y el índice del RAG. Se configura en `.env` y lo sirve la
 propia `ccf-api` (`POST /consulta`, `GET /conversaciones/{id}`); sin configurar, la API arranca igual y
 `/consulta` responde 503:
 
@@ -163,7 +196,7 @@ Nunca se cambia de proveedor ni de modelo automáticamente: si NVIDIA falla, pas
 conversaciones se guardan en `data/conversaciones.db` (no se sube) y se borran tras 7 días sin uso
 (`CONVERSACIONES_RETENCION_DIAS`).
 
-Monitorización (fase 8, ADR 0013). Necesita Docker Desktop, `GRAFANA_ADMIN_PASSWORD` en `.env` y la API en
+Monitorización (ADR 0013). Necesita Docker Desktop, `GRAFANA_ADMIN_PASSWORD` en `.env` y la API en
 marcha (`ccf-todo` o `ccf-api`). Prometheus lee `/metrics` de la API cada 15 s y guarda 7 días de histórico:
 
 ```bash
@@ -172,7 +205,7 @@ docker compose --env-file .env -f monitoring/docker-compose.yml up -d   # `down`
 
 Grafana en http://localhost:3000 (sin login, solo lectura) y Prometheus en http://localhost:9090.
 
-### Con Docker (fase 9, ADR 0014)
+### Con Docker (ADR 0014)
 
 Todo el centro de control (sondeo, API con agente y RAG, panel, Qdrant, Prometheus y Grafana) en contenedores. Necesita
 Docker Desktop, el `.env` relleno y los modelos de Hugging Face ya descargados en el equipo (se montan en solo lectura;
@@ -198,3 +231,8 @@ http://localhost:3000. La base es SQLite en un volumen con nombre (sin PostgreSQ
 - Mapas: © colaboradores de OpenStreetMap.
 
 Detalle en [docs/fuentes_datos.md](docs/fuentes_datos.md).
+
+## Licencia
+
+Código bajo licencia [MIT](LICENSE). Los datos y documentos de terceros conservan su propia licencia (ver
+"Atribución de datos" y [data/knowledge_base/README.md](data/knowledge_base/README.md)).

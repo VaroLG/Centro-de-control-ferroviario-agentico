@@ -2,9 +2,9 @@
 Fecha: 2026-12-14 · Estado: aceptada · Modifica: ADR 0006 (PostgreSQL descartado)
 
 ## Contexto
-La fase 9 (opcional, plan_fases §9) pide imágenes para la API, la UI y la ingesta y un `docker-compose.yml` que lo
+La fase 9 (plan_fases §9) pide imágenes para la API, la UI y la ingesta y un `docker-compose.yml` que lo
 arranque todo junto con la monitorización de la fase 8. El ADR 0006 preveía pasar de SQLite a PostgreSQL al
-contenerizar. La entrega es antes del 2026-12-20 y la recogida de métricas de 4 días tiene que correr a la vez.
+contenerizar. Había poco margen de tiempo y la recogida de métricas de 4 días tenía que correr a la vez.
 
 ## Opciones consideradas
 1. **Base de datos**: A) SQLite en un volumen con nombre · B) PostgreSQL en su propio contenedor (el plan del ADR 0006).

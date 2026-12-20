@@ -44,3 +44,10 @@ Thumbs.db
 data/vectorstore_t*/
 data/evaluacion/resultados/cache_reordenador.jsonl
 data/evaluacion/resultados/logs/
+
+# Notas de trabajo personales: se quedan solo en local, no forman parte del proyecto
+ESTADO.md
+docs/documento_explicativo/
+docs/auditoria_ponytail_2026-12-09.md
+docs/revision_agente_2026-12-11.md
+docs/plan_ui.md
