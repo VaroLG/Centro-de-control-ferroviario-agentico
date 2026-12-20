@@ -98,6 +98,27 @@ def test_cada_servicio_construye_una_etapa_que_existe_en_el_dockerfile():
         assert _compose()["services"][nombre]["image"] == f"ghcr.io/varolg/ccf-{build['target']}:latest", nombre
 
 
+def test_la_api_lee_los_modelos_que_descarga_el_servicio_modelos():
+    """`modelos` escribe en hf-modelos y la API lee ese MISMO volumen, sin poder escribir (solo lectura)."""
+    servicios = _compose()["services"]
+    assert "hf-modelos:/hf" in servicios["modelos"]["volumes"]
+    assert "hf-modelos:/hf:ro" in servicios["api"]["volumes"]
+    assert "modelos" not in servicios["api"].get("depends_on", {})  # la API arranca sin esperar la descarga
+
+
+def test_la_api_espera_a_que_qdrant_acepte_conexiones():
+    servicios = _compose()["services"]
+    assert "healthcheck" in servicios["qdrant"]
+    assert servicios["api"]["depends_on"]["qdrant"]["condition"] == "service_healthy"
+
+
+def test_grafana_arranca_sin_contrasena_pero_nunca_con_la_de_serie():
+    """Sin `:?` (bloqueaba todo Compose si faltaba la variable) y con contraseña al azar si no se da."""
+    grafana = _compose("monitoring/docker-compose.yml")["services"]["grafana"]
+    assert ":?" not in grafana["environment"]["GF_SECURITY_ADMIN_PASSWORD"]
+    assert "/dev/urandom" in " ".join(grafana["entrypoint"])
+
+
 def test_sondeo_migraciones_y_api_comparten_la_misma_base():
     """El sondeo escribe, las migraciones crean las tablas y la API lee: si apuntaran a bases distintas, la API
     serviría una base vacía sin dar ningún error."""

@@ -7,7 +7,8 @@
 #     contenedor.
 # Parada: el mismo comando con `down` (el histórico de Prometheus se conserva en su volumen; `down -v` lo borra).
 #
-# Grafana:    http://localhost:3000  (sin login, solo lectura; para editar: usuario admin + GRAFANA_ADMIN_PASSWORD)
+# Grafana:    http://localhost:3000  (sin login, solo lectura; para editar: usuario admin + GRAFANA_ADMIN_PASSWORD,
+#             que es opcional: sin ella, el admin recibe una contraseña al azar en cada arranque)
 # Prometheus: http://localhost:9090  (Status → Targets: ccf-api debe salir UP)
 name: ccf-monitorizacion
 
@@ -32,9 +33,14 @@ services:
 
   grafana:
     image: grafana/grafana:13.3.0
+    # Sin GRAFANA_ADMIN_PASSWORD, cada arranque inventa una contraseña al azar para el admin: mirar los paneles no
+    # pide login (ver abajo) y nunca queda la de serie ("admin"). Antes la variable era obligatoria con ":?", pero
+    # Compose sustituye las ${...} de TODO el archivo, así que impedía arrancar incluso solo la API y el panel.
+    # "$$" = un "$" que Compose no toca y que interpreta el shell del contenedor. /run.sh es el arranque de la imagen.
+    entrypoint: ["/bin/sh", "-c", "export GF_SECURITY_ADMIN_PASSWORD=\"$${GF_SECURITY_ADMIN_PASSWORD:-$$(head -c 24 /dev/urandom | base64)}\"; exec /run.sh"]
     environment:
-      # ":?" hace fallar el arranque con ese mensaje si falta la variable: nunca un admin con la contraseña de serie.
-      GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_ADMIN_PASSWORD:?Falta GRAFANA_ADMIN_PASSWORD en .env}
+      # Para editar paneles: ponla en .env (usuario admin). Vacía = la contraseña al azar de arriba.
+      GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_ADMIN_PASSWORD:-}
       # Cualquiera que abra la página ve los paneles sin login, con el rol más bajo (Viewer: no edita nada).
       GF_AUTH_ANONYMOUS_ENABLED: "true"
       GF_AUTH_ANONYMOUS_ORG_ROLE: Viewer

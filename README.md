@@ -76,7 +76,7 @@ Grafana con 3 días de funcionamiento continuo en Docker (análisis en `notebook
 
 | Qué | Cifra | Dónde |
 |---|---|---|
-| Tests | 955 rápidos (+1 con torch) y 10 `lento`, en verde; ruff limpio | `tests/`, CI |
+| Tests | 966 rápidos (+1 con torch) y 10 `lento`, en verde; ruff limpio | `tests/`, CI |
 | RAG | Recall@5 = 0,94 sobre 7 documentos (bge-m3 + reordenador, umbral 0,5) | notebook 06, ADR 0011 |
 | Agente | 41/41 en el escenario fijo; p50 33 s, p95 87 s | `scripts/evaluar_agente.py`, ADR 0012 |
 | Vaivén de Cercanías | trenes con saltos atrás: 17 % → 3 % | `scripts/medir_vaiven.py` |
@@ -139,7 +139,7 @@ Casi todo tiene un valor por defecto válido. Lo que hay que rellenar depende de
 |---|---|
 | `HTTP_USER_AGENT` | Siempre: pon tu correo real (RadarDeTrenes pide un contacto en el User-Agent) |
 | `LLM_PROVIDER`, `LLM_API_KEY` (y `LLM_MODEL`, opcional) | Solo para el asistente. Vacías: la API arranca igual y `/consulta` responde 503 |
-| `GRAFANA_ADMIN_PASSWORD` | Solo con Docker o con la monitorización: sin ella, Compose no arranca |
+| `GRAFANA_ADMIN_PASSWORD` | Opcional: solo para editar paneles de Grafana (mirarlos no pide login) |
 | `CCF_API_KEY` | Solo para cambiar umbrales por la API (`PUT /umbrales`) |
 | `LANGFUSE_PUBLIC_KEY`, `LANGFUSE_SECRET_KEY` | Opcionales: trazas del agente en Langfuse |
 
@@ -236,7 +236,7 @@ Nunca se cambia de proveedor ni de modelo automáticamente: si NVIDIA falla, pas
 conversaciones se guardan en `data/conversaciones.db` (no se sube) y se borran tras 7 días sin uso
 (`CONVERSACIONES_RETENCION_DIAS`).
 
-Monitorización (ADR 0013). Necesita Docker Desktop, `GRAFANA_ADMIN_PASSWORD` en `.env` y la API en
+Monitorización (ADR 0013). Necesita Docker y la API en
 marcha (`ccf-todo` o `ccf-api`). Prometheus lee `/metrics` de la API cada 15 s y guarda 7 días de histórico:
 
 ```bash
@@ -251,23 +251,40 @@ Todo el centro de control (sondeo, API con agente y RAG, panel, Qdrant, Promethe
 imágenes se publican en GitHub Container Registry desde `main` (`ghcr.io/varolg/ccf-base`, `-ui` y `-api`).
 **No a la vez que `ccf-todo` ni que `monitoring/` suelto**: mismos puertos y dos sondeos.
 
-1. `.env` relleno, con `GRAFANA_ADMIN_PASSWORD` (ver la tabla de arriba).
-2. Los modelos del RAG en tu caché de Hugging Face, una sola vez (~2,3 GB). El contenedor de la API los lee de
-   ahí en solo lectura y sin red; sin ellos, el panel y el resto del asistente funcionan, pero la búsqueda en la
-   documentación no:
-   ```bash
-   uv sync --extra rag --extra rag-modelos
-   uv run python -c "from ccf.rag.embeddings import _cargar_sentence_transformer as e; from ccf.rag.busqueda import _cargar_cross_encoder as r; e('BAAI/bge-m3'); r('Alibaba-NLP/gte-multilingual-reranker-base')"
-   ```
-3. Arrancar:
+Solo hace falta Docker: ni uv ni Python en tu equipo.
+
+1. `.env` creado a partir de `.env.example` (ver la tabla de arriba).
+2. Arrancar. La primera vez, el servicio `modelos` descarga dentro de Docker los dos modelos del RAG (bge-m3 y el
+   reordenador gte, ~2,3 GB) en el volumen `hf-modelos`; las siguientes ya están y tarda segundos. Mientras tanto
+   el panel y la API ya funcionan:
    ```bash
    docker compose pull              # descarga las imágenes ya construidas (o `up -d --build` para construirlas tú)
    docker compose up -d             # arranca todo (la base se crea sola en un volumen)
-   docker compose run --rm -v ./data/knowledge_base:/app/data/knowledge_base:ro api ccf-indexar   # índice RAG con tu carpeta, ~25 min
-   docker compose run --rm api ccf-indexar   # o solo con los 3 documentos libres que trae la imagen
+   docker compose wait modelos      # espera a que terminen de descargarse los modelos (progreso: logs -f modelos)
+   ```
+3. Crear el índice de la documentación, una vez (necesita los modelos del paso 2):
+   ```bash
+   docker compose run --rm api ccf-indexar   # con los 3 documentos libres que trae la imagen
+   ```
+4. Del día a día:
+   ```bash
    docker compose logs -f api       # logs de un servicio
    docker compose down              # para; los datos quedan en los volúmenes (`down -v` los BORRA)
    ```
+
+**Solo trenes, sin documentación.** Si no quieres descargar los modelos, pon `DESCARGAR_MODELOS_RAG=no` en `.env`
+y sáltate el paso 3. Funcionan el sondeo, las alertas, el panel y el asistente para el estado de la red (trenes,
+retrasos, alertas); solo la búsqueda en la normativa responde que no está disponible.
+
+**Qué documentos incluye.** La imagen trae solo los 3 de libre distribución: la Ley del Sector Ferroviario y el
+Reglamento de Circulación Ferroviaria (BOE) y el Reglamento (UE) 2021/782 de derechos de los viajeros. Las
+condiciones de **Renfe** (que cubren también Avlo), **Ouigo** e **Iryo** prohíben su redistribución: si quieres
+que el asistente responda sobre ellas, descárgalas tú de los enlaces de
+[data/knowledge_base/README.md](data/knowledge_base/README.md), guárdalas con el nombre y la carpeta que indica e
+indexa montando tu carpeta:
+```bash
+docker compose run --rm -v ./data/knowledge_base:/app/data/knowledge_base:ro api ccf-indexar   # los 7, ~25 min
+```
 
 Mismas direcciones que en local: panel http://localhost:8501, API http://localhost:8000/docs, Grafana
 http://localhost:3000. La base es SQLite en un volumen con nombre (sin PostgreSQL) y Qdrant corre como servidor.
@@ -279,10 +296,9 @@ http://localhost:3000. La base es SQLite en un volumen con nombre (sin PostgreSQ
   servicio para ese modelo está caído: espera, o cambia de proveedor en `.env` (`LLM_PROVIDER=groq` y su clave) y
   reinicia la API (`docker compose up -d --force-recreate api`). El proyecto nunca cambia de proveedor solo.
 - **`/consulta` responde 503**: falta `LLM_PROVIDER` o `LLM_API_KEY`, o el extra `agentes`.
-- **Compose no arranca y pide `GRAFANA_ADMIN_PASSWORD`**: rellénala en `.env`.
 - **Errores 429 de RadarDeTrenes**: hay dos sondeos a la vez (`ccf-todo` y Docker). Deja solo uno.
 - **Las respuestas sobre normativa dicen que la documentación no está disponible**: falta el índice (`ccf-indexar`)
-  o, en Docker, los modelos en la caché de Hugging Face (paso 2).
+  o, en Docker, los modelos: mira `docker compose logs modelos` (¿terminó?, ¿`DESCARGAR_MODELOS_RAG=no`?).
 - **`uv sync` ha quitado Streamlit o torch**: `uv sync` sin `--extra` desinstala los extras; repítelo con los que uses.
 
 ## Limitaciones y seguridad

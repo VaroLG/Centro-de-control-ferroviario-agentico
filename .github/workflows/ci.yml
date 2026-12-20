@@ -84,3 +84,41 @@ jobs:
           labels: ${{ steps.meta.outputs.labels }}
           cache-from: type=gha,scope=${{ matrix.etapa }}
           cache-to: type=gha,mode=max,scope=${{ matrix.etapa }}
+
+  # Prueba de humo: arranca con Compose las imágenes que acaba de publicar `imagenes` y comprueba que responden.
+  # Atrapa lo que los tests no ven: una imagen que se construye bien pero no arranca (migraciones, Qdrant,
+  # variables, healthchecks). Solo en main, que es cuando hay imágenes nuevas en GHCR.
+  humo:
+    needs: imagenes
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+
+      # .env de ejemplo tal cual: sin claves (el agente queda apagado y /consulta debe dar 503). Sin el sondeo:
+      # la CI no debe llamar a las fuentes reales; con la base vacía, /health responde 200 "sin_datos".
+      # `up api ui` arranca también aquello de lo que dependen: migraciones y Qdrant (no Prometheus ni Grafana).
+      - name: Arrancar API y panel
+        run: |
+          cp .env.example .env
+          docker compose pull migraciones qdrant api ui
+          docker compose up -d api ui
+
+      # Cada comprobación reintenta un rato: la API carga al arrancar y el panel tarda unos segundos.
+      - name: Comprobar que responden
+        run: |
+          for i in $(seq 1 60); do curl -fsS http://localhost:8000/health && break; sleep 5; done
+          curl -fsS http://localhost:8000/health
+          codigo=$(curl -s -o /dev/null -w '%{http_code}' -X POST http://localhost:8000/consulta \
+            -H 'Content-Type: application/json' -d '{"pregunta": "hola"}')
+          echo "POST /consulta sin LLM -> $codigo"; test "$codigo" = 503
+          for i in $(seq 1 30); do curl -fsS http://localhost:8501/_stcore/health && break; sleep 2; done
+          curl -fsS http://localhost:8501/_stcore/health
+
+      - name: Logs (si algo falló)
+        if: failure()
+        run: docker compose logs --no-color
+
+      - name: Parar
+        if: always()
+        run: docker compose down

@@ -68,7 +68,36 @@ services:
     image: qdrant/qdrant:v1.20.2  # versión fija, a juego con qdrant-client 1.20 de uv.lock
     volumes:
       - qdrant-datos:/qdrant/storage
+    healthcheck:
+      # La imagen no trae curl; bash sí. Abrir una conexión TCP al puerto basta: si acepta, Qdrant está escuchando.
+      test: ["CMD", "bash", "-c", ":> /dev/tcp/127.0.0.1/6333"]
+      interval: 5s
+      timeout: 3s
+      retries: 12  # hasta 1 min para arrancar (con una colección grande, cargarla tarda)
     restart: unless-stopped
+
+  # Descarga los modelos del RAG (~2,3 GB) al volumen hf-modelos y termina. La primera vez tarda unos minutos;
+  # las siguientes, segundos (ya están). Usa la imagen de la API, que ya trae torch y sentence-transformers.
+  # DESCARGAR_MODELOS_RAG=no en .env: no descarga nada (solo trenes, sin búsqueda en la documentación).
+  # Ver el progreso: `docker compose logs -f modelos`.
+  modelos:
+    image: ghcr.io/varolg/ccf-api:latest
+    build: {context: ., dockerfile: docker/Dockerfile, target: api}
+    command: ["python", "-m", "ccf.rag.descargar_modelos"]
+    # root: el volumen nuevo es de root y el usuario de la imagen (ccf) no podría escribir en él. Solo este
+    # servicio de un uso: la API lee los archivos como ccf (son legibles por todos).
+    user: root
+    environment:
+      HF_HUB_OFFLINE: "0"  # este servicio SÍ va a la red (la imagen trae 1: la API nunca descarga)
+      DESCARGAR_MODELOS_RAG: ${DESCARGAR_MODELOS_RAG:-si}
+      # Los mismos modelos que usará la API: vacías = los de por defecto (bge-m3 y gte).
+      EMBEDDINGS_PROVIDER: ${EMBEDDINGS_PROVIDER:-}
+      EMBEDDINGS_MODEL: ${EMBEDDINGS_MODEL:-}
+      RAG_REORDENADOR: ${RAG_REORDENADOR:-}
+      LOG_FORMATO: ${LOG_FORMATO:-json}
+    volumes:
+      - hf-modelos:/hf
+    restart: "no"  # tarea de una vez: no se relanza al terminar
 
   # API + agente + RAG (ccf-api). La imagen pesada: torch de CPU y ~4-5 GB de RAM con los modelos cargados.
   api:
@@ -92,14 +121,15 @@ services:
       CCF_API_URL: http://localhost:8000
     volumes:
       - datos:/datos
-      # Caché de Hugging Face de Windows (bge-m3 y el reordenador gte ya descargados), en solo lectura:
-      # el contenedor no descarga nada (HF_HOME=/hf y HF_HUB_OFFLINE=1 en el Dockerfile).
-      - ~/.cache/huggingface:/hf:ro
+      # Modelos del RAG (bge-m3 y el reordenador gte), del volumen que llena el servicio `modelos`, en solo
+      # lectura: la API no descarga nada (HF_HOME=/hf y HF_HUB_OFFLINE=1 en el Dockerfile). Los carga la primera
+      # vez que alguien pregunta por la documentación: por eso NO espera a `modelos` para arrancar.
+      - hf-modelos:/hf:ro
     ports:
       - "127.0.0.1:8000:8000"
     depends_on:
       migraciones: {condition: service_completed_successfully}
-      qdrant: {condition: service_started}
+      qdrant: {condition: service_healthy}  # ver su healthcheck
     healthcheck:
       # La imagen no trae curl: Python pide /health (200 = la API responde y lee la base; 503 = la base falla).
       test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8000/health', timeout=5)"]
@@ -127,3 +157,4 @@ services:
 volumes:
   datos:         # ccf.db (+ WAL) y conversaciones.db
   qdrant-datos:  # índice del RAG (se crea con ccf-indexar)
+  hf-modelos:    # modelos del RAG (~2,3 GB); los descarga el servicio `modelos`

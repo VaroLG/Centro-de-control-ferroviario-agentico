@@ -85,7 +85,7 @@ RUN --mount=type=cache,target=/root/.cache/uv \
 USER ccf
 
 # CCF_API_HOST 0.0.0.0: como Streamlit, escuchar fuera del contenedor (.env.example).
-# HF_HOME: aquí monta el compose la caché de Hugging Face de Windows, en solo lectura (decisión 2026-12-13).
+# HF_HOME: aquí monta el compose el volumen hf-modelos (lo llena el servicio `modelos`), en solo lectura.
 # HF_HUB_OFFLINE: los modelos salen solo de esa caché; sin esto, huggingface_hub consulta la red y puede
 #   intentar escribir en la caché, que es de solo lectura.
 ENV CCF_API_HOST=0.0.0.0 \
