@@ -78,7 +78,7 @@ def turnos_guardados(checkpointer: BaseCheckpointSaver, conversacion_id: str) ->
 def limpiar_inactivas(checkpointer: BaseCheckpointSaver, dias: int, ahora: datetime) -> int:
     """Borra las conversaciones ENTERAS cuyo último checkpoint es anterior a `ahora - dias`; devuelve cuántas.
     `ahora` con zona horaria: el `ts` de los checkpoints lo pone LangGraph en UTC con zona."""
-    # Solo la API común a todos los checkpointers (memoria, SQLite y, en la fase 9, Postgres).
+    # Solo la API común a todos los checkpointers (memoria, SQLite o Postgres).
     # Limitación conocida: lee y deserializa TODOS los checkpoints; basta una vez al arrancar, pasar a SQL si tarda en arrancar.
     ultimo: dict[str, datetime] = {}
     for tupla in checkpointer.list(None):  # None = de todas las conversaciones

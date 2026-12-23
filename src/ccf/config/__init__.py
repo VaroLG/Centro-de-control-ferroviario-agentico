@@ -38,7 +38,7 @@ def url_base_datos() -> str:
 RADAR_POR_DEFECTO = "https://radardetrenes.com/api/v1"
 TRENALIA_POR_DEFECTO = "https://trenalia.org/api/v1"
 RENFE_POR_DEFECTO = "https://gtfsrt.renfe.com"
-USER_AGENT_POR_DEFECTO = "ccf-master-ia/0.1 (+https://github.com/VaroLG/Centro-de-control-ferroviario-agentico)"
+USER_AGENT_POR_DEFECTO = "ccf/0.1 (+https://github.com/VaroLG/Centro-de-control-ferroviario-agentico)"
 
 
 def url_radar() -> str:

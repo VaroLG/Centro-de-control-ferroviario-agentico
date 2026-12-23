@@ -37,7 +37,7 @@ RAIZ = Path(__file__).resolve().parents[1]
 RADAR = "https://radardetrenes.com/api/v1"
 TRENALIA = "https://trenalia.org/api/v1"
 RENFE = "https://gtfsrt.renfe.com"
-CABECERAS = {"User-Agent": "ccf-master-ia/0.1 (+https://github.com/VaroLG/Centro-de-control-ferroviario-agentico)"}
+CABECERAS = {"User-Agent": "ccf/0.1 (+https://github.com/VaroLG/Centro-de-control-ferroviario-agentico)"}
 
 # (nombre del archivo, URL base, ruta, parámetros). El nombre sigue el formato de data/raw/.
 ENDPOINTS = [

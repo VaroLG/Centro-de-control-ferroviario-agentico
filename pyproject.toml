@@ -4,7 +4,6 @@ version = "0.1.0"
 description = "Centro de control ferroviario asistido por IA agéntica (red española)"
 readme = "README.md"
 requires-python = ">=3.11"
-# Se irán añadiendo con `uv add <paquete>` según avance cada parte.
 dependencies = [
     "alembic>=1.13",  # migraciones del esquema de la base (ADR 0006)
     "fastapi>=0.115", # API REST del centro de control (ADR 0004, ADR 0008)
@@ -13,7 +12,7 @@ dependencies = [
     "prometheus-client>=0.21", # métricas de la API en /metrics, que lee Prometheus (fase 8)
     "pydantic>=2.11", # modelos con validación de tipos (esquema de datos)
     "python-dotenv>=1.0", # carga el fichero .env en las variables de entorno (ccf.config)
-    "sqlalchemy>=2.0", # acceso a la base: SQLite ahora, PostgreSQL en la fase 9 (ADR 0006)
+    "sqlalchemy>=2.0", # acceso a la base: SQLite; PostgreSQL posible con DATABASE_URL (ADR 0006, 0014)
     "tzdata>=2024.1", # zonas horarias (Europe/Madrid) también en Windows
     "uvicorn>=0.32", # servidor ASGI que ejecuta la app FastAPI (`uv run ccf-api`)
 ]
