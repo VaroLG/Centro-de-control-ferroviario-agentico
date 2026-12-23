@@ -16,7 +16,7 @@ Estado: ✅ hecha · 🔄 en curso · ⏳ pendiente
 | 7 | Agentes (LangGraph) + chat | ✅ |
 | 8 | Monitorización | ✅ |
 | 9 | Contenedores | ✅ |
-| 10 | CI/CD | 🔄 parcial (CI e imágenes en GHCR; sin despliegue) |
+| 10 | CI/CD | ✅ |
 
 ---
 
@@ -122,10 +122,12 @@ Dockerfiles (api, ui, ingesta) + `docker-compose.yml` con monitorización → `d
 - Hecho: un Dockerfile con 3 etapas (`docker/Dockerfile`), `docker-compose.yml` en la raíz con `include:` de
   `monitoring/`, verificado en vivo (ADR 0014 §Verificación).
 
-## 10 · CI/CD 🔄
-Pipeline: lint + tests + build de imágenes + despliegue.
-- Hecho: ruff + tests en cada push y construcción de las imágenes Docker, publicadas en GHCR desde `main`
-  (`.github/workflows/ci.yml`). Falta el despliegue.
+## 10 · CI/CD ✅ (cerrada 2026-12-20, entrega continua: sin servidor propio donde desplegar)
+Pipeline: lint + tests + build de imágenes + entrega.
+- Hecho: `.github/workflows/ci.yml` en tres etapas: ruff + tests en cada push; construcción de las imágenes
+  Docker y publicación en GHCR desde `main`; prueba de humo que arranca esas imágenes (API sana, `/consulta`
+  responde 503 sin LLM, panel en pie). El despliegue es `docker compose pull && docker compose up -d` en la
+  máquina de cada uno (README §Con Docker).
 
 ---
 Transversal: la observabilidad se va añadiendo en cada fase (logs en la 2, métricas en la 4, uso del LLM en la 7)
