@@ -100,6 +100,16 @@ def ui_refresco_s() -> float:
     return float(os.environ.get("CCF_UI_REFRESCO_S") or 10)
 
 
+def ui_max_sesiones() -> int:
+    """Pestañas abiertas a la vez que admite el panel (ccf/ui/aforo.py). 0 (por defecto) = sin límite."""
+    return int(os.environ.get("CCF_UI_MAX_SESIONES") or 0)
+
+
+def ui_chat() -> bool:
+    """False con CCF_UI_CHAT=no: el panel no ofrece la página del asistente (despliegue público, ADR 0015)."""
+    return (os.environ.get("CCF_UI_CHAT") or "si").strip().lower() != "no"
+
+
 # --- RAG: embeddings (ccf/rag/embeddings.py, fase 6, diseno_rag R5) ------------------------------
 def embeddings_proveedor() -> str:
     """'local' (por defecto: modelo en el portátil, sin red al buscar), 'api' (endpoint compatible con

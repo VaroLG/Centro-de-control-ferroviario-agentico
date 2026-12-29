@@ -1,7 +1,7 @@
 """Lógica pura del chat con el agente (diseño A12): textos y carga inicial, sin Streamlit.
 
-Va aparte de la página (`paginas/chat.py`) para probarla con funciones normales, sin `AppTest`, y en la CI, que
-no instala el extra `ui`. La página solo pinta lo que estas funciones devuelven.
+Va aparte de la página (`paginas/chat.py`) para probarla con funciones normales, sin `AppTest` ni el
+extra `ui`. La página solo pinta lo que estas funciones devuelven.
 """
 
 from uuid import uuid4

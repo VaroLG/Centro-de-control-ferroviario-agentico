@@ -1,7 +1,7 @@
 """Tests del chat con el agente en la UI (diseño A12).
 
 Dos niveles:
-- La lógica pura (`ccf.ui.chat_logica`) se prueba sin Streamlit: corre también en la CI, que no instala `ui`.
+- La lógica pura (`ccf.ui.chat_logica`) se prueba sin Streamlit: corre también sin el extra `ui`.
 - La página se prueba con `AppTest` y el `ClienteFalso` de falsos_ui (ver test_ui_app.py). Esos tests se saltan
   sin el extra `ui`: el `importorskip` va dentro del ayudante `_app`, no arriba del módulo.
 """

@@ -1,0 +1,26 @@
+# Panel publicado en internet (ADR 0015). Se SUMA al docker-compose.yml de la raíz, no lo sustituye:
+#
+#   docker compose -f docker-compose.yml -f docker-compose.publico.yml up -d sondeo ui tunel
+#
+# Se nombran los servicios a propósito: así no arrancan Prometheus, Grafana ni `modelos` (2,3 GB que solo usa el
+# chat). La API, Qdrant y las migraciones arrancan solas porque `ui` depende de ellas.
+#
+# Guía paso a paso: docs/despliegue_publico.md
+services:
+  ui:
+    environment:
+      # 30 s y 30 pestañas: medido con scripts/medir_carga_ui.py (ADR 0015). Con 10 s se atasca hacia las 40.
+      CCF_UI_REFRESCO_S: "30"
+      CCF_UI_MAX_SESIONES: "30"
+      CCF_UI_CHAT: "no"  # el chat gasta una cuota de LLM que cualquiera podría agotar
+
+  # cloudflared abre él la conexión HACIA Cloudflare, y las visitas llegan por ahí. Por eso el servidor no abre
+  # ningún puerto de entrada: quien tenga su IP no encuentra nada a lo que conectarse.
+  tunel:
+    image: cloudflare/cloudflared:2026.10.7
+    command: tunnel --no-autoupdate run
+    environment:
+      TUNNEL_TOKEN: ${TUNNEL_TOKEN:?Falta TUNNEL_TOKEN en .env (docs/despliegue_publico.md)}
+    depends_on:
+      ui: {condition: service_started}
+    restart: unless-stopped

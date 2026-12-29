@@ -70,13 +70,14 @@ Grafana con 3 días de funcionamiento continuo en Docker (análisis en `notebook
 | Agente y guardrails | `src/ccf/agentes` | lo sirve `ccf-api` (`POST /consulta`) |
 | Monitorización | `src/ccf/api/metricas.py`, `src/ccf/observability`, `monitoring/` | Prometheus + Grafana (http://localhost:3000) |
 | Contenedores | `docker/`, `docker-compose.yml` | `docker compose up -d --build` |
-| CI | `.github/workflows/ci.yml` | ruff + tests en cada push; imágenes Docker en GHCR desde `main` |
+| Panel público | `docker-compose.publico.yml` | [docs/despliegue_publico.md](docs/despliegue_publico.md) |
+| CI | `.github/workflows/ci.yml` | ruff + tests en cada push; imágenes Docker (amd64 y arm64) en GHCR desde `main` |
 
 ## Calidad y resultados
 
 | Qué | Cifra | Dónde |
 |---|---|---|
-| Tests | 966 rápidos (+1 con torch) y 10 `lento`, en verde; ruff limpio | `tests/`, CI |
+| Tests | 976 rápidos (+1 con torch) y 10 `lento`, en verde; ruff limpio | `tests/`, CI |
 | RAG | Recall@5 = 0,94 sobre 7 documentos (bge-m3 + reordenador, umbral 0,5) | notebook 06, ADR 0011 |
 | Agente | 41/41 en el escenario fijo; p50 33 s, p95 87 s | `scripts/evaluar_agente.py`, ADR 0012 |
 | Vaivén de Cercanías | trenes con saltos atrás: 17 % → 3 % | `scripts/medir_vaiven.py` |
@@ -109,7 +110,7 @@ Grafana con 3 días de funcionamiento continuo en Docker (análisis en `notebook
 ├── docker/                  # Dockerfile (etapas base/ui/api); docker-compose.yml en la raíz
 ├── monitoring/              # Prometheus + Grafana con panel aprovisionado (para usarlo sin Docker del resto)
 ├── .github/workflows/       # CI: ruff, tests e imágenes Docker
-└── docs/                    # Diseño, decisiones (ADR 0001-0014), fuentes de datos, img/ (capturas)
+└── docs/                    # Diseño, decisiones (ADR 0001-0015), fuentes de datos, img/ (capturas)
 ```
 
 ## Puesta en marcha
@@ -288,6 +289,7 @@ docker compose run --rm -v ./data/knowledge_base:/app/data/knowledge_base:ro api
 
 Mismas direcciones que en local: panel http://localhost:8501, API http://localhost:8000/docs, Grafana
 http://localhost:3000. La base es SQLite en un volumen con nombre (sin PostgreSQL) y Qdrant corre como servidor.
+Las imágenes valen para `amd64` y `arm64`: Docker elige sola la de tu procesador.
 
 ## Problemas frecuentes
 
@@ -309,8 +311,7 @@ http://localhost:3000. La base es SQLite en un volumen con nombre (sin PostgreSQ
   hay que volver a lanzar `ccf-indexar`.
 - Los puertos se publican solo en `127.0.0.1` y los contenedores no corren como root. Grafana es de solo lectura sin
   login y Prometheus no tiene autenticación: **no los expongas a internet** sin un proxy inverso con TLS y control de
-  acceso.
-- Las imágenes se construyen solo para `linux/amd64`.
+  acceso. Para publicar solo el panel, con túnel, aforo y sin chat: [docs/despliegue_publico.md](docs/despliegue_publico.md).
 - La CI no prueba los modelos reales del RAG (se descargarían ~2,3 GB en cada ejecución): esos tests son `lento` y
   se pasan en local.
 

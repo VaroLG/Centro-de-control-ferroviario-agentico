@@ -29,8 +29,9 @@ jobs:
 
       # Extra `rag`: lectores de PDF y HTML (pequeños). Los modelos no se instalan ni se descargan en CI.
       # Extra `agentes`: LangGraph y ChatOpenAI; los tests usan el modelo falso (sin red ni clave).
+      # Extra `ui`: Streamlit. Sin él, los tests del panel se SALTAN sin avisar y la CI sale verde igualmente.
       - name: Instalar dependencias (exactas, de uv.lock)
-        run: uv sync --frozen --extra rag --extra agentes
+        run: uv sync --frozen --extra rag --extra agentes --extra ui
 
       - name: Linter (ruff, versión fijada en pyproject)
         run: uv run ruff check .
@@ -43,15 +44,19 @@ jobs:
   # se ve antes de llegar a main. Desplegar no es cosa de la CI: es `docker compose pull` + `up -d` en la máquina (README).
   imagenes:
     needs: tests  # no gastar minutos construyendo (la etapa api trae torch) si los tests ya fallan
-    runs-on: ubuntu-latest
+    # Cada arquitectura se construye en una máquina de esa arquitectura (gratis en repos públicos): emular ARM
+    # sobre amd64 también funciona, pero es mucho más lento.
+    runs-on: ${{ matrix.arq == 'arm64' && 'ubuntu-24.04-arm' || 'ubuntu-latest' }}
     # El GITHUB_TOKEN del propio workflow puede escribir paquetes de este usuario: ningún secreto que configurar.
     permissions:
       contents: read
       packages: write
-    # Una ejecución en paralelo por etapa ("target" del Dockerfile).
+    # Una ejecución en paralelo por etapa ("target" del Dockerfile) y arquitectura: amd64 = PC normal,
+    # arm64 = servidores ARM (Oracle gratis) y Mac con chip Apple.
     strategy:
       matrix:
         etapa: [base, ui, api]
+        arq: [amd64, arm64]
     env:
       PUBLICAR: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' }}
     steps:
@@ -69,16 +74,15 @@ jobs:
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
 
-      # Etiquetas: sha-<commit> siempre (cada imagen se puede rastrear a su commit) y latest solo en main.
+      # Etiqueta sha-<commit>-<arquitectura>: es una pieza intermedia; las que usa la gente las crea `manifiesto`.
       # También añade la etiqueta OCI "source", que enlaza el paquete de GHCR con este repo.
       - name: Etiquetas de la imagen
         id: meta
         uses: docker/metadata-action@v6
         with:
           images: ghcr.io/varolg/ccf-${{ matrix.etapa }}
-          tags: |
-            type=sha,prefix=sha-
-            type=raw,value=latest,enable={{is_default_branch}}
+          tags: type=sha,prefix=sha-,suffix=-${{ matrix.arq }}
+          flavor: latest=false
 
       # context "." = la copia del checkout, filtrada por .dockerignore (sin .env, bases ni textos de Renfe...).
       # Caché por etapa (scope): si no cambian pyproject.toml ni uv.lock, la capa de dependencias se reutiliza.
@@ -91,16 +95,44 @@ jobs:
           push: ${{ env.PUBLICAR == 'true' }}
           tags: ${{ steps.meta.outputs.tags }}
           labels: ${{ steps.meta.outputs.labels }}
-          cache-from: type=gha,scope=${{ matrix.etapa }}
-          cache-to: type=gha,mode=max,scope=${{ matrix.etapa }}
+          cache-from: type=gha,scope=${{ matrix.etapa }}-${{ matrix.arq }}
+          cache-to: type=gha,mode=max,scope=${{ matrix.etapa }}-${{ matrix.arq }}
 
-  # Prueba de humo: arranca con Compose las imágenes que acaba de publicar `imagenes` y comprueba que responden.
-  # Atrapa lo que los tests no ven: una imagen que se construye bien pero no arranca (migraciones, Qdrant,
-  # variables, healthchecks). Solo en main, que es cuando hay imágenes nuevas en GHCR.
-  humo:
+  # Une las dos arquitecturas bajo un solo nombre (`latest` y sha-<commit>). Un manifiesto es un índice: al hacer
+  # `docker pull`, Docker mira en él cuál le toca a tu procesador, y nadie tiene que elegir a mano.
+  manifiesto:
     needs: imagenes
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - uses: docker/setup-buildx-action@v4
+      - uses: docker/login-action@v4
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - name: Publicar latest y sha-<commit>
+        run: |
+          sha="sha-${GITHUB_SHA::7}"
+          for etapa in base ui api; do
+            imagen="ghcr.io/varolg/ccf-$etapa"
+            docker buildx imagetools create -t "$imagen:latest" -t "$imagen:$sha" "$imagen:$sha-amd64" "$imagen:$sha-arm64"
+          done
+
+  # Prueba de humo: arranca con Compose las imágenes que acaba de publicar `imagenes` y comprueba que responden.
+  # Atrapa lo que los tests no ven: una imagen que se construye bien pero no arranca (migraciones, Qdrant,
+  # variables, healthchecks). Solo en main, que es cuando hay imágenes nuevas en GHCR. En las dos arquitecturas:
+  # el servidor del despliegue público es ARM.
+  humo:
+    needs: manifiesto
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    strategy:
+      matrix:
+        maquina: [ubuntu-latest, ubuntu-24.04-arm]
+    runs-on: ${{ matrix.maquina }}
     steps:
       - uses: actions/checkout@v5
 
