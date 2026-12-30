@@ -41,7 +41,7 @@ jobs:
 
   # Construye las 3 etapas de docker/Dockerfile y, solo en los push a main, las publica en GHCR
   # (ghcr.io/varolg/ccf-base, -ui, -api). En pull requests y otras ramas solo construye: un Dockerfile roto
-  # se ve antes de llegar a main. Desplegar no es cosa de la CI: es `docker compose pull` + `up -d` en la máquina (README).
+  # se ve antes de llegar a main. Construir no es desplegar: eso lo decide una persona en `desplegar`.
   imagenes:
     needs: tests  # no gastar minutos construyendo (la etapa api trae torch) si los tests ya fallan
     # Cada arquitectura se construye en una máquina de esa arquitectura (gratis en repos públicos): emular ARM
@@ -142,6 +142,10 @@ jobs:
       - name: Arrancar API y panel
         run: |
           cp .env.example .env
+          # Las imágenes de ESTE commit, no `latest`: lo que se aprueba después es justo lo que se ha probado aquí.
+          # En GITHUB_ENV la variable vale también para los pasos siguientes (logs y parar).
+          export CCF_VERSION="sha-${GITHUB_SHA::7}"
+          echo "CCF_VERSION=$CCF_VERSION" >> "$GITHUB_ENV"
           docker compose pull migraciones qdrant api ui
           docker compose up -d api ui
 
@@ -163,3 +167,29 @@ jobs:
       - name: Parar
         if: always()
         run: docker compose down
+
+  # Aprobar un despliegue. `environment: produccion` detiene el trabajo hasta que un revisor pulsa «Aprobar» (las reglas
+  # están en GitHub: Settings > Environments; si el nombre no coincidiera, GitHub crearía otro SIN reglas).
+  # No construye nada ni entra en el servidor: mueve la etiqueta `produccion` a la imagen ya probada, y el servidor la
+  # consulta cada pocos minutos. Así GitHub no guarda ninguna clave del servidor.
+  # Solo se etiqueta ccf-base: lleva anotado su commit (org.opencontainers.image.revision) y de ahí salen las demás
+  # imágenes, sha-<commit>. Con una sola etiqueta no puede quedar una mezcla de versiones a medio mover.
+  # Volver atrás: en Actions, abrir la ejecución de un commit anterior y relanzar solo este trabajo.
+  desplegar:
+    needs: humo
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    environment: produccion
+    permissions:
+      packages: write
+    steps:
+      - uses: docker/setup-buildx-action@v4
+      - uses: docker/login-action@v4
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - name: Mover la etiqueta produccion a este commit
+        run: |
+          imagen="ghcr.io/varolg/ccf-base"
+          docker buildx imagetools create -t "$imagen:produccion" "$imagen:sha-${GITHUB_SHA::7}"
