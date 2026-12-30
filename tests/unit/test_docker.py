@@ -95,7 +95,9 @@ def test_cada_servicio_construye_una_etapa_que_existe_en_el_dockerfile():
         assert build["dockerfile"] == "docker/Dockerfile", nombre
         assert build["target"] in etapas, nombre
         # `docker compose pull` descarga `image`: tiene que ser la de la misma etapa que construye `build`.
-        assert _compose()["services"][nombre]["image"] == f"ghcr.io/varolg/ccf-{build['target']}:latest", nombre
+        assert _compose()["services"][nombre]["image"] == (
+            f"ghcr.io/varolg/ccf-{build['target']}:${{CCF_VERSION:-latest}}"  # la misma versión en todos los servicios
+        ), nombre
 
 
 def test_la_api_lee_los_modelos_que_descarga_el_servicio_modelos():

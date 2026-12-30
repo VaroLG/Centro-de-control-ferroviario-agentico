@@ -18,6 +18,9 @@
 #   Referencia de retrasos de un mes (los CSV de opendata tampoco están en la imagen):
 #     docker compose run --rm -v ./data/raw/opendata:/app/data/raw/opendata:ro sondeo ccf-referencia --mes AAAA-MM
 #
+# Versión: sin CCF_VERSION se usa `latest`, la última publicada. Con CCF_VERSION=sha-<commit> (7 caracteres) todos los
+# servicios usan las imágenes de ese commit: así un servidor arranca exactamente lo que se probó y se puede volver atrás.
+#
 # Configuración: este archivo está en la raíz, así que Compose lee el .env de la raíz para sustituir ${...}.
 # Solo la API recibe el .env entero (env_file): necesita las claves del LLM y de escritura. El resto recibe
 # únicamente las variables que usa: si alguien entrara en la UI, no encontraría ninguna clave.
@@ -32,7 +35,7 @@ services:
   # Crea o actualiza las tablas (Alembic) y termina. Sondeo y API esperan a que acabe bien: así nunca
   # arrancan contra una base vieja (comprobar_esquema los pararía con un error).
   migraciones:
-    image: ghcr.io/varolg/ccf-base:latest  # la publica la CI; `--build` la construye en local
+    image: ghcr.io/varolg/ccf-base:${CCF_VERSION:-latest}  # la publica la CI; `--build` la construye en local
     build: {context: ., dockerfile: docker/Dockerfile, target: base}
     command: ["alembic", "upgrade", "head"]
     environment:
@@ -45,7 +48,7 @@ services:
   # Sondeo cada 10 s + detección de alertas (ccf-sondeo). Único escritor de la base (SQLite en modo WAL:
   # un escritor y varios lectores, ADR 0006).
   sondeo:
-    image: ghcr.io/varolg/ccf-base:latest
+    image: ghcr.io/varolg/ccf-base:${CCF_VERSION:-latest}
     build: {context: ., dockerfile: docker/Dockerfile, target: base}
     environment:
       DATABASE_URL: sqlite:////datos/ccf.db
@@ -81,7 +84,7 @@ services:
   # DESCARGAR_MODELOS_RAG=no en .env: no descarga nada (solo trenes, sin búsqueda en la documentación).
   # Ver el progreso: `docker compose logs -f modelos`.
   modelos:
-    image: ghcr.io/varolg/ccf-api:latest
+    image: ghcr.io/varolg/ccf-api:${CCF_VERSION:-latest}
     build: {context: ., dockerfile: docker/Dockerfile, target: api}
     command: ["python", "-m", "ccf.rag.descargar_modelos"]
     # root: el volumen nuevo es de root y el usuario de la imagen (ccf) no podría escribir en él. Solo este
@@ -101,7 +104,7 @@ services:
 
   # API + agente + RAG (ccf-api). La imagen pesada: torch de CPU y ~4-5 GB de RAM con los modelos cargados.
   api:
-    image: ghcr.io/varolg/ccf-api:latest
+    image: ghcr.io/varolg/ccf-api:${CCF_VERSION:-latest}
     build: {context: ., dockerfile: docker/Dockerfile, target: api}
     env_file: .env  # LLM_*, CCF_API_KEY, EMBEDDINGS_*, RAG_*... (lo de `environment` manda sobre esto)
     environment:
@@ -141,7 +144,7 @@ services:
 
   # Panel Streamlit (ccf-ui). Solo habla con la API, por la red interna de Docker.
   ui:
-    image: ghcr.io/varolg/ccf-ui:latest
+    image: ghcr.io/varolg/ccf-ui:${CCF_VERSION:-latest}
     build: {context: ., dockerfile: docker/Dockerfile, target: ui}
     environment:
       CCF_API_URL: http://api:8000  # "api" = el nombre del servicio de arriba
