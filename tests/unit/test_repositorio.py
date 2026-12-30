@@ -17,6 +17,7 @@ from ccf.processing.modelos import (
 from ccf.storage import tablas
 from ccf.storage.repositorio import (
     aplicar_plan,
+    borrar_historico,
     guardar_umbrales,
     leer_alertas_activas,
     leer_cancelaciones,
@@ -250,3 +251,24 @@ def test_reaparicion_dudosa_de_punta_a_punta(motor, retraso_al_volver, dudoso):
         assert leer_trenes(con)[de_nuevo.id].obsoleto is dudoso
         assert (de_nuevo.id in dudosos_desde_eventos(leer_eventos_de_trenes(con, [de_nuevo.id]))) is dudoso
         assert retraso_al_desaparecer(con, []) == {} and leer_eventos_de_trenes(con, []) == []
+
+
+def test_borrar_historico_respeta_lo_reciente_y_las_alertas_abiertas(motor):
+    from ccf.detection.modelos import Alerta, EvidenciaRetraso
+
+    def alerta(tren_id: str, cerrada_en: datetime | None) -> Alerta:
+        ev = EvidenciaRetraso(tren_id=tren_id, retraso_min=35, ts=T0, aviso_min=30, grave_min=60)
+        return Alerta(
+            evidencia=ev, severidad="aviso", titulo="x", trenes=[tren_id], primera_vez=T0, ultima_vez=T0,
+            cerrada_en=cerrada_en,
+        )
+
+    limite = T0 + timedelta(days=7)
+    sondeo(motor, [tren(T0, "1")], T0)  # aparece: evento antiguo
+    sondeo(motor, [tren(T0, "1"), tren(limite, "2")], limite)  # evento justo en el límite: se conserva
+    with motor.begin() as con:
+        upsert(con, tablas.alertas, [alerta("vieja", T0), alerta("reciente", limite), alerta("abierta", None)])
+        assert borrar_historico(con, limite) == (1, 1)
+        assert set(con.execute(select(tablas.eventos_retraso.c.codigo_tren)).scalars()) == {"2"}
+        assert set(con.execute(select(tablas.alertas.c.clave)).scalars()) == {"reciente", "abierta"}
+        assert contar(con, tablas.trenes) == 2  # el estado actual no se toca

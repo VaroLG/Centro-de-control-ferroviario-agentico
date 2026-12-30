@@ -63,5 +63,5 @@ git pull && docker compose -f docker-compose.yml -f docker-compose.publico.yml p
 docker compose -f docker-compose.yml -f docker-compose.publico.yml up -d sondeo ui tunel   # actualizar
 docker compose -f docker-compose.yml -f docker-compose.publico.yml logs -f ui              # ver qué pasa
 docker compose -f docker-compose.yml -f docker-compose.publico.yml stop tunel              # cerrar al público ya
-df -h / && docker system df -v | grep ccf_datos                                            # disco: la base no se limpia sola
+df -h / && docker system df -v | grep ccf_datos-publico                                    # disco: la base se estabiliza (7 días)
 ```

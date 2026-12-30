@@ -37,7 +37,8 @@ e imágenes solo para amd64.
 - Streamlit usa un solo núcleo: más RAM no da más aforo. Para crecer habría que repartir entre varios procesos de `ui`.
 - Oracle puede retirar una máquina inactiva: 7 días con CPU, red y (en ARM) memoria por debajo del 20 %. Se crea con
   4 GB en vez de 12 para que la memoria usada pase de ese umbral; conviene comprobarlo en su panel.
-- La base no tiene limpieza y crece sin parar. En un despliegue continuo hay que vigilar el disco y, si hace falta,
-  añadir una retención.
+- Retención (2026-12-30): el sondeo borra una vez al día los eventos y las alertas cerradas de más de 7 días
+  (`CCF_RETENCION_DIAS`). Sin ella la base crecía unos 24 MB al día. Solo en modo público, que usa su propio volumen
+  (`ccf_datos-publico`): fuera de él no se borra nada, porque los notebooks analizan el historial largo.
 - El límite por IP confía en la cabecera `Cf-Connecting-Ip`: vale porque solo se llega a través de Cloudflare.
 - Hace falta un dominio propio gestionado en Cloudflare.

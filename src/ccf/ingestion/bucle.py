@@ -55,7 +55,7 @@ from datetime import UTC, date, datetime, timedelta
 
 from sqlalchemy import Engine, select
 
-from ccf.config import cargar_env, user_agent
+from ccf.config import cargar_env, retencion_dias, user_agent
 from ccf.detection.ciclo import ciclo_de_vida
 from ccf.detection.detector import detectar_alertas
 from ccf.detection.referencia import Referencias
@@ -101,6 +101,7 @@ from ccf.storage import tablas
 from ccf.storage.conexion import comprobar_esquema, crear_motor
 from ccf.storage.repositorio import (
     aplicar_plan,
+    borrar_historico,
     de_fila,
     leer_alertas_activas,
     leer_cancelaciones,
@@ -135,6 +136,7 @@ REINTENTO_FALLIDO = timedelta(seconds=60)
 # 3 vueltas (~30 s) cubren un fallo pasajero; un fallo fijo deja de costar peticiones a la 3.ª.
 FALLOS_PARADAS_MAX = 3
 FEEDS_RENFE: dict[str, Segmento] = {"renfe_ld": "ld", "renfe_cercanias": "cercanias"}
+LIMPIEZA_CADA = timedelta(days=1)
 PUERTO_SONDEO = 47811  # cualquiera libre y fijo: solo sirve de "cerrojo" entre procesos
 
 
@@ -182,6 +184,7 @@ class Memoria:
     # Trenes con una reaparición dudosa (fase 11, eventos.reaparicion_dudosa): van marcados `obsoleto` todo el día,
     # también si vuelven a desaparecer y aparecer (el salto ya no se vería: se compararía con el retraso falso).
     reapariciones_dudosas: set[str] = field(default_factory=set)
+    ultima_limpieza: float | None = None  # reloj monotónico; None = aún no desde que arrancó
 
     @property
     def nombres(self) -> dict[str, str]:
@@ -567,6 +570,26 @@ def una_vuelta(motor: Engine, cliente: ClienteHTTP, memoria: Memoria, ahora: dat
     return resumen
 
 
+def limpiar_si_toca(motor: Engine, memoria: Memoria, dias: int, ahora: datetime, reloj: float) -> None:
+    """Una vez al día (y al arrancar), borra el historial de más de `dias` días. Con 0 no borra nada.
+
+    Lo hace el sondeo porque ya es quien escribe el historial: SQLite admite un solo escritor a la vez (ADR 0006).
+    """
+    ultima = memoria.ultima_limpieza
+    if not dias or (ultima is not None and reloj - ultima < LIMPIEZA_CADA.total_seconds()):
+        return
+    memoria.ultima_limpieza = reloj  # antes de borrar: si falla, se reintenta mañana y no en cada vuelta
+    with motor.begin() as con:
+        eventos, alertas = borrar_historico(con, ahora - timedelta(days=dias))
+    log.info(
+        "limpieza: %d eventos y %d alertas cerradas de hace más de %d días",
+        eventos,
+        alertas,
+        dias,
+        extra={"evento": "limpieza", "eventos_borrados": eventos, "alertas_borradas": alertas},
+    )
+
+
 # =====================================================================================
 # Comando
 # =====================================================================================
@@ -578,6 +601,7 @@ def main(argv: list[str] | None = None) -> None:
     args = parser.parse_args(argv)
     cargar_env()  # .env -> variables de entorno (antes de leer cualquier ajuste)
     configurar_logging()
+    dias = retencion_dias()  # aquí y no en el bucle: un valor malo debe parar el arranque
     try:
         reserva = reservar_sondeo()  # hay que guardarla en una variable: si no, se cerraría y liberaría el puerto
     except SondeoEnMarcha as e:
@@ -625,6 +649,10 @@ def main(argv: list[str] | None = None) -> None:
                     )
                 except Exception:  # una vuelta rota no debe parar el centro de control
                     log.exception("vuelta fallida: no se ha guardado nada de ella", extra={"evento": "vuelta_fallida"})
+                try:
+                    limpiar_si_toca(motor, memoria, dias, datetime.now(UTC), time.monotonic())
+                except Exception:  # tampoco: sin limpiar un día solo se ocupa más disco
+                    log.exception("limpieza fallida: no se ha borrado nada", extra={"evento": "limpieza_fallida"})
                 if args.una_vez:
                     break
                 time.sleep(max(0.0, INTERVALO.total_seconds() - (time.monotonic() - inicio)))

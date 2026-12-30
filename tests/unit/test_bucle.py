@@ -15,7 +15,14 @@ import httpx
 import pytest
 from sqlalchemy import delete, func, select
 
-from ccf.ingestion.bucle import Memoria, SondeoEnMarcha, recuperar_memoria, reservar_sondeo, una_vuelta
+from ccf.ingestion.bucle import (
+    Memoria,
+    SondeoEnMarcha,
+    limpiar_si_toca,
+    recuperar_memoria,
+    reservar_sondeo,
+    una_vuelta,
+)
 from ccf.ingestion.cliente import ClienteHTTP
 from ccf.ingestion.modelos_fuente import FlotaRadar
 from ccf.processing.modelos import EventoRetraso
@@ -531,3 +538,20 @@ def test_la_vuelta_abre_alertas_de_retraso_y_la_siguiente_las_actualiza(motor):
     r2 = una_vuelta(motor, cliente(red), memoria, AHORA + timedelta(seconds=10), reloj=10.0)
     assert (r2.alertas_nuevas, r2.alertas_cerradas, r2.alertas_activas) == (0, 0, esperadas)
     assert contar(motor, tablas.alertas) == esperadas
+
+
+def test_limpieza_al_arrancar_y_una_vez_al_dia_solo_si_se_pide(motor):
+    una_vuelta(motor, cliente(Red()), Memoria(), AHORA, reloj=0.0)
+    eventos = contar(motor, tablas.eventos_retraso)
+    dentro_de_8_dias = AHORA + timedelta(days=8)
+    memoria = Memoria()
+
+    limpiar_si_toca(motor, memoria, 0, dentro_de_8_dias, reloj=0.0)  # 0 = sin limpieza
+    assert contar(motor, tablas.eventos_retraso) == eventos > 0
+
+    memoria.ultima_limpieza = 0.0
+    limpiar_si_toca(motor, memoria, 7, dentro_de_8_dias, reloj=86_399.0)  # aún no ha pasado un día
+    assert contar(motor, tablas.eventos_retraso) == eventos
+
+    limpiar_si_toca(motor, memoria, 7, dentro_de_8_dias, reloj=86_400.0)
+    assert contar(motor, tablas.eventos_retraso) == 0

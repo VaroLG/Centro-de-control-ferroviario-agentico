@@ -7,6 +7,11 @@
 #
 # Guía paso a paso: docs/despliegue_publico.md
 services:
+  sondeo:
+    environment:
+      # Días de historial que se conservan. Sin limpieza, la base crece unos 24 MB al día.
+      CCF_RETENCION_DIAS: "7"
+
   ui:
     environment:
       # 30 s y 30 pestañas: medido con scripts/medir_carga_ui.py (ADR 0015). Con 10 s se atasca hacia las 40.
@@ -24,3 +29,9 @@ services:
     depends_on:
       ui: {condition: service_started}
     restart: unless-stopped
+
+volumes:
+  # Base propia, distinta de la de `docker compose up` normal: si pruebas el modo público en tu PC, la limpieza
+  # de arriba no toca el historial que tengas guardado.
+  datos:
+    name: ccf_datos-publico

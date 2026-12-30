@@ -1,6 +1,8 @@
-"""Ajustes de la UI (fase 5) en ccf.config: dirección de la API y periodo de refresco del panel."""
+"""Ajustes de ccf.config: dirección de la API, periodo de refresco del panel y retención del historial."""
 
-from ccf.config import api_url, ui_refresco_s
+import pytest
+
+from ccf.config import api_url, retencion_dias, ui_refresco_s
 
 
 def test_api_url_por_defecto(monkeypatch):
@@ -19,3 +21,11 @@ def test_refresco_por_defecto_y_configurable(monkeypatch):
     assert ui_refresco_s() == 10
     monkeypatch.setenv("CCF_UI_REFRESCO_S", "5")
     assert ui_refresco_s() == 5
+
+
+def test_retencion_apagada_por_defecto_y_nunca_negativa(monkeypatch):
+    monkeypatch.delenv("CCF_RETENCION_DIAS", raising=False)
+    assert retencion_dias() == 0  # sin pedirlo, no se borra nada
+    monkeypatch.setenv("CCF_RETENCION_DIAS", "-7")  # borraría hasta el futuro: todo
+    with pytest.raises(ValueError):
+        retencion_dias()

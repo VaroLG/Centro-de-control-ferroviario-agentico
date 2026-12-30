@@ -143,6 +143,20 @@ def aplicar_plan(con: Connection, plan: PlanCambios) -> None:
         con.execute(insert(tablas.eventos_retraso), [a_fila(e) for e in plan.eventos])
 
 
+def borrar_historico(con: Connection, limite: datetime) -> tuple[int, int]:
+    """Borra los eventos y las alertas cerradas anteriores a `limite`. Devuelve cuántos de cada.
+
+    El archivo no encoge (haría falta VACUUM, que copia la base entera), pero SQLite reutiliza el hueco para las filas
+    nuevas: por eso la base deja de crecer cuando se borra cada día lo mismo que entra.
+    """
+    eventos, alertas = tablas.eventos_retraso, tablas.alertas
+    return (
+        con.execute(delete(eventos).where(eventos.c.ts < limite)).rowcount,
+        # Una alerta abierta tiene `cerrada_en` a NULL, y NULL < límite nunca se cumple: no se borra.
+        con.execute(delete(alertas).where(alertas.c.cerrada_en < limite)).rowcount,
+    )
+
+
 # =====================================================================================
 # Cancelaciones e incidencias (processing/vigencia.py decide qué escribir)
 # =====================================================================================

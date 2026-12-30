@@ -58,6 +58,14 @@ def user_agent() -> str:
     return os.environ.get("HTTP_USER_AGENT") or USER_AGENT_POR_DEFECTO
 
 
+def retencion_dias() -> int:
+    """Días de historial (eventos y alertas cerradas) que conserva el sondeo. 0 (por defecto) = no borrar nunca."""
+    dias = int(os.environ.get("CCF_RETENCION_DIAS") or 0)
+    if dias < 0:  # la fecha límite caería en el futuro: se borraría todo el historial
+        raise ValueError("CCF_RETENCION_DIAS no puede ser negativo (0 o vacío = no borrar)")
+    return dias
+
+
 # --- Logging (ccf/observability/logs.py) ------------------------------------------------------
 def log_formato() -> str:
     """'json' (por defecto: lo leen Docker y Grafana/Loki) o 'texto' (legible al desarrollar)."""
