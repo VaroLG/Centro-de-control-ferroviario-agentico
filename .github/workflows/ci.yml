@@ -169,7 +169,8 @@ jobs:
         run: docker compose down
 
   # Aprobar un despliegue. `environment: produccion` detiene el trabajo hasta que un revisor pulsa «Aprobar» (las reglas
-  # están en GitHub: Settings > Environments; si el nombre no coincidiera, GitHub crearía otro SIN reglas).
+  # están en GitHub: Settings > Environments; si el nombre no coincidiera, GitHub crearía otro SIN reglas:
+  # por eso el primer paso comprueba que hay revisor).
   # No construye nada ni entra en el servidor: mueve la etiqueta `produccion` a la imagen ya probada, y el servidor la
   # consulta cada pocos minutos. Así GitHub no guarda ninguna clave del servidor.
   # Solo se etiqueta ccf-base: lleva anotado su commit (org.opencontainers.image.revision) y de ahí salen las demás
@@ -182,7 +183,16 @@ jobs:
     environment: produccion
     permissions:
       packages: write
+      actions: read  # para leer las reglas del environment
     steps:
+      # Si la consulta falla tampoco se despliega: ante la duda, rojo.
+      - name: Comprobar que produccion exige un revisor
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh api "repos/$GITHUB_REPOSITORY/environments/produccion" --jq '.protection_rules[].type' \
+            | grep -qx required_reviewers \
+            || { echo "::error::El environment produccion no tiene revisor: revisa Settings > Environments"; exit 1; }
       - uses: docker/setup-buildx-action@v4
       - uses: docker/login-action@v4
         with:

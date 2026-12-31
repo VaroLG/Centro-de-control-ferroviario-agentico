@@ -1,0 +1,2 @@
+# Git en Windows puede pasar los archivos a finales de línea CRLF, y bash no entiende un script así.
+*.sh text eol=lf
